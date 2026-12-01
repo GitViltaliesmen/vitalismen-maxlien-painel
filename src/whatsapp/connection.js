@@ -266,9 +266,11 @@ export const startWhatsApp = async (sessionId = DEFAULT_SESSION_ID) => {
 
         // Provider acknowledgement is not proof of delivery or reading.
         // Persist only real receipts for outbound messages with the same provider ID.
+        const receiptSocket = session.sock;
         const persistReceipts = (entries, field) => {
             for (const entry of entries || []) {
-                const event = { key: entry.key, [field]: entry[field] };
+                const event = { key: entry.key, [field]: entry[field],
+                    socket: receiptSocket, sessionId: session.sessionId };
                 applyLinkedDeliveryReceipt(event).then((result) => {
                     // The send record may be committed just after the socket emits its ack.
                     if (result.reason === 'message_missing_or_not_newer') {
