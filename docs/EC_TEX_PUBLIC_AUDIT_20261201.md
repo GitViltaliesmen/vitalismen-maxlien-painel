@@ -25,6 +25,8 @@ histórico. Não foi realizada compra, envio Dropi, disparo Meta ou reenvio a cl
 - Flags Tex Ultra, camada inicial e respostas automáticas habilitadas.
 - Contato do print 1, final 8914: produto Vit Power, modo humano. A mensagem nova
   `hola` tem `request_failed`, sem provider message ID. Não foi reenviada.
+  O log registra `ec_channel_session_or_owner_mismatch` após marcador de conexão
+  desconectada; portanto o transporte foi bloqueado antes de obter aceite.
 - Contato do print 2, final 6876: modo humano. Mensagem nova aceita com ID do
   provedor, sem confirmação persistida de entrega/leitura. Não foi reenviada.
 - Falha reproduzida nos logs: `ec_bot_core_mongo_write_blocked:messages.updateMany`
@@ -38,6 +40,11 @@ histórico. Não foi realizada compra, envio Dropi, disparo Meta ou reenvio a cl
 - Após o operador abrir o aparelho principal, duas entradas novas `Ola` do QA
   chegaram legíveis ao painel às 23:54 UTC. Foi enviado um segundo texto distinto,
   `Validacion EC 02`, ID `3EB0CEFD01646CA3FC3183`; confirmação visual pendente.
+- O operador confirmou que o segundo texto também ficou ilegível. Foi preservada
+  a autenticação antiga e preparado novo pareamento da mesma conta. O servidor
+  confirmou `connected`, `isReady=true`, `ownPhoneDigits=553171862958`. O texto
+  novo `Validacion EC 03`, ID `3EB057286291A01B616816`, foi aceito; a legibilidade
+  após esse pareamento ainda aguarda confirmação do operador.
 
 ## Encaminhamento e atendimento humano
 

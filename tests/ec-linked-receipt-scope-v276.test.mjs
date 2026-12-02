@@ -11,7 +11,10 @@ function fixture({ current = true, owner = true, stale = false, ready = true } =
     const socket = {}, writes = [];
     const connection = { getSock: () => stale ? {} : socket,
         getStatus: () => ({ isReady: ready, status: ready ? 'connected' : 'disconnected', ownPhoneDigits: '553171862958' }) };
-    const Message = { async updateMany(filter, update, options) {
+    // Mongoose returns a lazy Query: the database guard runs when its thenable
+    // executes, not when updateMany constructs the query.
+    const Message = { updateMany(filter, update, options) {
+        return { then(resolve, reject) { try {
         const scope = store.getStore();
         if (!scope?.writeContext) throw Error('ec_bot_core_mongo_write_blocked:messages.updateMany');
         assert.equal(scope.path, '/internal/whatsapp/linked-delivery-receipt');
@@ -20,7 +23,8 @@ function fixture({ current = true, owner = true, stale = false, ready = true } =
         assert.equal(filter.provider, 'baileys'); assert.equal(filter.isFromMe, true);
         assert.equal(options.upsert, false); assert.equal(options.timestamps, false);
         assert.deepEqual(Object.keys(update), ['$set']);
-        writes.push({ filter, update }); return { modifiedCount: 1 };
+        writes.push({ filter, update }); resolve({ modifiedCount: 1 });
+        } catch (error) { reject(error); } } };
     } };
     const context = vm.createContext({ Message, ecRuntimeContextStore: store,
         ecBaileysTextMode: () => true, connection,
@@ -35,7 +39,7 @@ function fixture({ current = true, owner = true, stale = false, ready = true } =
     return { store, writes, event: { key, socket, sessionId: '5531971862958', update: { status: 3 } }, apply: context.applyReceipt };
 }
 
-test('socket receipt gets its own verified write context and the context does not leak', async () => {
+test('lazy Mongoose receipt query executes inside its verified context without leaking it', async () => {
     const f = fixture();
     assert.equal(f.store.getStore(), undefined);
     assert.equal((await f.apply(f.event)).applied, true);

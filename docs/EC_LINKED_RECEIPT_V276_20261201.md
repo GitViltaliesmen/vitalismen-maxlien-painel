@@ -19,6 +19,9 @@ write guard remains intact. Original timestamps are preserved.
 Targeted tests: 12 passed, including stale socket, unapproved account,
 disconnected/unsealed runtime, absent proof, group/inbound rejection and context
 isolation. These use a guarded persistence fixture, not live delivery proof.
+The R2 fixture defers the guarded operation until the Mongoose-style Query is
+awaited. It reproduced two failures in R1; awaiting the lazy query inside the
+verified scope fixes those failures. R1 is not eligible for activation.
 
 Deployment requires a new sealed successor of V275, materialized source hashes,
 isolated full qualification, backup, activation and verification of symlink,

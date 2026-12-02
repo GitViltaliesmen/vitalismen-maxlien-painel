@@ -79,7 +79,8 @@ export const applyLinkedDeliveryReceipt = async ({ key, update, receipt, socket,
     if (status.ack >= 3) fields.readAt = at;
     // No insert/upsert, order change, send, replay, or historical state inference.
     // Disable timestamp middleware so only receipt-owned fields are modified.
-    const persist = () => model.updateMany(filter, { $set: fields }, { timestamps: false, upsert: false });
+    // Await the lazy Mongoose Query here, while the verified scope is active.
+    const persist = async () => await model.updateMany(filter, { $set: fields }, { timestamps: false, upsert: false });
     const result = context ? await ecRuntimeContextStore.run(context, persist) : await persist();
     return { applied: Boolean(result.modifiedCount), reason: result.modifiedCount ? 'receipt_persisted' : 'message_missing_or_not_newer' };
 };
