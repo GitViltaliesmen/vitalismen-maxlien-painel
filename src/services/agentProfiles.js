@@ -173,10 +173,35 @@ Tex Ultra Ecuador manual: usar frascos y la tabla promocional aprobada; no activ
 `.trim()
 };
 
+const turkesteroneProfile = {
+    key: 'turkesterone_ec',
+    label: 'Turkesterone Ecuador',
+    mode: 'manual_country_offer',
+    lockedCountryCode: 'EC',
+    outputStrategy: 'manual_only',
+    productKey: 'turkesterone_ec',
+    productName: 'Turkesterone Ecuador',
+    manualOnly: true,
+    greeting: {
+        introduced: 'Hola, ya le atiendo por aquí con Turkesterone.',
+        firstTouch: 'Hola, soy Ana López. Ya reviso su mensaje sobre Turkesterone y le atiendo por aquí.'
+    },
+    systemPrompt: `
+Modo del agente: Turkesterone Ecuador manual.
+- Este contacto pertenece a la oferta independiente de Turkesterone Ecuador.
+- Use solamente la imagen y la tabla promocional aprobadas para Turkesterone.
+- No aplique funiles, audios, pruebas, ingredientes, beneficios médicos ni materiales de Nitrix, Tex Ultra o Vit Power.
+- La tabla aprobada es 1 frasco USD 35.99, 2 frascos USD 70.00, 3 frascos USD 80.99 y 6 frascos USD 147.99.
+- Mantenga la atención humana/manual; no cree ni envíe pedidos Dropi hasta configurar un producto Dropi real.
+`.trim(),
+    promptAddOn: 'Turkesterone Ecuador: oferta manual aislada; sin afirmaciones médicas ni materiales de otros productos.'
+};
+
 export const AGENT_PROFILES = {
     tex_ultra_ec: texUltraProfile,
     nitrix_ec: nitrixProfile,
-    vit_power_ec: vitPowerProfile
+    vit_power_ec: vitPowerProfile,
+    turkesterone_ec: turkesteroneProfile
 };
 
 export const getAgentProfile = (key = '') => AGENT_PROFILES[key] || null;

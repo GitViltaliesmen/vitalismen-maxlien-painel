@@ -1,0 +1,48 @@
+import { getEcuadorOffer } from './ecuadorProductService.js';
+
+export const TURKESTERONE_EC_KEY_V276 = 'turkesterone_ec';
+
+export const isTurkesteroneEcuadorRequestV276 = (text = '') => String(text || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .match(/(?:^|[^a-z0-9])(turkesterone|turkesterona)(?:$|[^a-z0-9])/) !== null
+    || String(text || '').toLowerCase().includes(TURKESTERONE_EC_KEY_V276);
+
+export const isTurkesteroneContactV276 = (contactState = {}) => {
+    const metadata = contactState?.metadata || {};
+    const draft = metadata.customerDraft || {};
+    return [metadata.productKey, metadata.productName, metadata.vslProductKey, metadata.vslProductName,
+        metadata.vslPath, metadata.vslSourceUrl, draft.productKey, draft.productName, draft.source]
+        .some(isTurkesteroneEcuadorRequestV276);
+};
+
+export const turkesteroneLeadFieldsV276 = (text = '') => {
+    const valueFor = (label) => {
+        const match = String(text || '').match(new RegExp(`(?:^|\\n)\\s*${label}\\s*:\\s*([^\\n]+)`, 'i'));
+        return String(match?.[1] || '').trim().slice(0, 120);
+    };
+    return {
+        name: valueFor('Nombre'),
+        city: valueFor('Ciudad'),
+        province: valueFor('Provincia'),
+        reference: valueFor('Referencia')
+    };
+};
+
+export const buildTurkesteronePriceReplyV276 = ({ productName = 'Turkesterone Ecuador' } = {}) => {
+    const offers = [1, 2, 3, 6].map((quantity) => getEcuadorOffer({
+        productKey: TURKESTERONE_EC_KEY_V276,
+        priceCatalog: 'promotional',
+        quantity
+    })).filter(Boolean);
+    if (offers.length !== 4) return '';
+    return [
+        `La oferta de ${productName} está disponible para Ecuador. La entrega se coordina por Servientrega y el pago contra entrega.`,
+        '',
+        'Precios promocionales:',
+        ...offers.map((offer) => `• ${offer.quantity} ${offer.quantity === 1 ? 'frasco' : 'frascos'}: USD ${offer.total.toFixed(2)}`),
+        '',
+        '¿Cuántos frascos desea?'
+    ].join('\n');
+};

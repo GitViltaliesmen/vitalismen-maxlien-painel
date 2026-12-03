@@ -1526,13 +1526,15 @@ const metaEventResponseSnapshot = (result = {}, fallbackEventId = '') => ({
 const EC_PRODUCT_KEYS = {
     nitrix: 'nitrix_ec',
     vitPower: 'vit_power_ec',
-    texUltra: 'tex_ultra_ec'
+    texUltra: 'tex_ultra_ec',
+    turkesterone: 'turkesterone_ec'
 };
 
 const EC_PRODUCT_NAMES = {
     nitrix_ec: 'Nitrix Oxide Ecuador',
     vit_power_ec: 'Vit Power Ecuador',
-    tex_ultra_ec: 'Tex Ultra Ecuador'
+    tex_ultra_ec: 'Tex Ultra Ecuador',
+    turkesterone_ec: 'Turkesterone Ecuador'
 };
 
 const panelHumanAgentId = (state = {}) => {
@@ -1568,6 +1570,23 @@ export const publicEcVslProductFromBody = (body = {}) => {
     const rawProductKey = cleanText(body.productKey || body.product_key || body.product || body.offerKey || body.offer_key)
         .toLowerCase()
         .replace(/[^a-z0-9_/-]/g, '');
+
+    const turkesteroneSignal = rawProductKey === EC_PRODUCT_KEYS.turkesterone
+        || rawProductKey.includes('turkesterone')
+        || rawProductKey.includes('turkesterona')
+        || page.includes('turkesterone')
+        || page.includes('turkesterona')
+        || isExactVslRoute(bodyPath, '/turkesterona-ec')
+        || isExactVslRoute(sourcePath, '/turkesterona-ec');
+    if (turkesteroneSignal) {
+        return {
+            productKey: EC_PRODUCT_KEYS.turkesterone,
+            productName: EC_PRODUCT_NAMES.turkesterone_ec,
+            agentKey: EC_PRODUCT_KEYS.turkesterone,
+            tag: 'TURKESTERONE_EC',
+            source: 'ec_turkesterone_vsl'
+        };
+    }
 
     const protocoloGSignal = page.includes('protocolo-g')
         || bodyPath === '/protocolo-g'
@@ -1901,8 +1920,10 @@ const registerVslClickInPanel = async ({ visit, body = {}, country = 'EC', assig
                     ? '/media/sales/ec/nitrix_bottle.png'
                     : product.productKey === EC_PRODUCT_KEYS.vitPower
                         ? '/media/sales/ec/vit_power.jpeg'
-                        : '',
-                priceCatalog: isTexUltraVsl ? 'promotional' : (existingDraft.priceCatalog || '')
+                        : product.productKey === EC_PRODUCT_KEYS.turkesterone ? ECUADOR_PRODUCTS.turkesterone.media : '',
+                priceCatalog: isTexUltraVsl || product.productKey === EC_PRODUCT_KEYS.turkesterone
+                    ? 'promotional'
+                    : (existingDraft.priceCatalog || '')
             } : {}),
             message: entryMessage || existingDraft.message || '',
             vslTestId: vslTestId || existingDraft.vslTestId || '',
@@ -6199,7 +6220,8 @@ router.patch('/contact-state/:phone', ecPanelStatusAuthenticatedActionV177, asyn
                 const allowedDraftProductKeys = new Set([
                     ECUADOR_PRODUCTS.nitrix.key,
                     ECUADOR_PRODUCTS.vitPower.key,
-                    ECUADOR_PRODUCTS.texUltra.key
+                    ECUADOR_PRODUCTS.texUltra.key,
+                    ECUADOR_PRODUCTS.turkesterone.key
                 ]);
                 const allowedDraftProductKey = allowedDraftProductKeys.has(cleanDraft.productKey)
                     ? cleanDraft.productKey
