@@ -37,16 +37,18 @@ Estado: validada localmente em testes direcionados; **não publicada em produç�
 
 ## Bloqueios de publicação
 
-- SentinelX não tem caminhos de escrita configurados para o VPS do bot (`writable_paths: 0`); o acesso SSH configurado também recusou autenticação. Portanto não é possível emitir/instalar a autoridade sucessora, materializar ou trocar a release V276.
-- Não foi possível fazer smoke test público da nova rota nem confirmar uma entrada real no painel.
+- Rechecagem pública em 2026-12-03 (America/Sao_Paulo): `https://ec.maxlien.shop/turkesterona-ec/` responde HTTP 200, mas serve a página genérica `Educación y Desarrollo | Maxlien`; o HTML não contém o player `6b11b336ddd68e68476bef23`, os termos/produto Turkesterone, o endpoint `vsl-entry` nem o número WhatsApp previsto. A resposta inclui uma inicialização de Pixel cuja relação com esta campanha não foi comprovada. **Não usar esta URL em tráfego** até corrigir o mapeamento da rota e validar o conteúdo publicado.
+- O VPS oficial confirmado pelo SentinelX aponta `current` para `20261202T001500Z_production-20261202-803b024`. O módulo selado `gira21x-sealed-successor-v1.mjs` existe no host, mas a política SentinelX conectada informa `writable_paths: 0` e não permite executar `node`/`npm`; não há, portanto, caminho autorizado neste ambiente para emitir/instalar a autoridade sucessora ou materializar a release.
+- A API oficial de saúde observada em 2026-12-04 00:06:01 UTC informou WhatsApp pronto/conectado, uma sessão e `degradedReasons: []`. Isso comprova o estado do transporte naquele horário, não o percurso do novo produto.
+- Nenhum inbound real de Turkesterone ou resposta persistida foi comprovado.
 - Os testes simulados não enviam mensagem real. O inbound ao bot só acontece depois que o visitante toca em Enviar no WhatsApp.
 - O `npm run senior:check` local também é bloqueado pela ausência do módulo selado acima.
 
 ## Gates antes da produção
 
-1. Disponibilizar o módulo selado aprovado e emitir autoridade sucessora para a candidata, sem alterar V276 ativo.
-2. Publicar a rota separada no domínio EC, sem alterar, reconfigurar ou depender da página `plusmen.shop/tex`.
-3. Executar o guard EC, senior check e testes no release materializado; registrar backup e rollback.
+1. Disponibilizar um caminho de publicação autorizado no VPS oficial que permita usar o módulo selado existente sem contornar as guardas.
+2. Corrigir apenas o mapeamento da rota `/turkesterona-ec/` para servir o artefato desta candidata, sem alterar, reconfigurar ou depender da página `plusmen.shop/tex`.
+3. Emitir a autoridade sucessora e executar o guard EC, senior check e testes no release materializado; registrar backup e rollback.
 4. Confirmar `current`, `pm_cwd`, `pm_exec_path`, health e sessão conectada no VPS do bot.
 5. Smoke test visual da rota e entrada controlada de QA, verificando produto, formulário, preço e referência no painel; sem criar pedido, Dropi ou evento Meta.
 6. Congelar hashes do release publicado somente depois de todos os gates passarem.
