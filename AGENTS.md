@@ -1,5 +1,22 @@
 # Regras Fixas do Projeto
 
+## Mapa permanente de infraestrutura e acesso — Plusmen / Vitalismen EC
+
+Verificado em 2026-12-04. O site público Plusmen e o bot EC usam camadas diferentes; não confundir os servidores:
+
+- **Bot e aplicação Vitalismen EC:** VPS Hostinger `72.60.137.77`, hostname `srv1182009`; o alias SSH local `maxlien-vps` funciona e entra como usuário `codex`. Aplicação em `/opt/vitalismen-automacao/current`; release observado `20261202T001500Z_production-20261202-803b024`.
+- **Entrada pública de `plusmen.shop`:** o registro A da zona Cloudflare aponta para `169.58.51.100`. O host responde como `vmi3455235` e o operador o identifica como VPS Contabo. O acesso SSH de leitura neste ambiente funciona por `ssh root@169.58.51.100`.
+- O Contabo contém o vhost `/etc/nginx/sites-enabled/zz-plusmen.shop` e **serve arquivos locais do Plusmen**: a VSL móvel `/tex` e seus assets vêm de `/var/www/plusmen-tex-vsl-v1/`. Rotas e APIs específicas também podem ser encaminhadas por snippets Nginx para `maxlien.shop` na Hostinger. O Contabo, portanto, é a entrada pública e hospeda parte do site; a Hostinger hospeda o backend EC e o bot.
+- Não foi identificado um repositório de aplicação separado no Contabo. O vhost e os arquivos estáticos Plusmen são implantados diretamente no servidor; o código-fonte do bot continua neste repositório Vitalismen. Não presumir que o conteúdo do site esteja todo num só host nem usar outro repositório como fonte sem identificar sua origem e autorização.
+
+**Recuperação e estado observado em 2026-12-04:** o Nginx do Contabo foi iniciado após backup integral e `nginx -t` aprovado. Backup: `/var/backups/nginx/plusmen-recovery-before-20261204T040915Z.tar.gz`. A falha anterior ocorreu em 2026-12-03 06:15 CET porque `maxlien.shop` não resolveu durante validação de `/etc/nginx/sites-enabled/taviazen.shop:339`. O Nginx atende três vhosts; não editar os outros dois. Após a recuperação, `https://plusmen.shop/` e `/tex` retornam HTTP 200, e `/tex` exibe o título `Tex Ultra Ecuador`. `https://plusmen.shop/turkesterona-ec/` ainda retorna 404: a rota e seus arquivos não foram publicados.
+
+Não editar `taviazen.shop`, não trocar DNS como atalho nem recarregar o Nginx global sem backup, inventário e validação de todos os vhosts. A recuperação descrita acima já foi feita; mudanças futuras devem continuar restritas ao vhost Plusmen e à rota aprovada.
+
+O backend `maxlien.shop` responde HTTP 200, mas a rota Turkesterona nesse host não é a URL pública escolhida e não comprova publicação no Plusmen. A produção EC V276 ainda não contém o produto Turkesterone nem o CORS necessário para o pré-lead da candidata V277. A candidata local está testada, mas não publicada e não pode ser anunciada até que o sucessor selado seja qualificado, o caminho Hostinger→bot receba a alteração autorizada e a rota Plusmen retorne a página e o player corretos. Preservar `/tex`.
+
+As conexões SSH já foram verificadas neste ambiente. Não pedir novamente IP, usuário ou senha enquanto esses aliases/chaves locais funcionarem. Nunca registrar senha, token ou chave privada neste arquivo. Se um acesso falhar, informar o host e o erro exato; falha de acesso não autoriza trocar VPS ou DNS.
+
 ## Regra maxima EC Maxlien — Tex Ultra / Nitrix / Vit Power
 
 Regra maxima e permanente: este projeto, quando tratar de `ec.maxlien.shop/n/`, e somente Equador na VPS Hostinger oficial, Git Equador e dominio publico oficial:
