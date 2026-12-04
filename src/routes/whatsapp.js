@@ -3677,7 +3677,7 @@ router.post('/vsl-entry', async (req, res) => {
                 userAgent: cleanText(body.client_user_agent || body.clientUserAgent)
             });
         const v148Claimed = Number(incomingTracking.measurementVersion) === 148 && existing?.attributionClaimedAt;
-        const incomingCustomerPhone = vslCustomerPhoneFromBody(body, country);
+        const incomingCustomerPhone = isTurkesterone ? '' : vslCustomerPhoneFromBody(body, country);
         const customerPhoneForPersistence = Number(incomingTracking.measurementVersion) === 148
             ? ''
             : incomingCustomerPhone;

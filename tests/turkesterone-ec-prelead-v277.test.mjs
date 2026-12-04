@@ -2,7 +2,48 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { claimMetaAttributionForInboundWhatsapp } from '../src/services/metaAttributionBridgeService.js';
 import { turkesteroneVisitKey } from '../src/services/turkesteroneEcuadorContractV276.js';
-import { buildTurkesteroneEntryMessage } from '../public/turkesterona-ec/lead-entry.js';
+import { buildTurkesteroneEntryMessage, buildTurkesteroneVslEntryPayload } from '../public/turkesterona-ec/lead-entry.js';
+import VslVisit from '../src/models/VslVisit.js';
+import SellerRotationCounter from '../src/models/SellerRotationCounter.js';
+import whatsappRoutes from '../src/routes/whatsapp.js';
+
+test('POST real de pré-lead separa duas visitas, preserva o primeiro POST repetido e só admite telefone pelo inbound', async (t) => {
+    const handler = whatsappRoutes.stack.find((item) => item.route?.path === '/vsl-entry').route.stack.at(-1).handle;
+    const visits = new Map();
+    t.mock.method(VslVisit, 'findOne', async ({ visitorKey }) => visits.get(visitorKey) ?? null);
+    t.mock.method(VslVisit, 'findOneAndUpdate', ({ visitorKey }, update) => {
+        assert.deepEqual(Object.keys(update), ['$setOnInsert']);
+        if (!visits.has(visitorKey)) visits.set(visitorKey, { _id: visitorKey, ...update.$setOnInsert });
+        return { lean: async () => visits.get(visitorKey) };
+    });
+    const rotation = t.mock.method(SellerRotationCounter, 'findOneAndUpdate', () => {
+        throw new Error('Turkesterone não pode escrever na rotação');
+    });
+    const invoke = async (body) => {
+        let code = 200;
+        let result;
+        await handler({ body, ip: '203.0.113.12', headers: {}, get: () => 'QA browser' }, {
+            status(value) { code = value; return this; },
+            json(value) { result = value; return value; }
+        });
+        return { code, result };
+    };
+    const common = { name: 'QA Turk', city: 'Quito', province: 'Pichincha' };
+    const first = buildTurkesteroneVslEntryPayload({ ...common, reference: 'TKEC-00000000-0000-4000-8000-000000000001' });
+    const second = buildTurkesteroneVslEntryPayload({ ...common, reference: 'TKEC-00000000-0000-4000-8000-000000000002' });
+    const saved = await invoke({ ...first, skipMeta: false, customerPhone: '593999000001' });
+    assert.equal(saved.code, 200);
+    assert.equal(saved.result.panelLead.prelead, true);
+    assert.deepEqual(Object.values(saved.result.meta), [null, null, null, null]);
+    assert.equal(visits.get(saved.result.visitId).customerPhone, '');
+    assert.notEqual((await invoke(second)).result.visitId, saved.result.visitId);
+    assert.equal((await invoke({ ...first, customerName: 'Outro nome' })).result.visitId, saved.result.visitId);
+    assert.equal(visits.get(saved.result.visitId).customerName, common.name);
+    assert.equal(visits.get(saved.result.visitId).clickCount, 1);
+    assert.equal((await invoke({ ...first, visitorId: second.visitorId })).code, 400);
+    assert.equal(rotation.mock.callCount(), 0);
+    assert.equal(visits.size, 2);
+});
 
 test('associa apenas a visita Turkesterone com referência e texto exatos, mesmo após dois minutos', async () => {
     const reference = 'TKEC-00000000-0000-4000-8000-000000000001';
