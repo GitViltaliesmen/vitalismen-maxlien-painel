@@ -68,6 +68,12 @@ O unico telefone brasileiro autorizado para testes controlados de entrada e said
 `5515998038637`. Ele nunca deve ser tratado como cliente real, gerar pedido, Dropi,
 Meta/CAPI ou disparo em massa.
 
+Para validar a Turkesterona EC, usar permanentemente somente o aparelho de teste
+`5515998038637` como remetente e o WhatsApp oficial final 2958 como destino.
+Rastrear a mesma referência `TKEC-*` no pré-cadastro da VSL e na mensagem recebida.
+Se o navegador apenas abrir o rascunho, manter o status de aguardo até aparecer
+entrada nova do aparelho de teste. Usar simulação isolada para repetir cenários.
+
 Incidente congelado:
 
 ```sh

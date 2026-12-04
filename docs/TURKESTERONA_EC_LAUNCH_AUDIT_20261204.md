@@ -26,6 +26,12 @@ Data: 2026-12-04 (America/Sao_Paulo)
 - Prévia isolada do Nginx aprovada para Android, iPhone, computador e iPad. Os mesmos quatro perfis passaram no HTTPS público. Em computador e iPad, a página não fez solicitação à VTurb. No Android, a simulação do gatilho verificou a abertura do formulário e a referência no rascunho do WhatsApp final 2958, com POST e destino de WhatsApp interceptados. O teste não enviou mensagem real.
 - `/tex` manteve os hashes dos dois perfis, inclusive via Cloudflare. O trabalho foi publicado na origem Contabo. O release do bot segue V277 R4. Backup e recibo de ativação em `/var/backups/plusmen-turkesterona-layout.Wq6DnO`. O rollback restaura `index.before` no diretório da Turkesterona e `vhost.before` no vhost Plusmen, valida e recarrega o Nginx e retira os dois arquivos novos da publicação.
 
+## Auditoria de entrada pelo aparelho 8637
+
+- Às 11:07 em São Paulo, o teste no navegador móvel usou a página pública e acionou o evento real do player com tempo simulado. O formulário ficou oculto em 2219 segundos e abriu em 2220. Nome, cidade e província foram enviados em um único POST real. A API respondeu HTTP 200, aceitou `turkesterone_ec` e persistiu a visita de QA `6b12c926c205ad402015350a`.
+- O navegador preparou a mesma referência `TKEC-21c693fc-3c67-4688-afbc-f306776f947e` no rascunho do WhatsApp final 2958. O teste do navegador interceptou a saída para o WhatsApp. Na verificação do banco, a visita estava aguardando WhatsApp e não havia mensagem nova do final 8637 desde a ativação. O processo informou sessão conectada e o telefone de QA segue listado nas permissões de teste e inbound.
+- A lista operacional do painel filtra pré-cadastros sem telefone enquanto aguarda a primeira mensagem do WhatsApp. O pré-cadastro gravado ficou nessa condição. Acompanhamento pendente do envio manual dessa referência, uma vez, pelo aparelho de QA já autorizado. O teste não gerou compra nem evento Meta.
+
 ## Registro anterior à ativação
 
 As seções abaixo registram a auditoria inicial, quando a V276 ainda estava ativa e a rota nova retornava 404.
