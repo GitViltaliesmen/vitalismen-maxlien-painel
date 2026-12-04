@@ -1,5 +1,22 @@
 # Regras Fixas do Projeto
 
+## Mapa permanente de infraestrutura e acesso — Plusmen / Vitalismen EC
+
+Verificado em 2026-12-04. O site público Plusmen e o bot EC usam camadas diferentes; não confundir os servidores:
+
+- **Bot e aplicação Vitalismen EC:** VPS Hostinger `72.60.137.77`, hostname `srv1182009`; o alias SSH local `maxlien-vps` funciona e entra como usuário `codex`. Aplicação em `/opt/vitalismen-automacao/current`; release observado `20261202T001500Z_production-20261202-803b024`.
+- **Entrada pública de `plusmen.shop`:** o registro A da zona Cloudflare aponta para `169.58.51.100`. O host responde como `vmi3455235` e o operador o identifica como VPS Contabo. O acesso SSH de leitura neste ambiente funciona por `ssh root@169.58.51.100`.
+- O Contabo contém o vhost `/etc/nginx/sites-enabled/zz-plusmen.shop`, que encaminha por HTTPS para `maxlien.shop`; o nome resolve para `72.60.137.77`. Portanto, o Contabo é a camada de entrada/reverse proxy do Plusmen e o Hostinger é o backend atual, além de hospedar o bot. A origem de conteúdo dessa rota não deve ser presumida como arquivos locais do Contabo.
+- Não foi identificado um segundo repositório de aplicação em Contabo. O código-fonte do bot continua neste repositório Vitalismen; o vhost Contabo é configuração de proxy. Não criar ou usar outro repositório como fonte sem identificar sua origem e autorização.
+
+**Incidente observado em 2026-12-04:** `plusmen.shop/`, `/tex` e `/turkesterona-ec/` retornaram HTTP 521. No host `169.58.51.100`, `nginx.service` está `failed` e não há processo ouvindo nas portas 80/443. O log registra falha de inicialização em 2026-12-03 06:15 CET porque o upstream `maxlien.shop` não resolveu durante a validação do vhost alheio `/etc/nginx/sites-enabled/taviazen.shop:339`. O teste atual `nginx -t` passa, mas o serviço continua parado. A falha de um vhost pode impedir o Nginx compartilhado de iniciar e derrubar o Plusmen.
+
+Não editar `taviazen.shop`, não iniciar/recarregar o Nginx global nem trocar DNS como atalho. O Nginx atende múltiplos vhosts: primeiro inventariar os impactos, preservar backup da configuração envolvida e validar todos os vhosts; manter a correção restrita e documentada. Nenhum reparo foi feito nesta auditoria.
+
+O upstream `maxlien.shop` respondeu HTTP 200 nos caminhos `/`, `/tex` e `/turkesterona-ec/`, mas os três entregaram a mesma página informativa genérica. Isso não comprova que a candidata Turkesterona esteja publicada ou pronta para tráfego. Não usar `maxlien.shop` como URL pública de anúncio; preservar o domínio autorizado `plusmen.shop` e a página existente `/tex`.
+
+As conexões SSH já foram verificadas neste ambiente. Não pedir novamente IP, usuário ou senha enquanto esses aliases/chaves locais funcionarem. Nunca registrar senha, token ou chave privada neste arquivo. Se um acesso falhar, informar o host e o erro exato; falha de acesso não autoriza trocar VPS ou DNS.
+
 ## Regra maxima EC Maxlien — Tex Ultra / Nitrix / Vit Power
 
 Regra maxima e permanente: este projeto, quando tratar de `ec.maxlien.shop/n/`, e somente Equador na VPS Hostinger oficial, Git Equador e dominio publico oficial:
