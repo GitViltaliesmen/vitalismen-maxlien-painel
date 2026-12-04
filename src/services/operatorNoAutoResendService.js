@@ -1,5 +1,6 @@
 import ContactState from '../models/ContactState.js';
 import { ecRuntimeContextStore } from './postSaleLinkedV270Context.js';
+import { eligibleTurkesteroneMediaInbound } from './turkesteroneInitialMediaPolicy.js';
 
 const digitsOnly = (value) => String(value || '').replace(/\D/g, '');
 
@@ -14,6 +15,9 @@ export const operatorNoAutoResendForTarget = async ({ jid = '', recipientDigits 
     if (!phone) return false;
     const context = ecRuntimeContextStore.getStore();
     const inbound = context?.baileysInbound;
+    if (sendMode === 'turkesterone_initial_media' && phone === '5515998038637'
+        && digitsOnly(jid) === phone && context?.turkesteroneMediaStep?.phone === phone
+        && eligibleTurkesteroneMediaInbound({ ...context.turkesteroneMediaStep, context })) return false;
     if (sendMode === 'turkesterone_qa_first_reply'
         && phone === '5515998038637'
         && digitsOnly(jid) === phone

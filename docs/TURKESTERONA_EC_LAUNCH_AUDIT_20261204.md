@@ -42,6 +42,12 @@ Data: 2026-12-04 (America/Sao_Paulo)
 - Os 17 testes direcionados passaram no Hostinger em um snapshot sem rede. O publicador materializou o commit `5dc10ca9eea33906d308a945750be09ffeded642` e confirmou sua árvore. O seletor de preload rejeitou a identidade da candidata e removeu o stage incompleto. A V277 R4, o PID do PM2 e a sessão WhatsApp seguiram ativos.
 - As imagens sociais do Tex relatam experiências com outro produto. O transporte ativo separa mídia manual e pós-venda autorizado de mídia automática. A saudação em texto ainda exige publicação pelo sucessor selado e teste real, e os áudios, prova social e frasco ainda não foram ativados como sequência automática.
 
+## Provas sociais e mídias compartilhadas
+
+- O operador aprovou o uso dos relatos do nicho com produto não identificado. Na implementação, o catálogo compartilhado usa uma legenda em espanhol que informa essa condição. O relato não é apresentado como resultado da Turkesterona nem de outro produto específico.
+- A sequência candidata envia a saudação e a oferta e então usa o áudio universal `CONHECER_NECESSIDADES_CLIENTES.ogg`, a prova `social_01.jpeg` e o frasco oficial da Turkesterona. As mídias são verificadas por SHA-256 e autorizadas somente no contexto da entrada WhatsApp verificada e da visita vinculada. A sequência persiste um início único e só avança com identificador do provedor. Uma etapa sem confirmação vai para revisão, sem novo envio automático.
+- Superfood não está no catálogo Equador verificado e não integra esta revisão.
+
 ## Registro anterior à ativação
 
 As seções abaixo registram a auditoria inicial, quando a V276 ainda estava ativa e a rota nova retornava 404.

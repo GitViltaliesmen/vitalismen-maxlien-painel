@@ -16,6 +16,7 @@ import {
     turkesteroneVisitReference
 } from './turkesteroneEcuadorContractV276.js';
 import { shouldDeferDirectInquiryToAuthoritativeVsl } from './ecDirectProductInquiryPolicy.js';
+import { sendTurkesteroneInitialMedia } from './turkesteroneInitialMediaService.js';
 
 const DIRECT_MEMORY_PATH = 'metadata.ecDirectProductInquiry';
 const DIRECT_LOCK_MS = 2 * 60 * 1000;
@@ -282,10 +283,11 @@ export const maybeHandleEcuadorDirectProductInquiry = async ({
     const leadFields = productKey === 'turkesterone_ec' ? turkesteroneLeadFieldsV276(text) : {};
     const firstVslReply = reply.responseKind === 'product_information'
         && Boolean(turkesteroneVisitReference(leadFields.reference));
-    const qaFirstVslReply = firstVslReply && phoneDigits === '5515998038637'
-        && contactState.metadata?.testOnly === true
+    const linkedVslReply = firstVslReply
         && contactState.metadata?.vslProductKey === 'turkesterone_ec'
         && contactState.metadata?.vslVisitorId === leadFields.reference;
+    const qaFirstVslReply = linkedVslReply && phoneDigits === '5515998038637'
+        && contactState.metadata?.testOnly === true;
     const responseText = firstVslReply ? `${buildTurkesteroneGreeting(leadFields.name)}\n\n${reply.text}` : reply.text;
     const effectiveProductKey = productKey || 'multiple_products';
     const product = getEcuadorProductInfoByKey(productKey);
@@ -443,12 +445,21 @@ export const maybeHandleEcuadorDirectProductInquiry = async ({
         }
     );
 
+    const mediaStatus = linkedVslReply ? await sendTurkesteroneInitialMedia({
+        contactStateId, reference: leadFields.reference, phone: phoneDigits,
+        sessionId, messageId: sourceMessageId
+    }).catch((error) => {
+        console.warn('[TURKESTERONE] sequência de mídia interrompida', error.name);
+        return 'needs_review';
+    }) : '';
+
     return {
         handled: true,
         productKey,
         responseKind: reply.responseKind,
         priceCatalog: reply.priceCatalog,
         operatorProductPreserved: context.operatorProductPreserved,
-        textSent: true
+        textSent: true,
+        ...(mediaStatus ? { mediaStatus } : {})
     };
 };
