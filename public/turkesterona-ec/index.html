@@ -56,21 +56,18 @@
       <label>Provincia
         <input name="province" autocomplete="address-level1" maxlength="80">
       </label>
-      <button type="submit">Continuar por WhatsApp</button>
+      <button type="submit" disabled>Continuar por WhatsApp</button>
       <p class="privacy">Al abrir WhatsApp, toque <strong>Enviar</strong> para que su consulta llegue al equipo.</p>
       <p id="entry-status" class="privacy" role="status" aria-live="polite"></p>
       <a id="wa-reopen" target="_blank" rel="noopener noreferrer" hidden>Abrir WhatsApp de nuevo</a>
     </form>
   </main>
-  <script type="module">
-    import { buildTurkesteroneEntryMessage, buildTurkesteroneVslEntryPayload, isTurkesteronePreleadRegistered, openTurkesteroneWhatsAppDraft, TURKESTERONE_EC_VSL_ENTRY_API_URL } from './lead-entry.js?v=20261204-form2';
+  <script>
     (() => {
       const player = document.querySelector('#vid-6b11b336ddd68e68476bef23');
       const playerSection = document.querySelector('#vsl');
       const cta = document.querySelector('#lead-cta');
       const form = document.querySelector('#lead-form');
-      const status = document.querySelector('#entry-status');
-      const reopen = document.querySelector('#wa-reopen');
       const showForm = () => {
         if (!form.hidden) return;
         playerSection.remove();
@@ -84,9 +81,18 @@
       player.addEventListener('player:ready', () => {
         player.onTime(2220, () => { if (form.hidden) cta.hidden = false; }, { once: true });
       }, { once: true });
+    })();
+  </script>
+  <script type="module">
+    import { buildTurkesteroneEntryMessage, buildTurkesteroneVslEntryPayload, isTurkesteronePreleadRegistered, openTurkesteroneWhatsAppDraft, TURKESTERONE_EC_VSL_ENTRY_API_URL } from './lead-entry.js?v=20261204-form2';
+    (() => {
+      const form = document.querySelector('#lead-form');
+      const submitButton = form.querySelector('button[type="submit"]');
+      const status = document.querySelector('#entry-status');
+      const reopen = document.querySelector('#wa-reopen');
       form.addEventListener('submit', async (event) => {
         event.preventDefault();
-        if (!form.reportValidity()) return;
+        if (submitButton.disabled || !form.reportValidity()) return;
         const data = new FormData(form);
         const name = String(data.get('name') || '').trim();
         const city = String(data.get('city') || '').trim();
@@ -97,7 +103,6 @@
           name, city, province, reference, sourceUrl: window.location.href,
           referrer: document.referrer, search: window.location.search, userAgent: navigator.userAgent
         });
-        const submitButton = form.querySelector('button[type="submit"]');
         submitButton.disabled = true;
         submitButton.textContent = 'Abriendo WhatsApp…';
         const url = `https://wa.me/553171862958?text=${encodeURIComponent(message)}`;
@@ -112,6 +117,7 @@
             : 'WhatsApp permanece listo. Toque Enviar para que el equipo reciba su solicitud.';
         });
       });
+      submitButton.disabled = false;
 
       async function persistEntry(payload) {
         try {

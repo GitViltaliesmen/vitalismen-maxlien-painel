@@ -2,6 +2,13 @@
 
 Data: 2026-12-04 (America/Sao_Paulo)
 
+## Correção publicada no botão do checkout móvel
+
+- O botão aos 37:00 dependia de um evento do VTurb que podia ocorrer enquanto o módulo de cadastro ainda carregava. O teste reproduziu o caso antes da correção. O HTML agora registra os ouvintes do vídeo antes de carregar o player. O botão de envio do formulário fica desabilitado até o módulo de cadastro assumir o envio.
+- Foi substituído somente `public/turkesterona-ec/index.html`. SHA-256 na origem `c868a4425fd6542ac3eeae5feb9056e06555c8283db57dd236be71c09d2ea41f`. Os hashes da página VerdeVibe, da regra de dispositivo e de `lead-entry.js` foram reconferidos após a publicação. Backup em `/var/backups/plusmen-turkesterone-checkout.F5O3Zzx6/index.before`.
+- Os 11 testes direcionados passaram. A nova simulação usou o HTML e o módulo públicos da rota original em perfis móveis de Facebook no Android e Instagram no iPhone. Verificou abertura do botão aos 37:00 com o player pronto antes do módulo, formulário preenchido ou em branco, a mesma referência no pré-cadastro e na pré-mensagem e abertura do WhatsApp final 2958 mesmo com pop-up bloqueado e POST indisponível. O pré-cadastro e a abertura do aplicativo foram interceptados na simulação. Nenhuma mensagem ou ficha nova foi criada.
+- VerdeVibe continuou respondendo em desktop e o checkout móvel respondeu HTTP 200. O proxy recusou uma referência propositalmente inválida com HTTP 400. O WhatsApp permaneceu conectado. O teste real de inbound e quatro envios, descrito abaixo na V277 R5, é a evidência anterior de recebimento no aparelho de QA.
+
 ## Publicação V277 R4 — 10:09 em São Paulo
 
 **Publicado em produção. A aprovação para tráfego pago aguarda a prova real pelo WhatsApp de QA.**

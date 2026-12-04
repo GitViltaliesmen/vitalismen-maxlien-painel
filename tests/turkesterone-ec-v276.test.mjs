@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import vm from 'node:vm';
 import { ECUADOR_PRODUCTS, getEcuadorOffer, detectExplicitEcuadorProductKey, validateExplicitEcuadorProductSelection } from '../src/services/ecuadorProductService.js';
 import { AGENT_PROFILES } from '../src/services/agentProfiles.js';
 import { buildTurkesteronePriceReplyV276, isTurkesteroneContactV276, isTurkesteroneEcuadorRequestV276, turkesteroneLeadFieldsV276 } from '../src/services/turkesteroneEcuadorContractV276.js';
@@ -117,6 +118,41 @@ test('página nova mantém a CTA no tempo aprovado e envia os dados ao número o
     const moduleScript = html.match(/<script\s+type="module">([\s\S]*?)<\/script>/i)?.[1] || '';
     assert.match(moduleScript, /import \{ buildTurkesteroneEntryMessage, buildTurkesteroneVslEntryPayload, isTurkesteronePreleadRegistered, openTurkesteroneWhatsAppDraft, TURKESTERONE_EC_VSL_ENTRY_API_URL \} from '\.\/lead-entry\.js\?v=20261204-form2'/);
     assert.doesNotThrow(() => new Function(moduleScript.replace(/^\s*import[^;]+;\s*/m, '')));
+});
+
+test('o checkout captura player:ready antes de o módulo de cadastro terminar de carregar', () => {
+    const html = fs.readFileSync(path.resolve('public/turkesterona-ec/index.html'), 'utf8');
+    const handlers = new Map();
+    const form = { hidden: true };
+    const cta = { hidden: true };
+    const popupButton = { addEventListener() {} };
+    let scheduled;
+    const player = {
+        addEventListener(event, listener) { handlers.set(event, listener); },
+        onTime(seconds, listener) { scheduled = { seconds, listener }; }
+    };
+    const elements = {
+        '#vid-6b11b336ddd68e68476bef23': player,
+        '#vsl': { remove() {} },
+        '#lead-title': { focus() {} },
+        '#lead-form': form,
+        '#lead-cta': cta,
+        '#show-lead-form': popupButton
+    };
+    const synchronousCheckout = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]
+        .find(([, script]) => script.includes("addEventListener('player:ready'"));
+    assert.ok(synchronousCheckout, 'o evento deve ser ouvido antes de carregar o player');
+    assert.ok(synchronousCheckout.index < html.indexOf('document.head.appendChild(s)'));
+    vm.runInNewContext(synchronousCheckout[1], { document: { querySelector: (selector) => elements[selector] } });
+    handlers.get('player:ready')();
+    assert.equal(scheduled.seconds, 2220);
+    assert.equal(cta.hidden, true);
+    scheduled.listener();
+    assert.equal(cta.hidden, false);
+    handlers.get('video:ended')();
+    assert.equal(form.hidden, false);
+    assert.equal(cta.hidden, true);
+    assert.match(html, /<button type="submit" disabled>/);
 });
 
 test('helper abre WhatsApp e usa a própria aba quando o popup é bloqueado', () => {
