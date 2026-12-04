@@ -19,6 +19,7 @@ O site Plusmen voltou a responder. **A página Turkesterona e o percurso até o 
 - Foi confirmado que o destino WhatsApp da candidata coincide com a CTA Tex móvel publicada. A rota `/tex` não foi alterada; em desktop, o vhost mantém a resposta legada já existente.
 - O stage foi tentado na revisão anterior da branch, commit `459a469409de7c0b8e4eaf999c3dbed8711e03ee`, árvore `ff3f030e882af434dd0404a7bde29cde5af9425c`. O validador do VPS rejeitou essa identidade/preload, esperando a identidade registrada `fe32da042617335d11b9fcde2e5dc0d4519c9915`. O stage incompleto foi removido automaticamente. A revisão atual `21c6be353055b501f48294c1b4d76724e2a4fc21` não foi materializada nem testada no VPS porque ainda não há autoridade sucessora registrada para ela. O symlink `current`, PM2 e a sessão WhatsApp não foram alterados.
 - `vitalismen-stage status` confirmou `STAGING_PERMITIDO=SIM` e `ATIVACAO_PERMITIDA=NAO` após a tentativa.
+- A execução GitHub Actions `EC panel quality gate` falhou em Node 20 e 22 ao rodar testes de métricas que importam `/usr/local/lib/vitalismen-deploy/gira21x-sealed-successor-v1.mjs`, ausente no runner. Os passos anteriores da execução passaram; isso não foi falha nos 9 testes direcionados de Turkesterona. Não copiar o módulo selado para CI nem desativar esse gate.
 - Nenhum inbound real de Turkesterona ou resposta persistida no painel foi comprovado; os testes locais são simulações, não uma aceitação pelo WhatsApp.
 
 ## Causa do bloqueio
