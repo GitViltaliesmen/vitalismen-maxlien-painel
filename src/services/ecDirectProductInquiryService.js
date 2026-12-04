@@ -8,17 +8,19 @@ import {
     getEcuadorProductInfoByKey
 } from './ecuadorProductService.js';
 import { isOperatorProductRouteLock } from './vslProductAssignmentService.js';
+import { buildTurkesteronePriceReplyV276, isTurkesteroneEcuadorRequestV276, turkesteroneLeadFieldsV276 } from './turkesteroneEcuadorContractV276.js';
+import { shouldDeferDirectInquiryToAuthoritativeVsl } from './ecDirectProductInquiryPolicy.js';
 
 const DIRECT_MEMORY_PATH = 'metadata.ecDirectProductInquiry';
 const DIRECT_LOCK_MS = 2 * 60 * 1000;
 const DIRECT_CONTEXT_MS = 30 * 24 * 60 * 60 * 1000;
-const VSL_ATTRIBUTION_MS = 72 * 60 * 60 * 1000;
-const PRODUCT_KEYS = Object.freeze(['tex_ultra_ec', 'nitrix_ec', 'vit_power_ec']);
+const PRODUCT_KEYS = Object.freeze(['tex_ultra_ec', 'nitrix_ec', 'vit_power_ec', 'turkesterone_ec']);
 
 const PRODUCT_TAGS = Object.freeze({
     tex_ultra_ec: 'TEX_ULTRA_EC',
     nitrix_ec: 'NITRIX_EC',
-    vit_power_ec: 'VIT_POWER_EC'
+    vit_power_ec: 'VIT_POWER_EC',
+    turkesterone_ec: 'TURKESTERONE_EC'
 });
 
 const normalize = (value = '') => String(value || '')
@@ -37,10 +39,12 @@ const validDateMs = (value) => {
 export const directEcuadorProductKeys = (text = '') => {
     const body = normalize(text);
     if (!body) return [];
-    return PRODUCT_KEYS.filter((productKey) => ({
+    return PRODUCT_KEYS.filter((productKey) => productKey === 'turkesterone_ec'
+        ? isTurkesteroneEcuadorRequestV276(body)
+        : ({
         tex_ultra_ec: /\btex\s*ultra\b|\btexultra\b/,
         nitrix_ec: /\bnitrix(?:\s+oxide)?\b|\boxido\s+nitrico\b|\bnitric\s+oxide\b/,
-        vit_power_ec: /\bvit\s*power\b|\bvitpower\b|\bvi\s*power\b|\bvipower\b/
+        vit_power_ec: /\bvit\s*power\b|\bvitpower\b|\bvi\s*power\b|\bvipower\b/,
     })[productKey].test(body));
 };
 
@@ -76,22 +80,6 @@ export const shouldRouteDirectProductInbound = ({ text = '', state = null } = {}
         && (isDirectPriceQuestion(text) || isDirectPriceObjection(text));
 };
 
-const isCurrentAuthoritativeVslRequest = ({ state = {}, productKey = '', nowMs = Date.now() } = {}) => {
-    const metadata = state?.metadata || {};
-    if (String(metadata.vslProductKey || '') !== productKey) return false;
-    if (metadata.vslEntryPanelLead !== true && metadata.publicVslLeadEntry !== true) return false;
-    const source = String(metadata.vslProductSource || metadata.productSource || '').trim().toLowerCase();
-    if (['zapi_explicit_product_text', 'zapi_direct_product_text', 'client_direct_product_request'].includes(source)) {
-        return false;
-    }
-    const attributionAt = validDateMs(
-        metadata.vslEntryPanelLeadAt
-        || metadata.metaAttributionBridge?.claimedAt
-        || metadata.vslInboundAt
-    );
-    return Boolean(attributionAt && nowMs - attributionAt <= VSL_ATTRIBUTION_MS);
-};
-
 const formatUsd = (value) => Number(value || 0).toFixed(2);
 
 const offerLines = (productKey, priceCatalog) => [1, 2, 3, 6]
@@ -102,7 +90,8 @@ const offerLines = (productKey, priceCatalog) => [1, 2, 3, 6]
 const PRODUCT_INFORMATION = Object.freeze({
     vit_power_ec: 'Vit Power Ecuador es una fórmula líquida de apoyo natural para el bienestar masculino. Contiene borojó, chontaduro, noni, L-arginina, maca, guaraná y vitaminas. La entrega en Ecuador se coordina por Servientrega y el pago es contra entrega. ¿Desea conocer el modo de uso o los valores normales?',
     nitrix_ec: 'Nitrix Oxide Ecuador se presenta en cápsulas y es una fórmula de apoyo natural para el bienestar masculino. Contiene fenogreco, Tribulus terrestris, ginseng Panax, ashwagandha, Ginkgo biloba y L-arginina. La entrega en Ecuador se coordina por Servientrega y el pago es contra entrega. ¿Desea conocer el modo de uso o los valores normales?',
-    tex_ultra_ec: 'Tex Ultra Ecuador se presenta en cápsulas y contiene maca peruana, Tribulus terrestris, catuaba, marapuama, zinc y magnesio. La entrega en Ecuador se coordina por Servientrega y el pago es contra entrega. ¿Desea conocer el modo de uso o los valores normales?'
+    tex_ultra_ec: 'Tex Ultra Ecuador se presenta en cápsulas y contiene maca peruana, Tribulus terrestris, catuaba, marapuama, zinc y magnesio. La entrega en Ecuador se coordina por Servientrega y el pago es contra entrega. ¿Desea conocer el modo de uso o los valores normales?',
+    turkesterone_ec: 'La oferta de Turkesterone está disponible para Ecuador. La entrega se coordina por Servientrega y el pago contra entrega. ¿Cuántos frascos desea?'
 });
 
 export const buildDirectProductReply = ({
@@ -137,13 +126,14 @@ export const buildDirectProductReply = ({
         };
     }
     if (isDirectPriceQuestion(text)) {
+        const priceCatalog = product.key === 'turkesterone_ec' ? product.defaultPriceCatalog : 'normal';
         return {
             responseKind: 'normal_price',
-            priceCatalog: 'normal',
+            priceCatalog,
             text: [
-                `Estos son los valores normales de ${product.name}:`,
+                `Estos son los valores ${product.key === 'turkesterone_ec' ? 'promocionales' : 'normales'} de ${product.name}:`,
                 '',
-                ...offerLines(productKey, 'normal'),
+                ...offerLines(productKey, priceCatalog),
                 '',
                 '¿Cuántos frascos desea?'
             ].join('\n')
@@ -151,8 +141,10 @@ export const buildDirectProductReply = ({
     }
     return {
         responseKind: 'product_information',
-        priceCatalog: 'normal',
-        text: PRODUCT_INFORMATION[productKey]
+        priceCatalog: productKey === 'turkesterone_ec' ? 'promotional' : 'normal',
+        text: productKey === 'turkesterone_ec'
+            ? buildTurkesteronePriceReplyV276({ productName: getEcuadorProductInfoByKey(productKey)?.name })
+            : PRODUCT_INFORMATION[productKey]
     };
 };
 
@@ -177,19 +169,27 @@ const recentOutboundHistoryHasText = async ({ chatId = '', phoneDigits = '', tex
     return Boolean(found);
 };
 
-const productContextUpdate = ({ state = {}, productKey = '', productName = '', priceCatalog = '' } = {}) => {
+const productContextUpdate = ({ state = {}, productKey = '', productName = '', priceCatalog = '', inboundText = '' } = {}) => {
     const operatorLock = isOperatorProductRouteLock(state);
     const preserveOperatorSelection = Boolean(operatorLock?.productKey && operatorLock.productKey !== productKey);
     const operatorProductPreserved = Boolean(operatorLock);
     if (preserveOperatorSelection) return { preserveOperatorSelection, operatorProductPreserved, set: {}, push: null };
     const now = new Date();
     const draft = state?.metadata?.customerDraft || {};
+    const leadFields = productKey === 'turkesterone_ec' ? turkesteroneLeadFieldsV276(inboundText) : {};
     return {
         preserveOperatorSelection,
         set: {
             'metadata.productKey': productKey,
             'metadata.productName': productName,
             'metadata.productSource': 'client_direct_product_request',
+            ...(productKey === 'turkesterone_ec' ? {
+                'human.mode': 'manual',
+                'human.assignedName': 'Atendimento Turkesterone EC',
+                'human.lastManualAt': now,
+                'human.lastManualBy': 'turkesterone_direct_entry',
+                'human.note': 'Lead Turkesterone Ecuador; oferta inicial respondida, atendimento humano e Dropi aguardando SKU validado.'
+            } : {}),
             ...(!operatorLock ? { 'metadata.productRouteLock': {
                 active: true,
                 productKey,
@@ -206,6 +206,11 @@ const productContextUpdate = ({ state = {}, productKey = '', productName = '', p
                 negotiationProductKey: productKey,
                 negotiationProductName: productName,
                 negotiationProductSource: 'client_direct_product_request',
+                ...(leadFields.name ? { name: leadFields.name } : {}),
+                ...(leadFields.city ? { city: leadFields.city } : {}),
+                ...(leadFields.province ? { province: leadFields.province } : {}),
+                ...(leadFields.reference ? { sourceReference: leadFields.reference } : {}),
+                ...(productKey === 'turkesterone_ec' ? { source: 'vsl_ec_turkesterone' } : {}),
                 ...(priceCatalog ? { priceCatalog } : {}),
                 updatedAt: now.toISOString()
             }
@@ -256,7 +261,7 @@ export const maybeHandleEcuadorDirectProductInquiry = async ({
             : rememberedProductKey;
     if (
         explicitKeys.length === 1
-        && isCurrentAuthoritativeVslRequest({ state: contactState, productKey })
+        && shouldDeferDirectInquiryToAuthoritativeVsl({ state: contactState, productKey })
     ) {
         return { handled: false, skipped: 'authoritative_vsl_flow' };
     }
@@ -325,7 +330,8 @@ export const maybeHandleEcuadorDirectProductInquiry = async ({
             state: contactState,
             productKey,
             productName: product.name,
-            priceCatalog: reply.priceCatalog
+            priceCatalog: reply.priceCatalog,
+            inboundText: text
         })
         : { preserveOperatorSelection: false, operatorProductPreserved: false, set: {}, push: null };
     const contextSet = {

@@ -97,7 +97,7 @@ const productInfoFromOrderRequest = ({ country = 'EC', ...input } = {}) => (
 );
 
 const sendExplicitProductError = (res, selection = {}) => res.status(400).json({
-    error: 'Produto EC explicito obrigatorio: tex_ultra_ec, nitrix_ec ou vit_power_ec.',
+    error: 'Produto EC explicito obrigatorio: tex_ultra_ec, nitrix_ec, vit_power_ec ou turkesterone_ec.',
     reason: selection.reason || 'missing_explicit_product'
 });
 

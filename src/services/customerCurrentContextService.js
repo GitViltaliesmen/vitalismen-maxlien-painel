@@ -33,7 +33,8 @@ const PRIORITY = Object.freeze({
 const PRODUCT_CATALOG = Object.freeze({
     tex_ultra_ec: 'Tex Ultra Ecuador',
     vit_power_ec: 'Vit Power Ecuador',
-    nitrix_ec: 'Nitrix Oxide Ecuador'
+    nitrix_ec: 'Nitrix Oxide Ecuador',
+    turkesterone_ec: 'Turkesterone Ecuador'
 });
 
 const TERMINAL_ORDER_STATUSES = new Set(['delivered', 'cancelled', 'returned']);
@@ -321,6 +322,7 @@ const productFrom = (value, explicitName = '') => {
     if (/\btex\s*ultra\b/.test(normalized)) matches.push('tex_ultra_ec');
     if (/\bvit\s*power\b|\bvit\s*powers\b/.test(normalized)) matches.push('vit_power_ec');
     if (/\bnitrix(?:\s*oxide)?\b/.test(normalized)) matches.push('nitrix_ec');
+    if (/\bturkesterone\b|\bturkesterona\b/.test(normalized)) matches.push('turkesterone_ec');
     const unique = [...new Set(matches)];
     return unique.length === 1 ? { key: unique[0], name: PRODUCT_CATALOG[unique[0]] } : null;
 };
