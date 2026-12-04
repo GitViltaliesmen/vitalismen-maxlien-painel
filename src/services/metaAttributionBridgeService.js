@@ -4,6 +4,14 @@ import { claimVitPowerReferenceV213 } from './vitPowerMeasurementV213Application
 import VslVisit from '../models/VslVisit.js';
 import MetaAttributionCorrelation from '../models/MetaAttributionCorrelation.js';
 import {
+    TURKESTERONE_EC_KEY_V276,
+    TURKESTERONE_PRELEAD_WINDOW_MS,
+    isTurkesteroneEcuadorRequestV276,
+    turkesteroneLeadFieldsV276,
+    turkesteroneVisitReference,
+    turkesteroneVisitKey
+} from './turkesteroneEcuadorContractV276.js';
+import {
     hasMetaAdAttribution,
     metaAttributionTrackingFromVisit
 } from './metaAttributionService.js';
@@ -97,6 +105,7 @@ export const recordMetaAttributionCorrelation = async ({
     message = '',
     inboundAt = new Date(),
     windowMs = 2 * 60 * 1000,
+    source = 'canonical_provider_exact_message_unique_120s',
     candidate = null,
     CorrelationModel = MetaAttributionCorrelation
 } = {}) => {
@@ -116,7 +125,7 @@ export const recordMetaAttributionCorrelation = async ({
         visitId: candidate?._id || result.visitId || null,
         productKey: String(candidate?.productKey || result.productKey || ''),
         funnel: String(candidate?.funnel || candidate?.tracking?.funnel || result.funnel || ''),
-        source: 'canonical_provider_exact_message_unique_120s',
+        source,
         windowMs,
         inboundAt: new Date(inboundAt),
         evaluatedAt: new Date()
@@ -151,6 +160,10 @@ export const claimMetaAttributionForInboundWhatsapp = async ({
     const normalizedMessage = normalizeVslAttributionMessage(message);
     const inboundDate = new Date(inboundAt);
     const inboundTime = inboundDate.getTime();
+    const turkesteroneEntry = isTurkesteroneEcuadorRequestV276(message);
+    const reference = turkesteroneEntry ? turkesteroneVisitReference(turkesteroneLeadFieldsV276(message).reference) : '';
+    const visitWindowMs = reference ? TURKESTERONE_PRELEAD_WINDOW_MS : windowMs;
+    const claimSource = reference ? 'turkesterone_reference_exact_message' : 'canonical_provider_exact_message_unique_120s';
     const audit = async (result, candidate = null) => {
         await recordMetaAttributionCorrelation({
             result,
@@ -158,7 +171,8 @@ export const claimMetaAttributionForInboundWhatsapp = async ({
             phone: phoneDigits,
             message: normalizedMessage,
             inboundAt: inboundDate,
-            windowMs,
+            windowMs: visitWindowMs,
+            source: claimSource,
             candidate,
             CorrelationModel
         });
@@ -167,11 +181,17 @@ export const claimMetaAttributionForInboundWhatsapp = async ({
     if (phoneTail.length !== 9) return audit({ ok: false, skipped: true, reason: 'invalid_phone', candidateCount: 0 });
     if (!normalizedMessage) return audit({ ok: false, skipped: true, reason: 'missing_message', candidateCount: 0 });
     if (!Number.isFinite(inboundTime)) return audit({ ok: false, skipped: true, reason: 'invalid_inbound_time', candidateCount: 0 });
+    if (turkesteroneEntry && !reference) return { ok: false, skipped: true, reason: 'missing_turkesterone_reference' };
 
     const visits = await VisitModel.find({
         country: 'EC',
+        ...(reference ? {
+            productKey: TURKESTERONE_EC_KEY_V276,
+            visitorId: reference,
+            visitorKey: turkesteroneVisitKey(reference)
+        } : {}),
         lastClickAt: {
-            $gte: new Date(inboundTime - windowMs),
+            $gte: new Date(inboundTime - visitWindowMs),
             $lte: new Date(inboundTime + 30 * 1000)
         },
         clickCount: { $gt: 0 }
@@ -182,7 +202,7 @@ export const claimMetaAttributionForInboundWhatsapp = async ({
         country: normalizedCountry,
         message,
         inboundAt: inboundDate,
-        windowMs
+        windowMs: visitWindowMs
     });
     if (!selection.ok) {
         return audit({
@@ -195,7 +215,10 @@ export const claimMetaAttributionForInboundWhatsapp = async ({
 
     const candidate = selection.candidate;
     const existingPhoneTail = digitsOnly(candidate.customerPhone).slice(-9);
-    if (existingPhoneTail && existingPhoneTail !== phoneTail) {
+    const alreadyClaimedByAnotherPhone = reference
+        ? digitsOnly(candidate.customerPhone) && digitsOnly(candidate.customerPhone) !== phoneDigits
+        : existingPhoneTail && existingPhoneTail !== phoneTail;
+    if (alreadyClaimedByAnotherPhone) {
         return audit({ ok: false, skipped: true, reason: 'visit_claimed_by_other_phone', candidateCount: 1 }, candidate);
     }
 
@@ -208,14 +231,14 @@ export const claimMetaAttributionForInboundWhatsapp = async ({
             $or: [
                 { customerPhone: '' },
                 { customerPhone: { $exists: false } },
-                { customerPhone: { $regex: `${phoneTail}$` } }
+                reference ? { customerPhone: phoneDigits } : { customerPhone: { $regex: `${phoneTail}$` } }
             ]
         },
         {
             $set: {
                 customerPhone: phoneDigits,
                 attributionClaimedAt: claimedAt,
-                attributionClaimSource: 'canonical_provider_exact_message_unique_120s',
+                attributionClaimSource: claimSource,
                 attributionClaimPhoneHash: phoneHash,
                 attributionClaimMessageHash: messageHash,
                 attributionClaimInboundAt: inboundDate
@@ -228,10 +251,10 @@ export const claimMetaAttributionForInboundWhatsapp = async ({
     const result = {
         ok: true,
         claimed: true,
-        confidence: 'exact_message_unique_120s',
+        confidence: reference ? claimSource : 'exact_message_unique_120s',
         claimedAt,
         ...attributionClaimSnapshot(updated)
     };
-    await audit({ ...result, candidateCount: 1 }, updated);
+    await audit({ ...result, ...(reference ? { reason: claimSource } : {}), candidateCount: 1 }, updated);
     return result;
 };

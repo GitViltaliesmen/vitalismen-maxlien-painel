@@ -3,8 +3,11 @@ import Order from '../models/Order.js';
 import Ledger from '../models/MetaPurchaseDeliveryV254.js';
 import { integrationPolicyV254, withIntegrationScopeV254 } from './orderIntegrationScopeV254Service.js';
 import { deliverPurchaseV254, purchaseLedgerIdV254, purchaseAttributionV254, preparePurchaseIntentV254, acceptedPurchaseReceiptV254 } from './metaPurchaseDeliveryV254Service.js';
+import { isTurkesteroneMetaOrder, turkesteroneMetaPurchaseConfiguration } from './turkesteroneMetaPurchaseService.js';
+import { getEcuadorOffer } from './ecuadorProductService.js';
 let busy = false;
 export const effectivePurchaseDestinationV254 = (order, resolver) => {
+    if (isTurkesteroneMetaOrder(order)) return resolver(order);
     if (order.tracking?.measurementVersion === 243 && order.tracking?.attributionSource === 'tex_verified_first_touch_v243') return { pixelId: '1100892582698669', route: 'plusmen_tex_v243_private_relay' };
     if (order.tracking?.measurementVersion === 213 && order.tracking?.attributionSource === 'verified_zapi_reference_v213') return { pixelId: '28298613626504767', route: 'vitpower_site_v237' };
     return resolver(order);
@@ -44,7 +47,17 @@ export async function purchaseTickV254() {
     try {
         // Catch prospective confirmations performed through an older writer during a controlled restart.
         const cutoff=new Date(integrationPolicyV254().activatedAt());
-        const missing=await Order.findOne({country:'EC',integration:null,status:{$in:['confirmed','processing','shipped','delivered']},confirmedAt:{$gte:cutoff},currency:'USD',total:{$gt:0},'tracking.productKey':{$in:['tex_ultra_ec','vit_power_ec','nitrix_ec']},'package.quantity':{$in:[1,2,3,6]},'customer.phone':/^\+?5939\d{8}$/,'purchaseDeliveryV254.requestedAt':null}).sort({confirmedAt:1}).lean();
+        const pendingProducts = [{ 'tracking.productKey': { $in: ['tex_ultra_ec','vit_power_ec','nitrix_ec'] } }];
+        const turkesterone = turkesteroneMetaPurchaseConfiguration();
+        if (turkesterone.enabled) pendingProducts.push({
+            'tracking.productKey': 'turkesterone_ec',
+            confirmedAt: { $gte: new Date(turkesterone.activeAt) },
+            $or: [1, 2, 3, 6].map(quantity => ({
+                'package.quantity': quantity,
+                total: getEcuadorOffer({ productKey: 'turkesterone_ec', priceCatalog: 'promotional', quantity }).total
+            }))
+        });
+        const missing=await Order.findOne({country:'EC',integration:null,status:{$in:['confirmed','processing','shipped','delivered']},confirmedAt:{$gte:cutoff},currency:'USD',total:{$gt:0},$or:pendingProducts,'package.quantity':{$in:[1,2,3,6]},'customer.phone':/^\+?5939\d{8}$/,'purchaseDeliveryV254.requestedAt':null}).sort({confirmedAt:1}).lean();
         if(missing&&preparePurchaseIntentV254(missing,{transition:true,fromPersistedConfirmation:true}))await withIntegrationScopeV254({kind:'purchase',orderId:missing.orderId,orderObjectId:String(missing._id),ledgerId:purchaseLedgerIdV254(missing.orderId)},()=>Order.updateOne({_id:missing._id,'purchaseDeliveryV254.requestedAt':null},{$set:{purchaseDeliveryV254:missing.purchaseDeliveryV254}}));
         const stale = await Ledger.findOne({ state: 'sending', leaseUntil: { $lte: new Date() } }).lean();
         if (stale) {

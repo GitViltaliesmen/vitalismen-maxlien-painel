@@ -89,6 +89,7 @@ import {
     resolveEcuadorProductInfo,
     validateExplicitEcuadorProductSelection
 } from '../services/ecuadorProductService.js';
+import { resolveTurkesteroneDropiWarehouses } from '../services/turkesteroneDropiSupplyService.js';
 import {
     logisticsCommunicationPolicy,
     publicLogisticsStateV29
@@ -886,6 +887,7 @@ const replaceDropiProductSelectionMarker = (current = '', marker = '') => {
 };
 
 const dropiProductEnabled = (product = {}) => {
+    if (product.key === ECUADOR_PRODUCTS.turkesterone.key) return Boolean(resolveTurkesteroneDropiWarehouses());
     if (product.key === ECUADOR_PRODUCTS.vitPower.key) return true;
     if (product.key === ECUADOR_PRODUCTS.nitrix.key) {
         return String(process.env.DROPPI_EC_NITRIX_PRODUCT_ENABLED || '').toLowerCase() === 'true'
