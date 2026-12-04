@@ -903,6 +903,7 @@ export const routeIncomingMessage = async (payload) => {
             countryCode
         });
     }
+    let turkesteroneQaPreleadAfterReset = null;
     if (
         (countryCode === OFFICIAL_COUNTRY || priorityBotTestPhone)
         && !state.metadata?.vslVisitId
@@ -920,7 +921,15 @@ export const routeIncomingMessage = async (payload) => {
             error: error.message || String(error)
         }));
         if (preleadClaim.ok && preleadClaim.claimed) {
-            mergeClaimedVslPreleadIntoContactState({ state, claim: preleadClaim });
+            if (
+                priorityBotTestPhone
+                && !state.metadata?.fullFunnelTestEnabled
+                && preleadClaim.confidence === 'turkesterone_reference_exact_message'
+            ) {
+                turkesteroneQaPreleadAfterReset = preleadClaim;
+            } else {
+                mergeClaimedVslPreleadIntoContactState({ state, claim: preleadClaim });
+            }
         } else if (preleadClaim.reason === 'ambiguous_exact_visit') {
             console.warn(`[ROUTER] prelead VSL ambiguo; correlacao bloqueada | chat=${chatId}`);
         }
@@ -1010,6 +1019,9 @@ export const routeIncomingMessage = async (payload) => {
     if (priorityBotTestPhone) {
         if (!state.metadata?.fullFunnelTestEnabled) {
             resetPriorityBotTestConversationMemory(state);
+            if (turkesteroneQaPreleadAfterReset) {
+                mergeClaimedVslPreleadIntoContactState({ state, claim: turkesteroneQaPreleadAfterReset });
+            }
         }
         state.countryCode = OFFICIAL_COUNTRY;
         state.human = {
