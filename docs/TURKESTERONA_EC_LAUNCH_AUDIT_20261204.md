@@ -48,6 +48,13 @@ Data: 2026-12-04 (America/Sao_Paulo)
 - A sequência candidata envia a saudação e a oferta e então usa o áudio universal `CONHECER_NECESSIDADES_CLIENTES.ogg`, a prova `social_01.jpeg` e o frasco oficial da Turkesterona. As mídias são verificadas por SHA-256 e autorizadas somente no contexto da entrada WhatsApp verificada e da visita vinculada. A sequência persiste um início único e só avança com identificador do provedor. Uma etapa sem confirmação vai para revisão, sem novo envio automático.
 - Superfood não está no catálogo Equador verificado e não integra esta revisão.
 
+## Ativação da V277 R5 no Hostinger
+
+- Às 15:03 de 04/12/2026 em São Paulo, o controlador confirmou o release `20261204T172817Z_production-20261204-4463785`, commit `4463785990e54cb972b3d2256de27a17aed45408` e árvore `d48a97690702b85717e384036bcc5b2ca40f070c`. O Git oficial registra o código ativo na tag `production-20261204-4463785`. O PM2 e os caminhos reais de trabalho e execução apontavam para essa versão. O health público retornou HTTP 200 com uma sessão WhatsApp conectada.
+- A qualificação no release materializado passou no guard EC, em 24 testes direcionados em rede isolada e nas baterias de 43, 482 e 22 testes de regressão, com zero falhas. O executor de qualificação atingiu seu limite após iniciar a bateria principal. A bateria concluiu e gravou 482 aprovações no mesmo log. As seis etapas finais do `senior:check` foram validadas separadamente no mesmo release, todas com código de saída zero. O recibo com os hashes das evidências está em `/var/lib/vitalismen-deploy/ec-turkesterona-v277-r5/qualification-cutover-proof.json`.
+- Os arquivos de ativação, configuração PM2 e referência ao release anterior foram copiados para `/var/lib/vitalismen-deploy/ec-turkesterona-v277-r5/cutover-4463785`. O rollback selado restaura a V277 R4 `20261204T130321Z_production-20261204-270bc25`. No Cloudflare, a conferência pública retornou HTTP 200 com o player VTurb aprovado e a versão de formulário `20261204-form2`. O HTML móvel de `/tex` retornou o hash de regressão já registrado.
+- Um pré-lead de QA foi criado pelo endereço público com nome, cidade e província de teste, sem pedido e sem evento Meta. Foi solicitado ao operador o envio único pelo aparelho final 8637. A liberação para anúncio requer a confirmação da entrada, da resposta com o preço correto e das mídias no aparelho.
+
 ## Registro anterior à ativação
 
 As seções abaixo registram a auditoria inicial, quando a V276 ainda estava ativa e a rota nova retornava 404.
