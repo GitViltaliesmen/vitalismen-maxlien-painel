@@ -2,14 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import express from 'express';
-import cors from 'cors';
 import { ECUADOR_PRODUCTS, getEcuadorOffer, detectExplicitEcuadorProductKey, validateExplicitEcuadorProductSelection } from '../src/services/ecuadorProductService.js';
 import { AGENT_PROFILES } from '../src/services/agentProfiles.js';
 import { buildTurkesteronePriceReplyV276, isTurkesteroneContactV276, isTurkesteroneEcuadorRequestV276, turkesteroneLeadFieldsV276 } from '../src/services/turkesteroneEcuadorContractV276.js';
 import { shouldDeferDirectInquiryToAuthoritativeVsl } from '../src/services/ecDirectProductInquiryPolicy.js';
-import { buildTurkesteroneEntryMessage, buildTurkesteroneVslEntryPayload, isTurkesteronePreleadRegistered, TURKESTERONE_EC_VSL_ENTRY_API_URL } from '../public/turkesterona-ec/lead-entry.js';
-import { TURKESTERONE_EC_PUBLIC_ORIGIN_V277, turkesteroneVslEntryCorsV277 } from '../src/services/turkesteroneVslEntryCorsV277.js';
+import { buildTurkesteroneEntryMessage, buildTurkesteroneVslEntryPayload, isTurkesteronePreleadRegistered, openTurkesteroneWhatsAppDraft, TURKESTERONE_EC_VSL_ENTRY_API_URL } from '../public/turkesterona-ec/lead-entry.js';
 
 test('Turkesterone EC tem catálogo e preços promocionais aprovados', () => {
     const product = ECUADOR_PRODUCTS.turkesterone;
@@ -78,8 +75,8 @@ test('cadastro registra prelead EC com texto exato para correlacionar o inbound,
     assert.equal(payload.utm_source, 'facebook');
     assert.equal(payload.utm_campaign, 'campanha qa');
     assert.equal(payload.fbclid, 'clid-qa');
-    assert.equal(TURKESTERONE_EC_VSL_ENTRY_API_URL, 'https://ec.maxlien.shop/api/whatsapp/vsl-entry');
-    assert.equal(new URL(payload.event_source_url).origin, TURKESTERONE_EC_PUBLIC_ORIGIN_V277);
+    assert.equal(TURKESTERONE_EC_VSL_ENTRY_API_URL, '/api/whatsapp/vsl-entry');
+    assert.equal(new URL(payload.event_source_url).origin, 'https://plusmen.shop');
     assert.equal(isTurkesteronePreleadRegistered({ httpOk: true, result: { accepted: true, productKey: 'turkesterone_ec', panelLead: { prelead: true } } }), true);
     assert.equal(isTurkesteronePreleadRegistered({ httpOk: true, result: { accepted: true, ignored: true, productKey: 'turkesterone_ec', panelLead: { prelead: true } } }), false);
     assert.equal(isTurkesteronePreleadRegistered({ httpOk: true, result: { accepted: true, productKey: 'tex_ultra_ec', panelLead: { prelead: true } } }), false);
@@ -97,57 +94,48 @@ test('página nova mantém a CTA no tempo aprovado e envia os dados ao número o
     assert.match(html, /i\._plt=i\._plt\|\|\(n&&n\.timeOrigin/);
     assert.match(html, /fetch\(TURKESTERONE_EC_VSL_ENTRY_API_URL/);
     assert.match(html, /isTurkesteronePreleadRegistered/);
+    assert.match(html, /const registration = persistEntry\(payload\);[\s\S]*openTurkesteroneWhatsAppDraft\(\{ url, windowApi: window \}\)/);
     assert.match(html, /Toque Enviar en WhatsApp/);
     assert.doesNotMatch(html, /plusmen\.shop\/tex/);
     const scripts = [...html.matchAll(/<script(?![^>]*\bsrc=)(?![^>]*\btype="module")[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1].trim()).filter(Boolean);
     for (const script of scripts) assert.doesNotThrow(() => new Function(script));
     const moduleScript = html.match(/<script\s+type="module">([\s\S]*?)<\/script>/i)?.[1] || '';
-    assert.match(moduleScript, /import \{ buildTurkesteroneEntryMessage, buildTurkesteroneVslEntryPayload, isTurkesteronePreleadRegistered, TURKESTERONE_EC_VSL_ENTRY_API_URL \} from '\.\/lead-entry\.js'/);
+    assert.match(moduleScript, /import \{ buildTurkesteroneEntryMessage, buildTurkesteroneVslEntryPayload, isTurkesteronePreleadRegistered, openTurkesteroneWhatsAppDraft, TURKESTERONE_EC_VSL_ENTRY_API_URL \} from '\.\/lead-entry\.js'/);
     assert.doesNotThrow(() => new Function(moduleScript.replace(/^\s*import[^;]+;\s*/m, '')));
 });
 
-test('CORS aceita apenas a origem Plusmen no endpoint de entrada da Turkesterone', async () => {
-    const app = express();
-    app.use('/api/whatsapp/vsl-entry', turkesteroneVslEntryCorsV277);
-    app.use(cors({ origin: ['https://maxtourus.com.br'], credentials: true }));
-    app.use(express.json());
-    app.post('/api/whatsapp/vsl-entry', (_req, res) => res.json({ accepted: true }));
-    const server = app.listen(0);
-    await new Promise((resolve) => server.once('listening', resolve));
-    const base = `http://127.0.0.1:${server.address().port}/api/whatsapp/vsl-entry`;
-    try {
-        const allowed = await fetch(base, {
-            method: 'OPTIONS',
-            headers: {
-                Origin: TURKESTERONE_EC_PUBLIC_ORIGIN_V277,
-                'Access-Control-Request-Method': 'POST',
-                'Access-Control-Request-Headers': 'content-type'
-            }
-        });
-        assert.equal(allowed.status, 204);
-        assert.equal(allowed.headers.get('access-control-allow-origin'), TURKESTERONE_EC_PUBLIC_ORIGIN_V277);
-        assert.match(allowed.headers.get('access-control-allow-methods') || '', /POST/);
+test('helper abre WhatsApp e usa a própria aba quando o popup é bloqueado', () => {
+    const url = 'https://wa.me/553171862958?text=QA';
+    const navigated = [];
+    let openedUrl = '';
+    const newTabMode = openTurkesteroneWhatsAppDraft({
+        url,
+        windowApi: {
+            open: () => ({ location: { replace: (value) => { openedUrl = value; } } }),
+            location: { assign: (value) => navigated.push(value) }
+        }
+    });
+    assert.equal(newTabMode, 'new_tab');
+    assert.equal(openedUrl, url);
+    assert.deepEqual(navigated, []);
 
-        const allowedPost = await fetch(base, {
-            method: 'POST',
-            headers: { Origin: TURKESTERONE_EC_PUBLIC_ORIGIN_V277, 'Content-Type': 'application/json' },
-            body: '{}'
-        });
-        assert.equal(allowedPost.status, 200);
-        assert.equal(allowedPost.headers.get('access-control-allow-origin'), TURKESTERONE_EC_PUBLIC_ORIGIN_V277);
+    const blockedPopupMode = openTurkesteroneWhatsAppDraft({
+        url,
+        windowApi: {
+            open: () => null,
+            location: { assign: (value) => navigated.push(value) }
+        }
+    });
+    assert.equal(blockedPopupMode, 'same_tab');
+    assert.deepEqual(navigated, [url]);
+});
 
-        const denied = await fetch(base, {
-            method: 'OPTIONS',
-            headers: {
-                Origin: 'https://unexpected.example',
-                'Access-Control-Request-Method': 'POST',
-                'Access-Control-Request-Headers': 'content-type'
-            }
-        });
-        assert.equal(denied.headers.get('access-control-allow-origin'), null);
-    } finally {
-        await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
-    }
+test('falha no pré-lead não condiciona a abertura do WhatsApp', () => {
+    const html = fs.readFileSync(path.resolve('public/turkesterona-ec/index.html'), 'utf8');
+    const submit = html.match(/form\.addEventListener\('submit',[\s\S]*?async function persistEntry/)?.[0] || '';
+    assert.equal(isTurkesteronePreleadRegistered({ httpOk: false, result: {} }), false);
+    assert.match(submit, /const registration = persistEntry\(payload\);\s*openTurkesteroneWhatsAppDraft\(\{ url, windowApi: window \}\)/);
+    assert.doesNotMatch(submit, /await registration|if\s*\(!registered\)/);
 });
 
 test('painel mostra o produto sem substituir materiais de produtos existentes', () => {

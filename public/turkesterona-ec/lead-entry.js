@@ -1,5 +1,7 @@
 export const TURKESTERONE_EC_PRODUCT_KEY = 'turkesterone_ec';
-export const TURKESTERONE_EC_VSL_ENTRY_API_URL = 'https://ec.maxlien.shop/api/whatsapp/vsl-entry';
+// Plusmen proxies this exact path to the EC bot. Same-origin avoids a browser
+// CORS preflight becoming a hard dependency for a customer's WhatsApp message.
+export const TURKESTERONE_EC_VSL_ENTRY_API_URL = '/api/whatsapp/vsl-entry';
 
 export const buildTurkesteroneEntryMessage = ({ name = '', city = '', province = '', reference = '' } = {}) => [
   'Hola, quiero conocer la oferta de Turkesterone Ecuador.',
@@ -46,3 +48,27 @@ export const isTurkesteronePreleadRegistered = ({ httpOk = false, result = {} } 
   && result.ignored !== true
   && result.productKey === TURKESTERONE_EC_PRODUCT_KEY
   && (result.panelLead?.prelead === true || result.panelLead?.alreadyClaimed === true);
+
+export const openTurkesteroneWhatsAppDraft = ({ url = '', windowApi = globalThis.window } = {}) => {
+  if (!url || !windowApi) return 'unavailable';
+
+  let tab = null;
+  try {
+    tab = windowApi.open('about:blank', '_blank');
+  } catch {
+    tab = null;
+  }
+
+  if (tab) {
+    try {
+      tab.opener = null;
+      tab.location.replace(url);
+      return 'new_tab';
+    } catch {
+      try { tab.close?.(); } catch {}
+    }
+  }
+
+  windowApi.location.assign(url);
+  return 'same_tab';
+};

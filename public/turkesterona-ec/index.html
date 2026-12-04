@@ -68,13 +68,12 @@
     </form>
   </main>
   <script type="module">
-    import { buildTurkesteroneEntryMessage, buildTurkesteroneVslEntryPayload, isTurkesteronePreleadRegistered, TURKESTERONE_EC_VSL_ENTRY_API_URL } from './lead-entry.js';
+    import { buildTurkesteroneEntryMessage, buildTurkesteroneVslEntryPayload, isTurkesteronePreleadRegistered, openTurkesteroneWhatsAppDraft, TURKESTERONE_EC_VSL_ENTRY_API_URL } from './lead-entry.js';
     (() => {
       const player = document.querySelector('#vid-6b11b336ddd68e68476bef23');
       const form = document.querySelector('#lead-form');
       const status = document.querySelector('#entry-status');
       let ctaWasRevealed = false;
-      let fallbackUrl = '';
       const reveal = () => {
         if (ctaWasRevealed) return;
         ctaWasRevealed = true;
@@ -82,11 +81,6 @@
         form.setAttribute('aria-hidden', 'false');
       };
       form.setAttribute('aria-hidden', 'true');
-      form.querySelector('button[type="submit"]').addEventListener('click', (event) => {
-        if (!fallbackUrl) return;
-        event.preventDefault();
-        window.location.assign(fallbackUrl);
-      });
       player.addEventListener('player:ready', () => {
         player.onTime(2220, reveal, { once: true });
       }, { once: true });
@@ -105,17 +99,16 @@
         });
         const submitButton = form.querySelector('button[type="submit"]');
         submitButton.disabled = true;
-        status.textContent = 'Guardando sus datos y preparando WhatsApp…';
+        submitButton.textContent = 'Abriendo WhatsApp…';
         const url = `https://wa.me/553171862958?text=${encodeURIComponent(message)}`;
-        fallbackUrl = url;
-        const registered = await persistEntry(payload);
-        if (!registered) {
-          status.textContent = 'No confirmamos el registro automático. Vuelva a tocar el botón para abrir WhatsApp con sus datos y enviar la solicitud.';
-          submitButton.disabled = false;
-          submitButton.textContent = 'Abrir WhatsApp';
-          return;
-        }
-        window.location.assign(url);
+        const registration = persistEntry(payload);
+        openTurkesteroneWhatsAppDraft({ url, windowApi: window });
+        status.textContent = 'WhatsApp se abrió con sus datos. Toque Enviar en WhatsApp para enviar la solicitud.';
+        void registration.then((registered) => {
+          status.textContent = registered
+            ? 'Sus datos quedaron registrados. Confirme Enviar en WhatsApp para enviar la solicitud.'
+            : 'WhatsApp permanece listo. Toque Enviar para que el equipo reciba su solicitud.';
+        });
       });
 
       async function persistEntry(payload) {
