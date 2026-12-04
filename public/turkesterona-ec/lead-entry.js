@@ -34,6 +34,7 @@ export const buildTurkesteroneVslEntryPayload = ({
     city: String(city).trim(),
     province: String(province).trim(),
     reference: String(reference).trim(),
+    visitorId: String(reference).trim(),
     message: buildTurkesteroneEntryMessage({ name, city, province, reference }),
     vslEntryMessage: buildTurkesteroneEntryMessage({ name, city, province, reference }),
     event_source_url: String(sourceUrl),

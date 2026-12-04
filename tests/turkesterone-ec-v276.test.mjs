@@ -6,6 +6,7 @@ import { ECUADOR_PRODUCTS, getEcuadorOffer, detectExplicitEcuadorProductKey, val
 import { AGENT_PROFILES } from '../src/services/agentProfiles.js';
 import { buildTurkesteronePriceReplyV276, isTurkesteroneContactV276, isTurkesteroneEcuadorRequestV276, turkesteroneLeadFieldsV276 } from '../src/services/turkesteroneEcuadorContractV276.js';
 import { shouldDeferDirectInquiryToAuthoritativeVsl } from '../src/services/ecDirectProductInquiryPolicy.js';
+import { turkesteroneVisitKey } from '../src/services/turkesteroneEcuadorContractV276.js';
 import { buildTurkesteroneEntryMessage, buildTurkesteroneVslEntryPayload, isTurkesteronePreleadRegistered, openTurkesteroneWhatsAppDraft, TURKESTERONE_EC_VSL_ENTRY_API_URL } from '../public/turkesterona-ec/lead-entry.js';
 
 test('Turkesterone EC tem catálogo e preços promocionais aprovados', () => {
@@ -72,6 +73,7 @@ test('cadastro registra prelead EC com texto exato para correlacionar o inbound,
     assert.equal(payload.skipMeta, true);
     assert.equal(payload.message, message);
     assert.equal(payload.vslEntryMessage, message);
+    assert.equal(payload.visitorId, lead.reference);
     assert.equal(payload.utm_source, 'facebook');
     assert.equal(payload.utm_campaign, 'campanha qa');
     assert.equal(payload.fbclid, 'clid-qa');
@@ -81,6 +83,16 @@ test('cadastro registra prelead EC com texto exato para correlacionar o inbound,
     assert.equal(isTurkesteronePreleadRegistered({ httpOk: true, result: { accepted: true, ignored: true, productKey: 'turkesterone_ec', panelLead: { prelead: true } } }), false);
     assert.equal(isTurkesteronePreleadRegistered({ httpOk: true, result: { accepted: true, productKey: 'tex_ultra_ec', panelLead: { prelead: true } } }), false);
 });
+
+test('duas visitas sem diferenciação por dispositivo têm chaves distintas e reenvio mantém a mesma chave', () => {
+    const shared = { name: 'QA', city: 'Quito', province: 'Pichincha', userAgent: 'Mesmo navegador' };
+    const first = buildTurkesteroneVslEntryPayload({ ...shared, reference: 'TKEC-00000000-0000-4000-8000-000000000001' });
+    const second = buildTurkesteroneVslEntryPayload({ ...shared, reference: 'TKEC-00000000-0000-4000-8000-000000000002' });
+    assert.notEqual(turkesteroneVisitKey(first.visitorId), turkesteroneVisitKey(second.visitorId));
+    assert.equal(turkesteroneVisitKey(first.visitorId), turkesteroneVisitKey(first.reference));
+    assert.equal(turkesteroneVisitKey('TX243-00000000-0000-4000-8000-000000000001'), '');
+});
+
 
 test('página nova mantém a CTA no tempo aprovado e envia os dados ao número oficial', () => {
     const html = fs.readFileSync(path.resolve('public/turkesterona-ec/index.html'), 'utf8');

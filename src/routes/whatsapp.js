@@ -14,6 +14,7 @@ import Shipment from '../models/Shipment.js';
 import Message from '../models/Message.js';
 import ContactState from '../models/ContactState.js';
 import VslVisit from '../models/VslVisit.js';
+import { turkesteroneLeadFieldsV276, turkesteroneVisitKey } from '../services/turkesteroneEcuadorContractV276.js';
 import AutomationRun from '../models/AutomationRun.js';
 import GoogleContactSync from '../models/GoogleContactSync.js';
 import { getSalesMedia } from '../services/salesMediaCatalog.js';
@@ -3621,10 +3622,17 @@ router.post('/vsl-entry', async (req, res) => {
             });
         }
         const product = publicEcVslProductFromBody(body);
+        const isTurkesterone = product.productKey === EC_PRODUCT_KEYS.turkesterone;
+        const vslEntryMessage = cleanText(body.vslEntryMessage || body.vsl_entry_message).slice(0, 700);
+        const turkesteroneReference = isTurkesterone ? turkesteroneLeadFieldsV276(vslEntryMessage).reference : '';
+        const turkesteroneKey = turkesteroneVisitKey(turkesteroneReference);
+        if (isTurkesterone && (country !== 'EC' || body.clicked !== true || !turkesteroneKey || body.visitorId !== turkesteroneReference)) {
+            return res.status(400).json({ ok: false, error: 'invalid_turkesterone_visit_reference' });
+        }
         const now = new Date();
-        const visitorKey = vslVisitorKey({ country, body, req });
+        const visitorKey = turkesteroneKey || vslVisitorKey({ country, body, req });
         const ipHash = shortHash(requestIp(req));
-        const visitorId = cleanText(
+        const visitorId = turkesteroneReference || cleanText(
             protocoloGContract?.externalId
             || body.external_id
             || body.externalId
@@ -3633,10 +3641,9 @@ router.post('/vsl-entry', async (req, res) => {
         );
         const vslTestId = cleanText(body.vslTestId || body.vsl_test_id).slice(0, 120);
         const vslVariant = cleanText(body.vslVariant || body.vsl_variant).toLowerCase().slice(0, 40);
-        const vslEntryMessage = cleanText(body.vslEntryMessage || body.vsl_entry_message).slice(0, 700);
         const intent = cleanText(body.intent || body.action).toLowerCase();
         const initiateCheckoutAction = initiateCheckoutBusinessActionV146(body);
-        const skipMeta = body.skipMeta === true
+        const skipMeta = isTurkesterone || body.skipMeta === true
             || body.skip_meta === true
             || body.testLead === true
             || body.testEntry === true;
@@ -3679,7 +3686,7 @@ router.post('/vsl-entry', async (req, res) => {
             : { ...(existing?.tracking || {}), ...incomingTracking };
         let assignment = null;
         let assignedSeller = digitsOnly(existing?.assignedSeller || '');
-        const protocoloGTelemetryOnly = Boolean(
+        const protocoloGTelemetryOnly = isTurkesterone || Boolean(
             protocoloGContract
             && !vslCustomerPhoneFromBody(body, country)
         );
@@ -3689,7 +3696,7 @@ router.post('/vsl-entry', async (req, res) => {
             assignedSeller = digitsOnly(assignment.seller || '');
         }
 
-        const shouldRecordClick = clicked && (!protocoloGContract || !existing?.lastClickAt);
+        const shouldRecordClick = clicked && ((!protocoloGContract && !isTurkesterone) || !existing?.lastClickAt);
 
         const update = {
             $set: {
@@ -3761,9 +3768,17 @@ router.post('/vsl-entry', async (req, res) => {
             update.$set.lastFormVisibleReason = cleanText(body.reason || intent).slice(0, 120);
         }
 
+        // Preserve the first payload and its full reference when a browser retries.
+        const visitUpdate = isTurkesterone ? { $setOnInsert: {
+            ...update.$set,
+            ...update.$setOnInsert,
+            visits: 1,
+            clickCount: clicked ? 1 : 0,
+            formVisibleCount: formVisible ? 1 : 0
+        } } : update;
         const visit = await VslVisit.findOneAndUpdate(
             { visitorKey },
-            update,
+            visitUpdate,
             { upsert: true, new: true, setDefaultsOnInsert: true }
         ).lean();
 

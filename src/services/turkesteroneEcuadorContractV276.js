@@ -1,6 +1,19 @@
 import { getEcuadorOffer } from './ecuadorProductService.js';
 
 export const TURKESTERONE_EC_KEY_V276 = 'turkesterone_ec';
+export const TURKESTERONE_PRELEAD_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+export const turkesteroneVisitReference = (value = '') => {
+    const reference = String(value || '').trim();
+    return /^TKEC-[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(reference)
+        ? reference
+        : '';
+};
+
+export const turkesteroneVisitKey = (reference = '') => {
+    const validReference = turkesteroneVisitReference(reference);
+    return validReference ? `EC:turkesterone:${validReference}` : '';
+};
 
 export const isTurkesteroneEcuadorRequestV276 = (text = '') => String(text || '')
     .normalize('NFD')
