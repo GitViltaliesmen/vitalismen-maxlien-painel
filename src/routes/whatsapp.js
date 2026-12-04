@@ -3643,10 +3643,11 @@ router.post('/vsl-entry', async (req, res) => {
         const vslVariant = cleanText(body.vslVariant || body.vsl_variant).toLowerCase().slice(0, 40);
         const intent = cleanText(body.intent || body.action).toLowerCase();
         const initiateCheckoutAction = initiateCheckoutBusinessActionV146(body);
-        const skipMeta = isTurkesterone || body.skipMeta === true
+        const skipMeta = body.skipMeta === true
             || body.skip_meta === true
             || body.testLead === true
-            || body.testEntry === true;
+            || body.testEntry === true
+            || isTurkesterone;
         const clicked = body.clicked === false
             ? false
             : (body.clicked === true || ['whatsapp_click', 'whatsapp_open', 'lead_click'].includes(intent) || body.clicked !== false);
