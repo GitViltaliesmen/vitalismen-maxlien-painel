@@ -1,0 +1,10 @@
+[Unit]
+Description=Renovação autorizada da sessão Dropi Equador do Vitalismen
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+UMask=0077
+TimeoutStartSec=255s
+ExecStart=/usr/bin/node /usr/local/libexec/vitalismen-dropi-ec-session-renew.mjs
