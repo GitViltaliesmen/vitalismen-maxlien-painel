@@ -13,6 +13,12 @@ Data: 2026-12-04 (America/Sao_Paulo)
 - Um POST real pelo proxy público gerou e persistiu um pré-lead de QA como `turkesterone_ec`, sem evento de marketing na visita. A prova real de inbound, ficha vinculada, resposta única com os preços e recebimento no aparelho de QA segue pendente.
 - Backups de ativação e PM2 em `/var/lib/vitalismen-deploy/ec-turkesterona-v277-r4/cutover-270bc25`, com V276 disponível para restauração pelo controlador selado. Vhost original e inventário dos ativos novos em `/var/backups/plusmen-turkesterona-ec-v277.I0bJQX`. A primeira recarga do Nginx foi revertida quando o smoke recebeu o 404 dos workers anteriores. O controlador passou a aguardar a configuração nova e aprovou os três ativos mais a rota Tex móvel antes de confirmar a publicação.
 
+## Conferência do endereço e do conteúdo do vídeo
+
+- Destino confirmado em navegador móvel emulado. A navegação principal permaneceu em [plusmen.shop/turkesterona-ec/](https://plusmen.shop/turkesterona-ec/), com HTTP 200. O endereço sem a barra final resolve para essa mesma página. Usar a URL completa em um único link para evitar misturar o rótulo Plusmen com um destino do Maxlien.
+- O player e o acelerador carregaram o script da VTurb e os segmentos reais do manifesto `6b11b283ab45799bc395c12b`. No trecho de 38:30, o vídeo mostra o frasco JOBooR Turkesterone. A abertura tem cenas genéricas e o produto aparece mais adiante. A página legada `ec.maxlien.shop/m/` entrega outros IDs de player.
+- A conferência do vídeo não enviou WhatsApp nem criou novo pré-cadastro.
+
 ## Registro anterior à ativação
 
 As seções abaixo registram a auditoria inicial, quando a V276 ainda estava ativa e a rota nova retornava 404.
