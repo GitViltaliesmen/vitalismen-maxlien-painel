@@ -14,6 +14,7 @@ import { manualUploadsDirV129, remoteMediaCacheDirV129 } from './services/manual
 import cors from 'cors';
 import mongoose from 'mongoose';
 import connectDB from './config/db.js';
+import { turkesteroneVslEntryCorsV277 } from './services/turkesteroneVslEntryCorsV277.js';
 
 // Routes
 import authRoutes from './routes/auth.js';
@@ -307,6 +308,10 @@ const authLimiter = rateLimit({
 });
 app.use('/api/auth', authLimiter);
 app.use('/api/orders/check-phone', authLimiter);
+
+// The Plusmen landing page may record only Turkesterone VSL entry on this
+// endpoint. Keep this narrow CORS grant before the general allowlist below.
+app.use('/api/whatsapp/vsl-entry', turkesteroneVslEntryCorsV277);
 
 // Middleware
 app.use(cors({

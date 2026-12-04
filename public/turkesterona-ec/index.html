@@ -68,7 +68,7 @@
     </form>
   </main>
   <script type="module">
-    import { buildTurkesteroneEntryMessage, buildTurkesteroneVslEntryPayload, isTurkesteronePreleadRegistered } from './lead-entry.js';
+    import { buildTurkesteroneEntryMessage, buildTurkesteroneVslEntryPayload, isTurkesteronePreleadRegistered, TURKESTERONE_EC_VSL_ENTRY_API_URL } from './lead-entry.js';
     (() => {
       const player = document.querySelector('#vid-6b11b336ddd68e68476bef23');
       const form = document.querySelector('#lead-form');
@@ -120,7 +120,7 @@
 
       async function persistEntry(payload) {
         try {
-          const response = await fetch('/api/whatsapp/vsl-entry', {
+          const response = await fetch(TURKESTERONE_EC_VSL_ENTRY_API_URL, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload),

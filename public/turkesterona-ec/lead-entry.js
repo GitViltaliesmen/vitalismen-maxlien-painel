@@ -1,4 +1,5 @@
 export const TURKESTERONE_EC_PRODUCT_KEY = 'turkesterone_ec';
+export const TURKESTERONE_EC_VSL_ENTRY_API_URL = 'https://ec.maxlien.shop/api/whatsapp/vsl-entry';
 
 export const buildTurkesteroneEntryMessage = ({ name = '', city = '', province = '', reference = '' } = {}) => [
   'Hola, quiero conocer la oferta de Turkesterone Ecuador.',

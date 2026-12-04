@@ -7,7 +7,7 @@ Estado: validada localmente em testes direcionados; **não publicada em produç�
 ## Escopo aprovado
 
 - Novo produto isolado: `turkesterone_ec`, país EC.
-- Nova rota estática proposta no domínio EC: `https://ec.maxlien.shop/turkesterona-ec/`.
+- Nova rota solicitada pelo operador no domínio Plusmen: `https://plusmen.shop/turkesterona-ec/`. A página registra o pré-lead na API EC por HTTPS; o CORS candidato é limitado ao endpoint `/api/whatsapp/vsl-entry` e à origem exata `https://plusmen.shop`.
 - VSL fornecida: player `vid-6b11b336ddd68e68476bef23`.
 - CTA aparece ao atingir 2.220 segundos (37:00).
 - Formulário obrigatório: nome, cidade e província; registra primeiro uma entrada VSL Turkesterone na API EC, depois abre o WhatsApp `553171862958` com texto exato e referência única `TKEC-*`. O visitante ainda precisa tocar em **Enviar** no WhatsApp para a mensagem chegar ao bot.
@@ -37,7 +37,9 @@ Estado: validada localmente em testes direcionados; **não publicada em produç�
 
 ## Bloqueios de publicação
 
-- Rechecagem pública em 2026-12-03 (America/Sao_Paulo): `https://ec.maxlien.shop/turkesterona-ec/` responde HTTP 200, mas serve a página genérica `Educación y Desarrollo | Maxlien`; o HTML não contém o player `6b11b336ddd68e68476bef23`, os termos/produto Turkesterone, o endpoint `vsl-entry` nem o número WhatsApp previsto. A resposta inclui uma inicialização de Pixel cuja relação com esta campanha não foi comprovada. **Não usar esta URL em tráfego** até corrigir o mapeamento da rota e validar o conteúdo publicado.
+- Auditoria da rota anterior em `ec.maxlien.shop/turkesterona-ec/`: HTTP 200, mas serve a página genérica `Educación y Desarrollo | Maxlien`, sem o player, produto, entrada VSL ou telefone previstos; a inicialização de Pixel observada não foi atribuída a esta oferta. Essa rota não é a URL escolhida pelo operador.
+- Rechecagem pública em 2026-12-03 (America/Sao_Paulo): `https://plusmen.shop/` e `https://plusmen.shop/turkesterona-ec/` retornaram HTTP 521. O HTML da rota desejada e o funcionamento do host Plusmen não puderam ser verificados. **Não usar esta URL em tráfego** até restabelecer o host e confirmar o artefato.
+- A checagem CORS ao endpoint EC antes da alteração não retornou `Access-Control-Allow-Origin` para `https://plusmen.shop`. A candidata agora contém CORS restrito ao endpoint de entrada VSL e à origem exata; o teste local de preflight aceita Plusmen e rejeita origem não autorizada. A configuração candidata ainda precisa ser publicada e confirmada no endpoint real.
 - O VPS oficial confirmado pelo SentinelX aponta `current` para `20261202T001500Z_production-20261202-803b024`. O módulo selado `gira21x-sealed-successor-v1.mjs` existe no host, mas a política SentinelX conectada informa `writable_paths: 0` e não permite executar `node`/`npm`; não há, portanto, caminho autorizado neste ambiente para emitir/instalar a autoridade sucessora ou materializar a release.
 - A API oficial de saúde observada em 2026-12-04 00:06:01 UTC informou WhatsApp pronto/conectado, uma sessão e `degradedReasons: []`. Isso comprova o estado do transporte naquele horário, não o percurso do novo produto.
 - Nenhum inbound real de Turkesterone ou resposta persistida foi comprovado.
@@ -46,12 +48,13 @@ Estado: validada localmente em testes direcionados; **não publicada em produç�
 
 ## Gates antes da produção
 
-1. Disponibilizar um caminho de publicação autorizado no VPS oficial que permita usar o módulo selado existente sem contornar as guardas.
-2. Corrigir apenas o mapeamento da rota `/turkesterona-ec/` para servir o artefato desta candidata, sem alterar, reconfigurar ou depender da página `plusmen.shop/tex`.
-3. Emitir a autoridade sucessora e executar o guard EC, senior check e testes no release materializado; registrar backup e rollback.
-4. Confirmar `current`, `pm_cwd`, `pm_exec_path`, health e sessão conectada no VPS do bot.
-5. Smoke test visual da rota e entrada controlada de QA, verificando produto, formulário, preço e referência no painel; sem criar pedido, Dropi ou evento Meta.
-6. Congelar hashes do release publicado somente depois de todos os gates passarem.
+1. Restabelecer e disponibilizar o host oficial Plusmen para a rota nova sem alterar `plusmen.shop/tex`.
+2. Disponibilizar um caminho de publicação autorizado para o host Plusmen e para o VPS EC, permitindo usar o módulo selado existente sem contornar as guardas.
+3. Publicar a página apenas em `/turkesterona-ec/` no Plusmen e o CORS apenas no endpoint EC de entrada VSL; não alterar a rota `/tex`.
+4. Emitir a autoridade sucessora e executar o guard EC, senior check e testes no release materializado; registrar backup e rollback.
+5. Confirmar `current`, `pm_cwd`, `pm_exec_path`, health e sessão conectada no VPS do bot.
+6. Smoke test visual da URL Plusmen e entrada controlada de QA, verificando produto, player, formulário, preço, prelead e referência no painel; sem criar pedido, Dropi ou evento Meta.
+7. Congelar hashes dos artefatos publicados somente depois de todos os gates passarem.
 
 ## Referência de integridade da candidata
 
