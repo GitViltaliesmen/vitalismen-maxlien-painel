@@ -1,11 +1,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { claimMetaAttributionForInboundWhatsapp } from '../src/services/metaAttributionBridgeService.js';
+import { resolvePostSaleProductV147R5 } from '../src/services/postSaleProductResolutionV147R5Service.js';
 import { turkesteroneVisitKey } from '../src/services/turkesteroneEcuadorContractV276.js';
 import { buildTurkesteroneEntryMessage, buildTurkesteroneVslEntryPayload } from '../public/turkesterona-ec/lead-entry.js';
 import VslVisit from '../src/models/VslVisit.js';
 import SellerRotationCounter from '../src/models/SellerRotationCounter.js';
 import whatsappRoutes from '../src/routes/whatsapp.js';
+
+test('o SKU vazio da Turkesterona não muda a identidade de pedidos anteriores nem vira evidência', () => {
+    for (const [productName, key] of [
+        ['Tex Ultra Ecuador', 'tex_ultra_ec'],
+        ['Vit Power Ecuador', 'vit_power_ec'],
+        ['Nitrix Oxide Ecuador', 'nitrix_ec']
+    ]) {
+        const shipment = { country: 'EC', productName, raw: { productKey: '', productName: '' } };
+        assert.equal(resolvePostSaleProductV147R5({ shipment }).productKey, key);
+    }
+    assert.equal(resolvePostSaleProductV147R5({ shipment: { country: 'EC', productName: ' ' } }).classification, 'NO_PRODUCT_EVIDENCE');
+});
 
 test('POST real de pré-lead separa duas visitas, preserva o primeiro POST repetido e só admite telefone pelo inbound', async (t) => {
     const handler = whatsappRoutes.stack.find((item) => item.route?.path === '/vsl-entry').route.stack.at(-1).handle;
