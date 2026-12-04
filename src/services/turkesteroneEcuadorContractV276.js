@@ -32,7 +32,7 @@ export const isTurkesteroneContactV276 = (contactState = {}) => {
 
 export const turkesteroneLeadFieldsV276 = (text = '') => {
     const valueFor = (label) => {
-        const match = String(text || '').match(new RegExp(`(?:^|\\n)\\s*${label}\\s*:\\s*([^\\n]+)`, 'i'));
+        const match = String(text || '').match(new RegExp(`(?:^|\\n)[ \\t]*${label}[ \\t]*:[ \\t]*([^\\r\\n]*)`, 'i'));
         return String(match?.[1] || '').trim().slice(0, 120);
     };
     return {
@@ -41,6 +41,13 @@ export const turkesteroneLeadFieldsV276 = (text = '') => {
         province: valueFor('Provincia'),
         reference: valueFor('Referencia')
     };
+};
+
+export const buildTurkesteroneGreeting = (name = '') => {
+    const firstName = String(name || '').trim().split(/\s+/, 1)[0];
+    const safeName = /^[\p{L}\p{M}][\p{L}\p{M}'’-]{1,39}$/u.test(firstName) ? firstName : '';
+    const hello = safeName ? `Hola, ${safeName}.` : 'Hola.';
+    return `${hello} Te saluda Ana López, del equipo de la Dra. María Fernandes. Estoy aquí para ayudarte.`;
 };
 
 export const buildTurkesteronePriceReplyV276 = ({ productName = 'Turkesterone Ecuador' } = {}) => {

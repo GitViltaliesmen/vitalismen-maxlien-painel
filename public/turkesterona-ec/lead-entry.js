@@ -3,13 +3,17 @@ export const TURKESTERONE_EC_PRODUCT_KEY = 'turkesterone_ec';
 // CORS preflight becoming a hard dependency for a customer's WhatsApp message.
 export const TURKESTERONE_EC_VSL_ENTRY_API_URL = '/api/whatsapp/vsl-entry';
 
-export const buildTurkesteroneEntryMessage = ({ name = '', city = '', province = '', reference = '' } = {}) => [
-  'Hola, quiero conocer la oferta de Turkesterone Ecuador.',
-  `Nombre: ${String(name).trim()}`,
-  `Ciudad: ${String(city).trim()}`,
-  `Provincia: ${String(province).trim()}`,
-  `Referencia: ${String(reference).trim()}`
-].join('\n');
+export const buildTurkesteroneEntryMessage = ({ name = '', city = '', province = '', reference = '' } = {}) => {
+  const details = [
+    ['Nombre', name],
+    ['Ciudad', city],
+    ['Provincia', province],
+    ['Referencia', reference]
+  ].map(([label, value]) => [label, String(value).trim()])
+    .filter(([, value]) => value)
+    .map(([label, value]) => `${label}: ${value}`);
+  return ['Hola, quiero conocer la oferta de Turkesterone Ecuador.', ...details].join('\n');
+};
 
 export const buildTurkesteroneVslEntryPayload = ({
   name = '', city = '', province = '', reference = '', sourceUrl = '', referrer = '',

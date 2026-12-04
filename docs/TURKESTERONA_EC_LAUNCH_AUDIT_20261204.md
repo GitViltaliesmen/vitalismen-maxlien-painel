@@ -33,6 +33,14 @@ Data: 2026-12-04 (America/Sao_Paulo)
 - A lista operacional do painel filtra pré-cadastros sem telefone enquanto aguarda a primeira mensagem do WhatsApp. O pré-cadastro gravado ficou nessa condição. Acompanhamento pendente do envio manual dessa referência, uma vez, pelo aparelho de QA já autorizado. O teste não gerou compra nem evento Meta.
 - Na simulação isolada do roteador com o perfil observado do 8637, o primeiro reset do QA eliminava a ficha recém-vinculada. A correção candidata aplica a associação confirmada da Turkesterona depois desse reset pontual. O teste de regressão passou com a entrada gravada, os três campos presentes e a negociação anterior de Tex preservada. Esse defeito ocorre depois do recebimento. A prova de transporte ainda requer uma mensagem nova do aparelho 8637.
 
+## Refinamento do fim do vídeo e da primeira resposta
+
+- Às 13:01 em São Paulo, a mensagem real do 8637 foi persistida pelo dispositivo vinculado e associada à visita Turkesterona. O roteador reconheceu o pedido de informações, mas o envio de texto foi bloqueado pela marcação anterior `manual:no_auto_resend` no QA. O log, o estado da ficha e a ausência de resposta confirmaram o bloqueio.
+- No Contabo, a página móvel abre o botão aos 37:00 e troca o player pelo formulário ao clicar ou ao fim do vídeo. Os três campos são opcionais. O rascunho e o pré-cadastro compartilham a mesma referência TKEC. O link para reabrir a conversa preserva a referência. Versão publicada `20261204-form2`, backup em `/var/backups/plusmen-turkesterona-form.U4Chtz`.
+- O navegador emulado passou nos cenários com dados, sem campos preenchidos e com falha do cadastro e popup bloqueado. A API de produção aceitou um pré-cadastro controlado em branco. Nenhum WhatsApp adicional foi enviado. Os arquivos de `/tex` e a página informativa foram conferidos.
+- A candidata do bot preserva os campos recebidos, processa uma nova referência válida em contato com histórico e acrescenta à resposta de preço a saudação da Ana López. A exceção da proteção é somente para o 8637 em contexto real de inbound do dispositivo vinculado, com o ID da mesma mensagem e pré-cadastro validado. A marcação de proteção permanece no cadastro.
+- As imagens sociais do Tex relatam experiências com outro produto. O transporte ativo separa mídia manual e pós-venda autorizado de mídia automática. A saudação em texto ainda exige publicação pelo sucessor selado e teste real, e os áudios, prova social e frasco ainda não foram ativados como sequência automática.
+
 ## Registro anterior à ativação
 
 As seções abaixo registram a auditoria inicial, quando a V276 ainda estava ativa e a rota nova retornava 404.

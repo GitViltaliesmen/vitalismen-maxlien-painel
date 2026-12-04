@@ -20,8 +20,8 @@
     main { width: min(100%, 520px); margin: 0 auto; padding: 20px 14px 36px; }
     .player-wrap { width: min(100%, 400px); margin: 0 auto; overflow: hidden; border-radius: 12px; background: #000; }
     vturb-smartplayer { display: block; width: 100%; max-width: 400px; margin: 0 auto; }
-    .lead-form { display: none; margin: 18px auto 0; padding: 18px; border: 1px solid #574718; border-radius: 14px; background: #141414; }
-    .lead-form.visible { display: block; }
+    .lead-form { margin: 0 auto; padding: 18px; border: 1px solid #574718; border-radius: 14px; background: #141414; }
+    .lead-cta { margin: 16px auto 0; max-width: 400px; }
     .lead-form h2 { margin: 0 0 6px; font-size: 1.1rem; }
     .lead-form p { margin: 0 0 14px; color: #d2d2d2; font-size: .91rem; line-height: 1.45; }
     label { display: block; margin: 11px 0; font-size: .88rem; color: #eee; }
@@ -29,49 +29,60 @@
     button { width: 100%; min-height: 50px; margin-top: 10px; border: 0; border-radius: 9px; background: #18a957; color: white; font-size: 1.02rem; font-weight: 700; cursor: pointer; }
     button:focus-visible, input:focus-visible { outline: 3px solid #ffc62e; outline-offset: 2px; }
     .privacy { margin-top: 10px !important; font-size: .76rem !important; color: #aaa !important; }
+    #wa-reopen { color: #8ee6b7; }
     @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } }
   </style>
 </head>
 <body>
   <main>
-    <section class="player-wrap" aria-label="Presentación de Turkesterone">
+    <section id="vsl" class="player-wrap" aria-label="Presentación de Turkesterone">
       <vturb-smartplayer id="vid-6b11b336ddd68e68476bef23" style="display:block;margin:0 auto;width:100%;max-width:400px">
         <div class="vturb-player-placeholder" style="position:relative;width:100%;padding:177.77777777777777% 0 0;z-index:0;background-color:#000"></div>
       </vturb-smartplayer>
     </section>
 
-    <form id="lead-form" class="lead-form" aria-hidden="true">
-      <h2>Solicite información por WhatsApp</h2>
-      <p>Deje sus datos para que podamos continuar la atención de Turkesterone en Ecuador.</p>
-      <label>Nombre completo
-        <input name="name" autocomplete="name" maxlength="100" required>
+    <div class="lead-cta" id="lead-cta" hidden>
+      <button type="button" id="show-lead-form" aria-controls="lead-form">Consultar la oferta</button>
+    </div>
+    <form id="lead-form" class="lead-form" hidden aria-labelledby="lead-title">
+      <h2 id="lead-title" tabindex="-1">Consulte la oferta por WhatsApp</h2>
+      <p>Puede dejar sus datos para agilizar la atención. Los tres campos son opcionales.</p>
+      <label>Nombre
+        <input name="name" autocomplete="name" maxlength="100">
       </label>
       <label>Ciudad
-        <input name="city" autocomplete="address-level2" maxlength="80" required>
+        <input name="city" autocomplete="address-level2" maxlength="80">
       </label>
       <label>Provincia
-        <input name="province" autocomplete="address-level1" maxlength="80" required>
+        <input name="province" autocomplete="address-level1" maxlength="80">
       </label>
       <button type="submit">Continuar por WhatsApp</button>
-      <p class="privacy">Se guardará su solicitud y se abrirá WhatsApp con el mensaje preparado. Toque Enviar en WhatsApp para que sus datos lleguen al equipo.</p>
+      <p class="privacy">Al abrir WhatsApp, toque <strong>Enviar</strong> para que su consulta llegue al equipo.</p>
       <p id="entry-status" class="privacy" role="status" aria-live="polite"></p>
+      <a id="wa-reopen" target="_blank" rel="noopener noreferrer" hidden>Abrir WhatsApp de nuevo</a>
     </form>
   </main>
   <script type="module">
-    import { buildTurkesteroneEntryMessage, buildTurkesteroneVslEntryPayload, isTurkesteronePreleadRegistered, openTurkesteroneWhatsAppDraft, TURKESTERONE_EC_VSL_ENTRY_API_URL } from './lead-entry.js';
+    import { buildTurkesteroneEntryMessage, buildTurkesteroneVslEntryPayload, isTurkesteronePreleadRegistered, openTurkesteroneWhatsAppDraft, TURKESTERONE_EC_VSL_ENTRY_API_URL } from './lead-entry.js?v=20261204-form2';
     (() => {
       const player = document.querySelector('#vid-6b11b336ddd68e68476bef23');
+      const playerSection = document.querySelector('#vsl');
+      const cta = document.querySelector('#lead-cta');
       const form = document.querySelector('#lead-form');
       const status = document.querySelector('#entry-status');
-      let ctaWasRevealed = false;
-      const reveal = () => {
-        if (ctaWasRevealed) return;
-        ctaWasRevealed = true;
-        form.classList.add('visible');
-        form.setAttribute('aria-hidden', 'false');
+      const reopen = document.querySelector('#wa-reopen');
+      const showForm = () => {
+        if (!form.hidden) return;
+        playerSection.remove();
+        cta.hidden = true;
+        form.hidden = false;
+        document.querySelector('#lead-title').focus();
       };
+      document.querySelector('#show-lead-form').addEventListener('click', showForm);
+      player.addEventListener('video:ended', showForm, { once: true });
+      player.addEventListener('ended', showForm, { once: true, capture: true });
       player.addEventListener('player:ready', () => {
-        player.onTime(2220, reveal, { once: true });
+        player.onTime(2220, () => { if (form.hidden) cta.hidden = false; }, { once: true });
       }, { once: true });
       form.addEventListener('submit', async (event) => {
         event.preventDefault();
@@ -90,6 +101,8 @@
         submitButton.disabled = true;
         submitButton.textContent = 'Abriendo WhatsApp…';
         const url = `https://wa.me/553171862958?text=${encodeURIComponent(message)}`;
+        reopen.href = url;
+        reopen.hidden = false;
         const registration = persistEntry(payload);
         openTurkesteroneWhatsAppDraft({ url, windowApi: window });
         status.textContent = 'WhatsApp se abrió con sus datos. Toque Enviar en WhatsApp para enviar la solicitud.';

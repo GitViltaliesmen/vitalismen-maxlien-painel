@@ -8,7 +8,13 @@ import {
     getEcuadorProductInfoByKey
 } from './ecuadorProductService.js';
 import { isOperatorProductRouteLock } from './vslProductAssignmentService.js';
-import { buildTurkesteronePriceReplyV276, isTurkesteroneEcuadorRequestV276, turkesteroneLeadFieldsV276 } from './turkesteroneEcuadorContractV276.js';
+import {
+    buildTurkesteroneGreeting,
+    buildTurkesteronePriceReplyV276,
+    isTurkesteroneEcuadorRequestV276,
+    turkesteroneLeadFieldsV276,
+    turkesteroneVisitReference
+} from './turkesteroneEcuadorContractV276.js';
 import { shouldDeferDirectInquiryToAuthoritativeVsl } from './ecDirectProductInquiryPolicy.js';
 
 const DIRECT_MEMORY_PATH = 'metadata.ecDirectProductInquiry';
@@ -273,6 +279,14 @@ export const maybeHandleEcuadorDirectProductInquiry = async ({
     });
     if (!reply?.text) return { handled: false };
 
+    const leadFields = productKey === 'turkesterone_ec' ? turkesteroneLeadFieldsV276(text) : {};
+    const firstVslReply = reply.responseKind === 'product_information'
+        && Boolean(turkesteroneVisitReference(leadFields.reference));
+    const qaFirstVslReply = firstVslReply && phoneDigits === '5515998038637'
+        && contactState.metadata?.testOnly === true
+        && contactState.metadata?.vslProductKey === 'turkesterone_ec'
+        && contactState.metadata?.vslVisitorId === leadFields.reference;
+    const responseText = firstVslReply ? `${buildTurkesteroneGreeting(leadFields.name)}\n\n${reply.text}` : reply.text;
     const effectiveProductKey = productKey || 'multiple_products';
     const product = getEcuadorProductInfoByKey(productKey);
     const responsePath = `${DIRECT_MEMORY_PATH}.responses.${effectiveProductKey}.${reply.responseKind}`;
@@ -355,7 +369,7 @@ export const maybeHandleEcuadorDirectProductInquiry = async ({
     const historyMatch = await recentOutboundHistoryHasText({
         chatId,
         phoneDigits: phoneDigits || contactState?.phoneDigits,
-        text: reply.text
+        text: responseText
     });
     if (historyMatch) {
         await ContactState.updateOne(
@@ -364,7 +378,7 @@ export const maybeHandleEcuadorDirectProductInquiry = async ({
                 $set: {
                     [`${responsePath}.sentAt`]: now,
                     [`${responsePath}.historyMatchedAt`]: now,
-                    [`${responsePath}.textHash`]: hashText(reply.text)
+                    [`${responsePath}.textHash`]: hashText(responseText)
                 },
                 $unset: {
                     [lockPath]: '',
@@ -377,11 +391,12 @@ export const maybeHandleEcuadorDirectProductInquiry = async ({
 
     let sent = false;
     try {
-        sent = await sendText(chatId, reply.text, null, {
+        sent = await sendText(chatId, responseText, null, {
             sessionId,
             recipientDigits: phoneDigits || contactState?.phoneDigits || '',
             humanize: false,
-            sendMode: 'ec_direct_product_inquiry',
+            sendMode: qaFirstVslReply ? 'turkesterone_qa_first_reply' : 'ec_direct_product_inquiry',
+            ...(qaFirstVslReply ? { turkesteroneQaInboundMessageId: sourceMessageId } : {}),
             allowExistingDropiOrder: true,
             outboundContext: `ec_direct_product_inquiry:${effectiveProductKey}:${reply.responseKind}`,
             antiSpamKey: `ec_direct_product_inquiry:${effectiveProductKey}:${reply.responseKind}`,
@@ -397,7 +412,7 @@ export const maybeHandleEcuadorDirectProductInquiry = async ({
             {
                 $set: {
                     [`${responsePath}.failedAt`]: new Date(),
-                    [`${responsePath}.textHash`]: hashText(reply.text)
+                    [`${responsePath}.textHash`]: hashText(responseText)
                 },
                 $unset: {
                     [lockPath]: '',
@@ -414,7 +429,7 @@ export const maybeHandleEcuadorDirectProductInquiry = async ({
             $set: {
                 [`${responsePath}.sentAt`]: new Date(),
                 [`${responsePath}.sourceMessageId`]: String(sourceMessageId || ''),
-                [`${responsePath}.textHash`]: hashText(reply.text),
+                [`${responsePath}.textHash`]: hashText(responseText),
                 ...(reply.responseKind === 'promotional_price' ? {
                     [`${DIRECT_MEMORY_PATH}.promotionUnlockedAt`]: new Date(),
                     [`${DIRECT_MEMORY_PATH}.promotionUnlockReason`]: 'explicit_price_objection'

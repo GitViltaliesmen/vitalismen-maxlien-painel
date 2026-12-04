@@ -7,7 +7,7 @@ test('entrada Turkesterone registra os dados, envia uma oferta e ignora a repeti
     const outbound = [];
     t.mock.module('../src/whatsapp/sendText.js', {
         namedExports: {
-            async sendText(chatId, body) { outbound.push({ chatId, body }); return true; }
+            async sendText(chatId, body, _, options) { outbound.push({ chatId, body, options }); return true; }
         }
     });
     const { maybeHandleEcuadorDirectProductInquiry } = await import('../src/services/ecDirectProductInquiryService.js');
@@ -23,12 +23,15 @@ test('entrada Turkesterone registra os dados, envia uma oferta e ignora a repeti
         contactStateId: 'qa-turkesterone',
         sourceMessageId: 'qa-inbound-turkesterone',
         text: buildTurkesteroneEntryMessage({ name: 'QA Turk', city: 'Quito', province: 'Pichincha', reference }),
-        contactState: { metadata: {} }
+        contactState: { metadata: { testOnly: true, vslProductKey: 'turkesterone_ec', vslVisitorId: reference } }
     };
     const first = await maybeHandleEcuadorDirectProductInquiry(params);
     assert.equal(first.productKey, 'turkesterone_ec');
     assert.equal(first.textSent, true);
     assert.equal(outbound.length, 1);
+    assert.match(outbound[0].body, /^Hola, QA\. Te saluda Ana López, del equipo de la Dra\. María Fernandes\./);
+    assert.equal(outbound[0].options.sendMode, 'turkesterone_qa_first_reply');
+    assert.equal(outbound[0].options.turkesteroneQaInboundMessageId, params.sourceMessageId);
     assert.match(outbound[0].body, /USD 35\.99[\s\S]*USD 70\.00[\s\S]*USD 80\.99[\s\S]*USD 147\.99/);
     const context = updates.find((update) => update.$set?.['metadata.customerDraft']);
     const draft = context.$set['metadata.customerDraft'];

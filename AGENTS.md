@@ -17,7 +17,7 @@ Não editar `taviazen.shop`, não trocar DNS como atalho nem recarregar o Nginx 
 
 As conexões SSH já foram verificadas neste ambiente. Não pedir novamente IP, usuário ou senha enquanto esses aliases/chaves locais funcionarem. Nunca registrar senha, token ou chave privada neste arquivo. Se um acesso falhar, informar o host e o erro exato; falha de acesso não autoriza trocar VPS ou DNS.
 
-Na rota pública da Turkesterona, o perfil smartphone deve iniciar apenas com o player e mostrar o formulário após 37:00. Computador e tablet recebem a página informativa Plusmen da mesma rota. A implementação Contabo está em `ops/publications/turkesterona-ec-layout/`. Validar os dois perfis no HTTPS público e comparar os hashes de `/tex` antes e depois de qualquer mudança nessa rota.
+Na rota pública da Turkesterona, o smartphone inicia apenas com o player. Aos 37:00, aparece o botão de consulta. O clique ou o fim do vídeo abre o formulário e encerra a exibição do player. Nome, cidade e província são opcionais. Computador e tablet recebem a página informativa Plusmen da mesma rota. A implementação Contabo está em `ops/publications/turkesterona-ec-layout/`. Validar os dois perfis no HTTPS público e comparar os hashes de `/tex` antes e depois de qualquer mudança nessa rota.
 
 ## Regra maxima EC Maxlien — Tex Ultra / Nitrix / Vit Power
 

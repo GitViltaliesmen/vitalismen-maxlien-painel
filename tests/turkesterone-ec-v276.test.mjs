@@ -96,7 +96,10 @@ test('duas visitas sem diferenciação por dispositivo têm chaves distintas e r
 
 test('página nova mantém a CTA no tempo aprovado e envia os dados ao número oficial', () => {
     const html = fs.readFileSync(path.resolve('public/turkesterona-ec/index.html'), 'utf8');
-    assert.match(html, /player\.onTime\(2220, reveal/);
+    assert.match(html, /player\.onTime\(2220,/);
+    assert.match(html, /player\.addEventListener\('video:ended', showForm/);
+    assert.match(html, /playerSection\.remove\(\)/);
+    assert.doesNotMatch(html, /<input[^>]+\brequired\b/);
     assert.match(html, /name="name"[\s\S]*name="city"[\s\S]*name="province"/);
     assert.match(html, /wa\.me\/553171862958/);
     assert.match(html, /productKey|Turkesterone Ecuador/);
@@ -107,12 +110,12 @@ test('página nova mantém a CTA no tempo aprovado e envia os dados ao número o
     assert.match(html, /fetch\(TURKESTERONE_EC_VSL_ENTRY_API_URL/);
     assert.match(html, /isTurkesteronePreleadRegistered/);
     assert.match(html, /const registration = persistEntry\(payload\);[\s\S]*openTurkesteroneWhatsAppDraft\(\{ url, windowApi: window \}\)/);
-    assert.match(html, /Toque Enviar en WhatsApp/);
+    assert.match(html, /toque <strong>Enviar<\/strong>/i);
     assert.doesNotMatch(html, /plusmen\.shop\/tex/);
     const scripts = [...html.matchAll(/<script(?![^>]*\bsrc=)(?![^>]*\btype="module")[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1].trim()).filter(Boolean);
     for (const script of scripts) assert.doesNotThrow(() => new Function(script));
     const moduleScript = html.match(/<script\s+type="module">([\s\S]*?)<\/script>/i)?.[1] || '';
-    assert.match(moduleScript, /import \{ buildTurkesteroneEntryMessage, buildTurkesteroneVslEntryPayload, isTurkesteronePreleadRegistered, openTurkesteroneWhatsAppDraft, TURKESTERONE_EC_VSL_ENTRY_API_URL \} from '\.\/lead-entry\.js'/);
+    assert.match(moduleScript, /import \{ buildTurkesteroneEntryMessage, buildTurkesteroneVslEntryPayload, isTurkesteronePreleadRegistered, openTurkesteroneWhatsAppDraft, TURKESTERONE_EC_VSL_ENTRY_API_URL \} from '\.\/lead-entry\.js\?v=20261204-form2'/);
     assert.doesNotThrow(() => new Function(moduleScript.replace(/^\s*import[^;]+;\s*/m, '')));
 });
 

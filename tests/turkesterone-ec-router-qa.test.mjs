@@ -4,6 +4,9 @@ import ContactState from '../src/models/ContactState.js';
 import Message from '../src/models/Message.js';
 import Order from '../src/models/Order.js';
 import { buildTurkesteroneEntryMessage } from '../public/turkesterona-ec/lead-entry.js';
+import { operatorNoAutoResendForTarget } from '../src/services/operatorNoAutoResendService.js';
+import { ecRuntimeContextStore } from '../src/services/postSaleLinkedV270Context.js';
+import { buildTurkesteroneGreeting, turkesteroneLeadFieldsV276 } from '../src/services/turkesteroneEcuadorContractV276.js';
 
 const query = (value) => ({
     sort() { return this; },
@@ -122,4 +125,35 @@ test('roteador preserva os dados da Turkesterona após limpar a memória inicial
     assert.equal(state.metadata.vslVisitorId, reference);
     const draft = dispatched[0].draft;
     assert.deepEqual([draft?.name, draft?.city, draft?.province], [name, city, province]);
+});
+
+test('saudação de QA só libera a mensagem da entrada pelo dispositivo verificado', async (t) => {
+    t.mock.method(ContactState, 'findOne', () => query({ _id: 'protected-contact' }));
+    const phone = '5515998038637';
+    const options = {
+        jid: `${phone}@s.whatsapp.net`, recipientDigits: phone,
+        sendMode: 'turkesterone_qa_first_reply', turkesteroneQaInboundMessageId: 'qa-new-inbound'
+    };
+    const proof = {
+        method: 'SOCKET', path: '/internal/whatsapp/baileys-inbound', writeContext: true,
+        baileysInbound: { verified: true, senderPhoneDigits: phone, messageId: 'qa-new-inbound' }
+    };
+    assert.equal(await operatorNoAutoResendForTarget(options), true);
+    await ecRuntimeContextStore.run(proof, async () => {
+        assert.equal(await operatorNoAutoResendForTarget(options), false);
+        assert.equal(await operatorNoAutoResendForTarget({ ...options, turkesteroneQaInboundMessageId: 'stale' }), true);
+        assert.equal(await operatorNoAutoResendForTarget({ ...options, recipientDigits: '593999999999' }), true);
+        assert.equal(await operatorNoAutoResendForTarget({ ...options, sendMode: 'ec_direct_product_inquiry' }), true);
+    });
+});
+
+test('campos opcionais vazios preservam a referência e a saudação sem nome', () => {
+    const reference = 'TKEC-00000000-0000-4000-8000-000000000001';
+    assert.deepEqual(turkesteroneLeadFieldsV276(buildTurkesteroneEntryMessage({ reference })), {
+        name: '', city: '', province: '', reference
+    });
+    assert.deepEqual(turkesteroneLeadFieldsV276(`Nombre: \r\nCiudad: Quito\r\nProvincia: \r\nReferencia: ${reference}`), {
+        name: '', city: 'Quito', province: '', reference
+    });
+    assert.match(buildTurkesteroneGreeting(''), /^Hola\. Te saluda Ana López/);
 });
