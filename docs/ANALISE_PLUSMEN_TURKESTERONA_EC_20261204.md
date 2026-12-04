@@ -36,7 +36,16 @@ node scripts/report-plusmen-turkesterona-ec.mjs 2026-12-04T18:02:59.702Z
 - A credencial de leitura existente aponta para a conta `26714145304913323`. A consulta à conta anunciadora indicada anteriormente para Plusmen (`1088255310505694`) e aos dois IDs retornou HTTP 400, código Meta 200, subcódigo 5258005. O Gerenciador no navegador pediu login. A titularidade e o acesso da conta da Turkesterona ainda precisam ser verificados.
 - Na mesma URL, o computador recebe uma página informativa VerdeVibe sem o vídeo e a oferta que aparecem no celular. Essa diferença precisa ser tratada antes de usar a URL como destino de anúncio. O destino submetido à revisão deve apresentar a mesma oferta que o visitante recebe. [Meta sobre a revisão de destinos](https://about.fb.com/news/2017/08/news-feed-fyi-addressing-cloaking-so-people-see-more-authentic-posts/).
 
-## Configuração do rascunho
+## Rascunho salvo no Gerenciador em 04/12/2026
+
+O operador escolheu a conta **LATAM | GIRAUP | DOLAR** (`1118807690580190`), no portfólio Manuela Santos (`1104902089381854`). A visualização **Análise Plusmen · Turkesterona EC** ficou salva e foi reaberta para conferir a seleção. Inclui visualizações da página de destino, início de checkout, custo por início de checkout, compras, custo por compra, valor de conversão, ROAS e as métricas de entrega e gasto.
+
+- [Rascunho da campanha](https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=1118807690580190&business_id=1104902089381854&selected_campaign_ids=120254039961530392) **PLUSMEN | Turkesterona EC | Vendas | 40+**, conjunto `120254039961520392` e anúncio `120254039961540392`. O conjunto gravou Site, Equador e faixa de 40 a 65+. O anúncio gravou o endereço da oferta e os parâmetros dinâmicos abaixo. A Meta exibiu “Todas as edições salvas” e “Em rascunho”. A mídia ainda está pendente.
+- A conta mostrou um único dataset no Gerenciador de Eventos, **MANUELA_SANTOS_LATAM_EC** (`28298613626504767`), usado pelo caminho do Vit Power no projeto. Ele aparece por padrão no rascunho. O evento de conversão ficou sem seleção. O formulário de criação do dataset separado **PLUSMEN | TURKESTERONA EC** ficou preenchido na categoria **Saúde e bem-estar - outro**. O envio do formulário implica aceitar os Termos das Ferramentas Comerciais da Meta, por isso aguarda confirmação no momento da ação.
+- A prévia do anúncio na Meta mostrou o título **VerdeVibe – Rituales de Energía Verde** e a imagem de uma xícara. A publicação e o tráfego pago dependem de apresentar a mesma oferta de Turkesterona a quem revisa o anúncio e a quem clica nele.
+- Na leitura inicial de 4/11 a 3/12, a tabela de 25 anúncios da conta mostrou uma compra atribuída e US$ 114,91 de gasto total. Esse agregado inclui anúncios anteriores e não fornece evidência de venda da Turkesterona.
+
+## Configuração proposta de campanha
 
 **Turkesterona EC | Vendas | 40+**, com Equador e idade mínima de 40 anos como controles de público. O conjunto deve usar a fonte de dados que estiver vinculada à conta e à oferta, depois de validada no Gerenciador de Eventos. O público semelhante de 1% é uma expansão de um público de origem elegível. Para usar compradores anteriores, a base precisa permitir o uso publicitário e excluir dados sensíveis conforme os termos da Meta. [Controles do Advantage+](https://business-auth.facebook.com/business/ads/meta-advantage-plus/audience) · [Termos de dados para anunciantes](https://business.facebook.com/business/data-privacy/compliance).
 
