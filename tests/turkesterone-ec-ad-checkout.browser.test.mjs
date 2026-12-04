@@ -1,0 +1,123 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+
+const fixture = new URL('../public/turkesterona-ec/', import.meta.url);
+const renderer = new URL('../ops/publications/turkesterona-ec-layout/render-ad.mjs', import.meta.url);
+const pageUrl = 'https://plusmen.test/turkesterona-ec/anuncio/';
+const html = execFileSync(process.execPath, [fileURLToPath(renderer), fileURLToPath(new URL('index.html', fixture))], { encoding: 'utf8' });
+const [entryScript, measurementScript] = await Promise.all(
+    ['lead-entry.js', 'checkout-measurement.js'].map(name => readFile(new URL(name, fixture), 'utf8'))
+);
+
+async function openCheckout(browser, { blockPixel = false } = {}) {
+    const page = await browser.newPage();
+    const deliveries = { sdk: 0, prelead: [] };
+    await page.addInitScript(() => {
+        window.open = () => ({ location: { replace(url) { window.whatsAppDraft = url; } } });
+    });
+    await page.route('**/*', async route => {
+        const url = new URL(route.request().url());
+        if (url.href === pageUrl) return route.fulfill({ contentType: 'text/html', body: html });
+        if (url.pathname.endsWith('/lead-entry.js')) return route.fulfill({ contentType: 'application/javascript', body: entryScript });
+        if (url.pathname.endsWith('/checkout-measurement.js')) return route.fulfill({ contentType: 'application/javascript', body: measurementScript });
+        if (url.hostname === 'connect.facebook.net') {
+            deliveries.sdk += 1;
+            if (blockPixel) return route.abort('blockedbyclient');
+            return route.fulfill({ contentType: 'application/javascript', body: 'window.pixelFixtureLoaded = true;' });
+        }
+        if (url.pathname === '/api/whatsapp/vsl-entry') {
+            deliveries.prelead.push(route.request().postDataJSON());
+            return route.fulfill({ json: { accepted: true, productKey: 'turkesterone_ec', panelLead: { prelead: true } } });
+        }
+        if (url.pathname.endsWith('/player.js')) {
+            return route.fulfill({ contentType: 'application/javascript', body: `
+                const player = document.querySelector('vturb-smartplayer');
+                player.onTime = (seconds, callback) => {
+                    window.advancePlayer = at => { if (at >= seconds) callback(); };
+                };
+                player.dispatchEvent(new Event('player:ready'));
+            ` });
+        }
+        return route.abort();
+    });
+    await page.goto(pageUrl);
+    await page.waitForFunction(() => typeof window.advancePlayer === 'function');
+    await page.evaluate(() => window.advancePlayer(2219));
+    assert.equal(await page.getByRole('button', { name: 'Consultar la oferta' }).isVisible(), false);
+    await page.evaluate(() => window.advancePlayer(2220));
+    await page.getByRole('button', { name: 'Consultar la oferta' }).click();
+    return { page, deliveries };
+}
+
+async function submit(page) {
+    await page.getByRole('button', { name: 'Continuar por WhatsApp' }).click();
+    await page.getByText('Sus datos quedaron registrados.', { exact: false }).waitFor();
+    const draft = new URL(await page.evaluate(() => window.whatsAppDraft));
+    assert.equal(draft.origin, 'https://wa.me');
+    assert.equal(draft.pathname, '/553171862958');
+    return draft.searchParams.get('text');
+}
+
+test('o anúncio envia um InitiateCheckout consentido, com a referência do pré-lead e sem os campos do formulário', async () => {
+    const browser = await chromium.launch();
+    try {
+        const { page, deliveries } = await openCheckout(browser);
+        assert.equal(deliveries.sdk, 0);
+        await page.locator('[name="name"]').fill('Nombre de prueba');
+        await page.locator('#checkout-measurement-consent').check();
+        await page.waitForFunction(() => window.pixelFixtureLoaded);
+        const draft = await submit(page);
+        await page.locator('#lead-form').evaluate(form => form.dispatchEvent(new CustomEvent('turkesterone:checkout-start', {
+            detail: 'TKEC-98000000-0000-4000-8000-000000000001'
+        })));
+        const commands = await page.evaluate(() => window.fbq.queue);
+        const [{ reference, skipMeta }] = deliveries.prelead;
+        assert.ok(draft.includes(reference));
+        assert.equal(skipMeta, true);
+        assert.equal(deliveries.sdk, 1);
+        assert.equal(commands.some(([command]) => command === 'track'), false);
+        assert.deepEqual(commands.filter(([command]) => command === 'trackSingle'), [
+            ['trackSingle', '3807976662674915', 'InitiateCheckout', {}, { eventID: reference }]
+        ]);
+    } finally {
+        await browser.close();
+    }
+});
+
+test('um bloqueador do Pixel não atrasa o cadastro nem a abertura do WhatsApp', async () => {
+    const browser = await chromium.launch();
+    try {
+        const { page, deliveries } = await openCheckout(browser, { blockPixel: true });
+        await page.locator('#checkout-measurement-consent').check();
+        const draft = await submit(page);
+        assert.ok(draft.includes(deliveries.prelead[0].reference));
+        assert.equal(deliveries.sdk, 1);
+    } finally {
+        await browser.close();
+    }
+});
+
+test('sem consentimento ou após revogação, cadastrar e continuar para WhatsApp não dispara checkout', async () => {
+    const browser = await chromium.launch();
+    try {
+        for (const revoke of [false, true]) {
+            const { page, deliveries } = await openCheckout(browser);
+            if (revoke) {
+                await page.locator('#checkout-measurement-consent').check();
+                await page.waitForFunction(() => window.pixelFixtureLoaded);
+                await page.locator('#checkout-measurement-consent').uncheck();
+            }
+            await submit(page);
+            const commands = await page.evaluate(() => window.fbq?.queue || []);
+            assert.equal(commands.some(([command]) => command === 'trackSingle'), false);
+            assert.equal(deliveries.sdk, revoke ? 1 : 0);
+            await page.close();
+        }
+    } finally {
+        await browser.close();
+    }
+});
