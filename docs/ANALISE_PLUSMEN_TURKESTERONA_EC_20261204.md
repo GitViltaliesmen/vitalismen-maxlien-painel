@@ -72,6 +72,16 @@ O próximo sucessor precisa manter o ID do dataset e o ID do evento fixos por pe
 
 ## Envio pela Dropi Equador
 
-- A auditoria do release ativo confirmou que a chave comercial `turkesterone_ec` existe, mas ainda está sem código de produto, URL de catálogo e perfil de armazém da Dropi. O envio automático exige identificação exata do produto e da variação, estoque e transportadora elegível.
-- O catálogo oficial redirecionou ao login no Brave. No servidor, o token da sessão EC estava expirado. A busca pública não comprovou um SKU comercial no catálogo da conta. A validação depende do link de detalhes do produto na Dropi EC, do SKU oficial ou do catálogo autenticado.
-- Em rede isolada, 36 testes passaram. A montagem com pedidos fictícios preservou a chave `turkesterone_ec`, cobrança contra entrega e os totais de USD 35,99, 70,00, 80,99 e 147,99 para 1, 2, 3 e 6 frascos. O perfil de armazém permaneceu ausente. Nenhum pedido real foi criado ou enviado.
+A ordem de fornecimento indicada pelo operador foi conferida no catálogo autenticado da Dropi Equador em 04/12/2026. O estoque é o exibido na consulta. O custo é por frasco, sem frete.
+
+| Prioridade | ID Dropi | SKU | Vendido por | Estoque em Quito | Custo |
+| --- | --- | --- | --- | ---: | ---: |
+| Principal | [111484](https://app.dropi.ec/dashboard/product-details/111484/turkesterone) | `081348098` | NIBRESMA | 2.616 | USD 2,50 |
+| Primeira reserva | [121970](https://app.dropi.ec/dashboard/product-details/121970/turkesterone-old-school) | `TURK` | No Me Fallo Supply | 1.036 | USD 3,99 |
+| Segunda reserva | [110133](https://app.dropi.ec/dashboard/product-details/110133/turkesterone) | `123` | ECOMARKET | 481 | USD 5,00 |
+
+As fotos de catálogo dos três IDs mostram **Old School** e a menção **with Tongkat Ali**. A imagem aprovada para a oferta, `public/media/sales/ec/turkesterone.png`, mostra um frasco **JOBOOR**. Para habilitar expedição, conferir o rótulo e a ficha do frasco efetivamente expedido e alinhar a apresentação enviada ao cliente à oferta. A descrição e as fotos do catálogo deixam essa correspondência pendente.
+
+Após validar a apresentação, a seleção deve avançar na ordem da tabela somente quando houver estoque confirmado abaixo da quantidade integral do kit no fornecedor anterior. Falha de sessão, indisponibilidade de cotação e resultado incerto de envio exigem revisão. Cada pedido fica com um único fornecedor. Ao confirmar a criação na Dropi, persistir o ID externo antes de qualquer tentativa de recuperação.
+
+O release ativo mantém `turkesterone_ec` sem roteamento de expedição Dropi. A consulta autenticada no navegador confirmou os IDs comerciais do catálogo. Para ligar o envio, a integração do servidor ainda precisa de sessão válida, identificação do armazém de origem e cotação elegível para contra entrega. Os 36 testes anteriores em rede isolada preservaram `turkesterone_ec`, a cobrança contra entrega e os totais de USD 35,99, 70,00, 80,99 e 147,99 para 1, 2, 3 e 6 frascos. A consulta de catálogo foi somente leitura.
