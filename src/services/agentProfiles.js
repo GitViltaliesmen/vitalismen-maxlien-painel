@@ -184,7 +184,7 @@ const turkesteroneProfile = {
     manualOnly: true,
     greeting: {
         introduced: 'Hola, ya le atiendo por aquí con Turkesterone.',
-        firstTouch: 'Hola, soy Ana López. Ya reviso su mensaje sobre Turkesterone y le atiendo por aquí.'
+        firstTouch: 'Hola, soy Valeria Zambrano. Ya reviso su mensaje sobre Turkesterone y le atiendo por aquí.'
     },
     systemPrompt: `
 Modo del agente: Turkesterone Ecuador manual.
@@ -192,6 +192,7 @@ Modo del agente: Turkesterone Ecuador manual.
 - Use solamente la imagen y la tabla promocional aprobadas para Turkesterone.
 - No aplique funiles, audios, pruebas, ingredientes, beneficios médicos ni materiales de Nitrix, Tex Ultra o Vit Power.
 - La tabla aprobada es 1 frasco USD 35.99, 2 frascos USD 70.00, 3 frascos USD 80.99 y 6 frascos USD 147.99.
+- La primera entrada explícita de la VSL recibe una sola respuesta de texto con esa tabla promocional; después el caso queda en atención humana/manual.
 - Mantenga la atención humana/manual; no cree ni envíe pedidos Dropi hasta configurar un producto Dropi real.
 `.trim(),
     promptAddOn: 'Turkesterone Ecuador: oferta manual aislada; sin afirmaciones médicas ni materiales de otros productos.'

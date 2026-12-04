@@ -9,11 +9,11 @@ import {
 } from './ecuadorProductService.js';
 import { isOperatorProductRouteLock } from './vslProductAssignmentService.js';
 import { buildTurkesteronePriceReplyV276, isTurkesteroneEcuadorRequestV276, turkesteroneLeadFieldsV276 } from './turkesteroneEcuadorContractV276.js';
+import { shouldDeferDirectInquiryToAuthoritativeVsl } from './ecDirectProductInquiryPolicy.js';
 
 const DIRECT_MEMORY_PATH = 'metadata.ecDirectProductInquiry';
 const DIRECT_LOCK_MS = 2 * 60 * 1000;
 const DIRECT_CONTEXT_MS = 30 * 24 * 60 * 60 * 1000;
-const VSL_ATTRIBUTION_MS = 72 * 60 * 60 * 1000;
 const PRODUCT_KEYS = Object.freeze(['tex_ultra_ec', 'nitrix_ec', 'vit_power_ec', 'turkesterone_ec']);
 
 const PRODUCT_TAGS = Object.freeze({
@@ -78,22 +78,6 @@ export const shouldRouteDirectProductInbound = ({ text = '', state = null } = {}
     if (explicitKeys.length) return true;
     return hasRecentDirectContext(state)
         && (isDirectPriceQuestion(text) || isDirectPriceObjection(text));
-};
-
-const isCurrentAuthoritativeVslRequest = ({ state = {}, productKey = '', nowMs = Date.now() } = {}) => {
-    const metadata = state?.metadata || {};
-    if (String(metadata.vslProductKey || '') !== productKey) return false;
-    if (metadata.vslEntryPanelLead !== true && metadata.publicVslLeadEntry !== true) return false;
-    const source = String(metadata.vslProductSource || metadata.productSource || '').trim().toLowerCase();
-    if (['zapi_explicit_product_text', 'zapi_direct_product_text', 'client_direct_product_request'].includes(source)) {
-        return false;
-    }
-    const attributionAt = validDateMs(
-        metadata.vslEntryPanelLeadAt
-        || metadata.metaAttributionBridge?.claimedAt
-        || metadata.vslInboundAt
-    );
-    return Boolean(attributionAt && nowMs - attributionAt <= VSL_ATTRIBUTION_MS);
 };
 
 const formatUsd = (value) => Number(value || 0).toFixed(2);
@@ -277,7 +261,7 @@ export const maybeHandleEcuadorDirectProductInquiry = async ({
             : rememberedProductKey;
     if (
         explicitKeys.length === 1
-        && isCurrentAuthoritativeVslRequest({ state: contactState, productKey })
+        && shouldDeferDirectInquiryToAuthoritativeVsl({ state: contactState, productKey })
     ) {
         return { handled: false, skipped: 'authoritative_vsl_flow' };
     }

@@ -7,12 +7,13 @@ Estado: validada localmente em testes direcionados; **não publicada em produç�
 ## Escopo aprovado
 
 - Novo produto isolado: `turkesterone_ec`, país EC.
-- Nova rota estática proposta: `/turkesterona-ec/`.
+- Nova rota estática proposta no domínio EC: `https://ec.maxlien.shop/turkesterona-ec/`.
 - VSL fornecida: player `vid-6b11b336ddd68e68476bef23`.
 - CTA aparece ao atingir 2.220 segundos (37:00).
-- Formulário obrigatório: nome, cidade e província; abre o WhatsApp oficial `553171862958` com o produto identificado e referência única `TKEC-*`.
+- Formulário obrigatório: nome, cidade e província; registra primeiro uma entrada VSL Turkesterone na API EC, depois abre o WhatsApp `553171862958` com texto exato e referência única `TKEC-*`. O visitante ainda precisa tocar em **Enviar** no WhatsApp para a mensagem chegar ao bot.
+- A entrada usa `skipMeta: true`: registra clique/prelead e UTMs, sem emitir eventos Meta.
 - Tabela promocional aprovada: 1 frasco USD 35.99; 2 USD 70.00; 3 USD 80.99; 6 USD 147.99.
-- O painel reconhece o produto e oferece seus preços e imagem próprios. A conversa é encaminhada para atendimento humano/manual.
+- O painel reconhece o produto e oferece seus preços e imagem próprios. O primeiro inbound explícito da VSL recebe uma resposta determinística de texto com os preços aprovados, com trava persistente contra duplicidade; depois fica em atendimento humano/manual.
 - A imagem veio do arquivo fornecido pelo operador; SHA-256 `E0446B5FF5618268090015271FF80E3AE71BAFB1B9DA1928C1B25810BA8721D0`.
 
 ## Preservações
@@ -27,9 +28,9 @@ Estado: validada localmente em testes direcionados; **não publicada em produç�
 
 ## Validação executada
 
-- `node --test tests/turkesterone-ec-v276.test.mjs`: 5/5 testes direcionados passaram.
+- `node --test tests/turkesterone-ec-v276.test.mjs`: 7/7 testes direcionados passaram, incluindo payload de prelead, UTMs, resposta inicial da Turkesterone e preservação do fluxo VSL Tex.
 - `node --check` nos módulos JavaScript alterados: passou.
-- Scripts inline da página e painel: análise sintática passou.
+- Scripts da página, incluindo o módulo de entrada VSL, e painel: análise sintática passou.
 - `git diff --check`: passou.
 - `npm run official:path`: passou neste checkout isolado autorizado.
 - O guard obrigatório `node scripts/audit-ec-product-micro-layer.mjs` não terminou: falta no ambiente Windows o módulo selado `gira21x-sealed-successor-v1.mjs`, disponível apenas no VPS. O guard não foi contornado.
@@ -37,14 +38,14 @@ Estado: validada localmente em testes direcionados; **não publicada em produç�
 ## Bloqueios de publicação
 
 - SentinelX não tem caminhos de escrita configurados para o VPS do bot (`writable_paths: 0`); o acesso SSH configurado também recusou autenticação. Portanto não é possível emitir/instalar a autoridade sucessora, materializar ou trocar a release V276.
-- A origem de `plusmen.shop` respondeu HTTP 521 e o serviço Nginx de origem está parado após falhar na validação de configuração por um upstream não resolvido em configuração compartilhada. Não foi alterada nem reiniciada a configuração compartilhada; isso poderia afetar outros sites.
 - Não foi possível fazer smoke test público da nova rota nem confirmar uma entrada real no painel.
+- Os testes simulados não enviam mensagem real. O inbound ao bot só acontece depois que o visitante toca em Enviar no WhatsApp.
 - O `npm run senior:check` local também é bloqueado pela ausência do módulo selado acima.
 
 ## Gates antes da produção
 
 1. Disponibilizar o módulo selado aprovado e emitir autoridade sucessora para a candidata, sem alterar V276 ativo.
-2. Restaurar a origem Plusmen pela manutenção autorizada da configuração compartilhada; depois instalar a rota estática isolada, sem tocar em `/tex`.
+2. Publicar a rota separada no domínio EC, sem alterar, reconfigurar ou depender da página `plusmen.shop/tex`.
 3. Executar o guard EC, senior check e testes no release materializado; registrar backup e rollback.
 4. Confirmar `current`, `pm_cwd`, `pm_exec_path`, health e sessão conectada no VPS do bot.
 5. Smoke test visual da rota e entrada controlada de QA, verificando produto, formulário, preço e referência no painel; sem criar pedido, Dropi ou evento Meta.
