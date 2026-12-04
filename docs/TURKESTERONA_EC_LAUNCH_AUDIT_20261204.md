@@ -2,6 +2,21 @@
 
 Data: 2026-12-04 (America/Sao_Paulo)
 
+## Publicação V277 R4 — 10:09 em São Paulo
+
+**Publicado em produção. A aprovação para tráfego pago aguarda a prova real pelo WhatsApp de QA.**
+
+- Hostinger em `/opt/vitalismen-automacao/releases/20261204T130321Z_production-20261204-270bc25`, commit `270bc253668242c868b7390fa8867795ea8b3efc`, árvore `7d44941567f3b69446793edc8db716d93fd867ee`, tag Git `production-20261204-270bc25`. O seletor reconhece o próprio selo V277 R4. A ativação confirmou o diretório real do processo PM2 e um WhatsApp conectado.
+- A qualificação selada combinou as etapas 1–12 na R3 (baterias de 43 e 482 testes aprovadas) com as etapas 13–15 na R4 (guard senior, reconciliador de telefone e 22 testes aprovados). O guard de produto também passou na R4. Entre R3 e R4 mudaram o documento de escopo e o preload versionado. O recibo fica em `/var/lib/vitalismen-deploy/ec-turkesterona-v277-r4/qualification-cutover-proof.json`.
+- Contabo serve `https://plusmen.shop/turkesterona-ec/` via Cloudflare. Nginx validado, HTML verificado na origem byte a byte e JS e imagem conferidos no HTTPS público por SHA-256. O HTML público tem apenas o acréscimo do beacon do Cloudflare. O SHA-256 do HTML móvel de `/tex` continuou `653c7e4b4d5db15fbed3cd5158ce7ff4010a50909c912fd26f7feee8e98e57aa`.
+- No navegador móvel emulado, o player `vid-6b11b336ddd68e68476bef23` disparou `player:ready`, carregou o manifesto HLS com HTTP 200 e registrou a abertura única do formulário em 2220 segundos. Na página publicada, a simulação acionou o callback de 37:00 e verificou os três campos, a mesma referência no POST e no rascunho do WhatsApp final 2958, inclusive com POST 503 e popup bloqueado. Essas simulações interceptaram o POST e a saída para o WhatsApp.
+- Um POST real pelo proxy público gerou e persistiu um pré-lead de QA como `turkesterone_ec`, sem evento de marketing na visita. A prova real de inbound, ficha vinculada, resposta única com os preços e recebimento no aparelho de QA segue pendente.
+- Backups de ativação e PM2 em `/var/lib/vitalismen-deploy/ec-turkesterona-v277-r4/cutover-270bc25`, com V276 disponível para restauração pelo controlador selado. Vhost original e inventário dos ativos novos em `/var/backups/plusmen-turkesterona-ec-v277.I0bJQX`. A primeira recarga do Nginx foi revertida quando o smoke recebeu o 404 dos workers anteriores. O controlador passou a aguardar a configuração nova e aprovou os três ativos mais a rota Tex móvel antes de confirmar a publicação.
+
+## Registro anterior à ativação
+
+As seções abaixo registram a auditoria inicial, quando a V276 ainda estava ativa e a rota nova retornava 404.
+
 ## Resultado
 
 O site Plusmen voltou a responder. **A página Turkesterona e o percurso até o bot não estão liberados para tráfego.** A rota pública escolhida ainda retorna 404 e o backend de produção não tem o produto no release ativo.
