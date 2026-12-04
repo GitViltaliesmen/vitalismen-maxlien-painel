@@ -309,8 +309,8 @@ const authLimiter = rateLimit({
 app.use('/api/auth', authLimiter);
 app.use('/api/orders/check-phone', authLimiter);
 
-// The Turkesterone EC landing page may record VSL entry on this endpoint.
-// Keep its narrow same-site origin grant before the general allowlist below.
+// The Plusmen landing page may record only Turkesterone VSL entry on this
+// endpoint. Keep this narrow CORS grant before the general allowlist below.
 app.use('/api/whatsapp/vsl-entry', turkesteroneVslEntryCorsV277);
 
 // Middleware

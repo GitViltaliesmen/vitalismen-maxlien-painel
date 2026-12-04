@@ -63,7 +63,7 @@ test('cadastro registra prelead EC com texto exato para correlacionar o inbound,
     const message = buildTurkesteroneEntryMessage(lead);
     const payload = buildTurkesteroneVslEntryPayload({
         ...lead,
-        sourceUrl: 'https://ec.maxlien.shop/turkesterona-ec/?utm_source=facebook',
+        sourceUrl: 'https://plusmen.shop/turkesterona-ec/?utm_source=facebook',
         referrer: 'https://www.facebook.com/',
         search: '?utm_source=facebook&utm_campaign=campanha+qa&fbclid=clid-qa',
         userAgent: 'QA browser'
@@ -106,7 +106,7 @@ test('página nova mantém a CTA no tempo aprovado e envia os dados ao número o
     assert.doesNotThrow(() => new Function(moduleScript.replace(/^\s*import[^;]+;\s*/m, '')));
 });
 
-test('CORS aceita apenas a origem EC no endpoint de entrada da Turkesterone', async () => {
+test('CORS aceita apenas a origem Plusmen no endpoint de entrada da Turkesterone', async () => {
     const app = express();
     app.use('/api/whatsapp/vsl-entry', turkesteroneVslEntryCorsV277);
     app.use(cors({ origin: ['https://maxtourus.com.br'], credentials: true }));
