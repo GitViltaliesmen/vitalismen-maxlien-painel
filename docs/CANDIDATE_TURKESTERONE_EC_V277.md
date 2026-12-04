@@ -23,7 +23,7 @@ Estado: validada localmente em testes direcionados; **não publicada em produç�
 - Campanhas, Pixel/CAPI, transporte WhatsApp, modo operacional, pedido e processos ativos não foram alterados.
 - SKU, nome e URL Dropi de Turkesterone não foram confirmados. Criação/envio Dropi segue bloqueado.
 - Meta `Purchase` e atribuição de vendas da Turkesterone não foram integrados nem alterados.
-- Colômbia e México ficam fora deste escopo.
+- Esta publicação atende somente ao Equador.
 - A alteração local em `scripts/assert-official-root.mjs` é uma exceção de contexto somente deste checkout; não integra a candidata e deve permanecer fora do commit.
 
 ## Validação executada
