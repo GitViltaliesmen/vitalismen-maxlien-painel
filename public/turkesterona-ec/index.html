@@ -18,10 +18,6 @@
     * { box-sizing: border-box; }
     body { margin: 0; background: radial-gradient(ellipse at top, #252018, #0b0b0d 52%); }
     main { width: min(100%, 520px); margin: 0 auto; padding: 20px 14px 36px; }
-    header { text-align: center; padding: 8px 0 18px; }
-    header img { display: block; width: min(68%, 260px); height: auto; margin: 0 auto 14px; }
-    h1 { margin: 4px 0 8px; color: #ffc62e; font-size: 1.35rem; }
-    .subtitle { margin: 0; color: #d8d5cd; font-size: .98rem; line-height: 1.5; }
     .player-wrap { width: min(100%, 400px); margin: 0 auto; overflow: hidden; border-radius: 12px; background: #000; }
     vturb-smartplayer { display: block; width: 100%; max-width: 400px; margin: 0 auto; }
     .lead-form { display: none; margin: 18px auto 0; padding: 18px; border: 1px solid #574718; border-radius: 14px; background: #141414; }
@@ -38,19 +34,13 @@
 </head>
 <body>
   <main>
-    <header>
-      <img src="/media/sales/ec/turkesterone.png" alt="Frasco de Turkesterone Doto Ijoboor">
-      <h1>Turkesterone · Ecuador</h1>
-      <p class="subtitle">Vea la presentación y consulte la oferta disponible con atención por WhatsApp.</p>
-    </header>
-
     <section class="player-wrap" aria-label="Presentación de Turkesterone">
       <vturb-smartplayer id="vid-6b11b336ddd68e68476bef23" style="display:block;margin:0 auto;width:100%;max-width:400px">
         <div class="vturb-player-placeholder" style="position:relative;width:100%;padding:177.77777777777777% 0 0;z-index:0;background-color:#000"></div>
       </vturb-smartplayer>
     </section>
 
-    <form id="lead-form" class="lead-form">
+    <form id="lead-form" class="lead-form" aria-hidden="true">
       <h2>Solicite información por WhatsApp</h2>
       <p>Deje sus datos para que podamos continuar la atención de Turkesterone en Ecuador.</p>
       <label>Nombre completo
@@ -80,7 +70,6 @@
         form.classList.add('visible');
         form.setAttribute('aria-hidden', 'false');
       };
-      form.setAttribute('aria-hidden', 'true');
       player.addEventListener('player:ready', () => {
         player.onTime(2220, reveal, { once: true });
       }, { once: true });

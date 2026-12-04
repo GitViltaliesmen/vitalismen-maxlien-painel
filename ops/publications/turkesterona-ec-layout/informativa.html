@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#064e3b" />
+
+    <title>VerdeVibe – Rituales de Energía Verde</title>
+    <meta name="title" content="VerdeVibe – Rituales de Energía Verde" />
+    <meta
+      name="description"
+      content="Guía educativa sobre el uso tradicional y científico de infusiones. Aprende a integrar té verde, jengibre y hierbas en tu rutina diaria."
+    />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://verdevibe.com/" />
+    <meta property="og:title" content="VerdeVibe – Rituales de Energía Verde" />
+    <meta
+      property="og:description"
+      content="Guía educativa sobre el uso tradicional y científico de infusiones. Sin promesas milagrosas, solo conocimiento documentado."
+    />
+    <meta
+      property="og:image"
+      content="https://images.unsplash.com/photo-1544787219-7f47ccb76574?q=80&w=1200&auto=format&fit=crop"
+    />
+
+    <meta property="twitter:card" content="summary_large_image" />
+    <meta property="twitter:title" content="VerdeVibe – Rituales de Energía Verde" />
+    <meta property="twitter:description" content="Guía educativa sobre el uso tradicional y científico de infusiones." />
+    <meta
+      property="twitter:image"
+      content="https://images.unsplash.com/photo-1544787219-7f47ccb76574?q=80&w=1200&auto=format&fit=crop"
+    />
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,600;1,600&display=swap" rel="stylesheet">
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Inter', 'sans-serif'],
+              serif: ['Playfair Display', 'serif'],
+            },
+            colors: {
+              stone: {
+                50: '#fafaf9',
+                100: '#f5f5f4',
+                800: '#292524',
+                900: '#1c1917',
+              },
+              emerald: {
+                800: '#065f46',
+                900: '#064e3b',
+                950: '#022c22',
+              }
+            },
+            animation: {
+              'float-slow': 'float 6s ease-in-out infinite',
+              'float-medium': 'float 5s ease-in-out infinite',
+              'float-fast': 'float 4s ease-in-out infinite',
+              'pulse-slow': 'pulse-ring 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+            }
+          }
+        }
+      }
+    </script>
+    <style>
+      html { scroll-behavior: smooth; }
+      body { background-color: #fafaf9; color: #1c1917; }
+
+      @keyframes slideInFromBottom {
+        from { transform: translateY(100%); opacity: 0; }
+        to { transform: translateY(0); opacity: 1; }
+      }
+      .animate-in { animation: slideInFromBottom 0.5s ease-out forwards; }
+
+      @keyframes float {
+        0%, 100% { transform: translateY(0px); }
+        50% { transform: translateY(-8px); }
+      }
+
+      @keyframes pulse-ring {
+        0% { transform: scale(0.8); opacity: 0.5; }
+        50% { transform: scale(1.2); opacity: 0.1; }
+        100% { transform: scale(0.8); opacity: 0.5; }
+      }
+
+      @keyframes border-shimmer {
+        0% { border-color: rgba(6, 78, 59, 0.1); }
+        50% { border-color: rgba(52, 211, 153, 0.4); }
+        100% { border-color: rgba(6, 78, 59, 0.1); }
+      }
+
+      .animate-float-custom { animation: float 6s ease-in-out infinite; }
+      .animate-border-pulse { animation: border-shimmer 4s infinite; }
+    </style>
+
+  <script type="importmap">
+{
+  "imports": {
+    "react": "https://esm.sh/react@^19.2.3",
+    "react/": "https://esm.sh/react@^19.2.3/",
+    "lucide-react": "https://esm.sh/lucide-react@^0.561.0",
+    "react-dom/": "https://esm.sh/react-dom@^19.2.3/",
+    "react-intersection-observer": "https://esm.sh/react-intersection-observer@^9.5.3"
+  }
+}
+</script>
+  <script type="module" crossorigin src="/exutra/assets/desktop/index-YfNAnfMa.js"></script>
+</head>
+  <body>
+    <div id="root"></div>
+</body>
+</html>

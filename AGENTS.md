@@ -17,6 +17,8 @@ Não editar `taviazen.shop`, não trocar DNS como atalho nem recarregar o Nginx 
 
 As conexões SSH já foram verificadas neste ambiente. Não pedir novamente IP, usuário ou senha enquanto esses aliases/chaves locais funcionarem. Nunca registrar senha, token ou chave privada neste arquivo. Se um acesso falhar, informar o host e o erro exato; falha de acesso não autoriza trocar VPS ou DNS.
 
+Na rota pública da Turkesterona, o perfil smartphone deve iniciar apenas com o player e mostrar o formulário após 37:00. Computador e tablet recebem a página informativa Plusmen da mesma rota. A implementação Contabo está em `ops/publications/turkesterona-ec-layout/`. Validar os dois perfis no HTTPS público e comparar os hashes de `/tex` antes e depois de qualquer mudança nessa rota.
+
 ## Regra maxima EC Maxlien — Tex Ultra / Nitrix / Vit Power
 
 Regra maxima e permanente: este projeto, quando tratar de `ec.maxlien.shop/n/`, e somente Equador na VPS Hostinger oficial, Git Equador e dominio publico oficial:

@@ -19,6 +19,13 @@ Data: 2026-12-04 (America/Sao_Paulo)
 - O player e o acelerador carregaram o script da VTurb e os segmentos reais do manifesto `6b11b283ab45799bc395c12b`. No trecho de 38:30, o vídeo mostra o frasco JOBooR Turkesterone. A abertura tem cenas genéricas e o produto aparece mais adiante. A página legada `ec.maxlien.shop/m/` entrega outros IDs de player.
 - A conferência do vídeo não enviou WhatsApp nem criou novo pré-cadastro.
 
+## Apresentação por dispositivo publicada em 04/12/2026
+
+- O endereço público [plusmen.shop/turkesterona-ec/](https://plusmen.shop/turkesterona-ec/) usa o perfil de smartphone já praticado no Plusmen. Em Android e iPhone, só o player VTurb aparece na abertura. O formulário de nome, cidade e província fica oculto até o gatilho de 2220 segundos. A foto e o cabeçalho que estavam acima do vídeo foram retirados.
+- Computador e iPad recebem o documento informativo VerdeVibe servido pelo Plusmen em `/exutra`. Foi publicada uma cópia exata do HTML servido na origem, com referência aos ativos originais. SHA-256 do documento informativo `d371c5b6eb97619047ef7e6d06e98caf003cd42ea4c731878f0e7043e6c41cc2`. O HTML móvel tem SHA-256 `38430b5e11aa0f49eef49e116be8fce37778e6bd8a6d1237859ac4e7a9e80623`. A resposta varia por User-Agent e tem `Cache-Control: private, no-store` para separar os perfis no navegador e na CDN.
+- Prévia isolada do Nginx aprovada para Android, iPhone, computador e iPad. Os mesmos quatro perfis passaram no HTTPS público. Em computador e iPad, a página não fez solicitação à VTurb. No Android, a simulação do gatilho verificou a abertura do formulário e a referência no rascunho do WhatsApp final 2958, com POST e destino de WhatsApp interceptados. O teste não enviou mensagem real.
+- `/tex` manteve os hashes dos dois perfis, inclusive via Cloudflare. O trabalho foi publicado na origem Contabo. O release do bot segue V277 R4. Backup e recibo de ativação em `/var/backups/plusmen-turkesterona-layout.Wq6DnO`. O rollback restaura `index.before` no diretório da Turkesterona e `vhost.before` no vhost Plusmen, valida e recarrega o Nginx e retira os dois arquivos novos da publicação.
+
 ## Registro anterior à ativação
 
 As seções abaixo registram a auditoria inicial, quando a V276 ainda estava ativa e a rota nova retornava 404.
