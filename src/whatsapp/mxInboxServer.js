@@ -1,72 +1,102 @@
 import { randomUUID } from 'node:crypto';
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import express from 'express';
 import pino from 'pino';
 import QRCode from 'qrcode';
-import { DisconnectReason, fetchLatestBaileysVersion, makeWASocket, useMultiFileAuthState } from '@whiskeysockets/baileys';
-import { acceptMxInbound, createMxJournal, MX_OWNER, MX_QA, mxPhone } from './mxInbox.js';
+import { Browsers, fetchLatestBaileysVersion, makeWASocket, useMultiFileAuthState } from '@whiskeysockets/baileys';
+import { acceptMxInbound, archiveMxDevice, createMxJournal, MX_OWNER, MX_QA, mxConnectionAfterClose, mxDeviceOwner, mxPhone } from './mxInbox.js';
 
 const dataDir = process.env.MX_INBOX_STATE_DIR;
 if (!dataDir) throw new Error('MX_INBOX_STATE_DIR ausente');
 const authDir = join(dataDir, 'device');
+const blockFile = join(authDir, 'pairing-blocked');
 mkdirSync(authDir, { recursive: true, mode: 0o700 });
 const journal = createMxJournal(join(dataDir, 'messages.ndjson'));
-const auth = await useMultiFileAuthState(authDir);
+let auth = await useMultiFileAuthState(authDir);
 const qaOnly = process.env.MX_ALLOW_CUSTOMER_REPLIES !== 'true';
 const app = express();
 app.disable('x-powered-by');
 let socket;
-let connection = 'unlinked';
+let connection = existsSync(blockFile) ? readFileSync(blockFile, 'utf8') : 'unlinked';
 let qr = '';
 let retry;
+let retryCount = 0;
+let savedCredentials = Promise.resolve();
+const blockedStates = new Set(['logged_out', 'link_refused', 'conflict', 'unexpected_number']);
+
+function setConnection(state, reason) {
+    connection = state;
+    if (blockedStates.has(state)) writeFileSync(blockFile, state, { mode: 0o600 });
+    console.info('MX connection', state, Number.isInteger(reason) ? reason : '');
+}
+
+const pairedOwner = () => mxDeviceOwner(auth.state.creds.me?.id);
 
 async function connect() {
-    if (socket || connection === 'connecting' || connection === 'unexpected_number') return;
+    if (socket || connection === 'connecting' || blockedStates.has(connection)) return;
     clearTimeout(retry);
-    connection = 'connecting';
+    setConnection('connecting');
     let client;
     try {
+        await savedCredentials.catch(() => {});
         const { version } = await fetchLatestBaileysVersion();
         client = makeWASocket({
             version, auth: auth.state, printQRInTerminal: false, syncFullHistory: false,
-            logger: pino({ level: 'silent' }), browser: ['Vitalismen México', 'Chrome', '1.0.0']
+            logger: pino({ level: 'silent' }), browser: Browsers.ubuntu('Chrome')
         });
     } catch {
-        connection = 'disconnected';
+        setConnection('disconnected');
         return;
     }
     socket = client;
-    client.ev.on('creds.update', () => auth.saveCreds().catch(() => {
-        if (socket === client) client.end(new Error('Falha ao persistir a sessão MX'));
-    }));
+    const sessionAuth = auth;
+    client.ev.on('creds.update', () => {
+        if (socket !== client) return;
+        savedCredentials = savedCredentials.catch(() => {}).then(sessionAuth.saveCreds);
+        savedCredentials.catch(() => {
+            if (socket === client) client.end(new Error('Falha ao persistir a sessão MX'));
+        });
+    });
     client.ev.on('connection.update', (update) => {
         if (socket !== client) return;
         if (update.qr) {
             qr = update.qr;
             connection = 'pairing';
         }
-        if (update.connection === 'open') {
+        if (update.isNewLogin) {
             qr = '';
-            const owner = /^([0-9]+)(?::[0-9]+)?@s\.whatsapp\.net$/.exec(client.user?.id || '')?.[1];
-            if (owner !== MX_OWNER) {
+            if (pairedOwner() && pairedOwner() !== MX_OWNER) {
                 socket = undefined;
-                connection = 'unexpected_number';
+                setConnection('unexpected_number');
                 client.end();
                 return;
             }
-            connection = 'connected';
+            setConnection('pairing_confirmed');
+        }
+        if (update.connection === 'open') {
+            qr = '';
+            const owner = mxDeviceOwner(client.user?.id);
+            if (owner !== MX_OWNER) {
+                socket = undefined;
+                setConnection('unexpected_number');
+                client.end();
+                return;
+            }
+            retryCount = 0;
+            setConnection('connected');
         }
         if (update.connection === 'close') {
             qr = '';
             socket = undefined;
             const reason = update.lastDisconnect?.error?.output?.statusCode;
-            connection = reason === DisconnectReason.loggedOut ? 'logged_out' : 'disconnected';
-            const canReconnect = auth.state.creds.registered && [
-                DisconnectReason.restartRequired, DisconnectReason.connectionLost,
-                DisconnectReason.connectionClosed, DisconnectReason.timedOut, DisconnectReason.unavailableService
-            ].includes(reason);
-            if (canReconnect) retry = setTimeout(() => void connect(), 6000);
+            const next = mxConnectionAfterClose(reason, pairedOwner());
+            const canReconnect = next === 'reconnecting' && retryCount < 3;
+            setConnection(next === 'reconnecting' && !canReconnect ? 'disconnected' : next, reason);
+            if (canReconnect) {
+                retryCount += 1;
+                retry = setTimeout(() => void connect(), 3000 * retryCount);
+            }
         }
     });
     client.ev.on('messages.upsert', (event) => {
@@ -96,11 +126,32 @@ app.get('/api/mx-inbox/status', async (req, res) => {
     res.json({ connection, qaOnly, qr: pairing && qr === pairing ? image : '' });
 });
 app.post('/api/mx-inbox/connect', (req, res) => {
-    if (connection === 'logged_out' || connection === 'unexpected_number') {
+    if (blockedStates.has(connection)) {
         return res.status(409).json({ error: 'A sessão precisa de revisão antes de um novo vínculo.' });
     }
+    retryCount = 0;
     void connect();
     res.status(202).end();
+});
+app.post('/api/mx-inbox/relink', async (req, res) => {
+    if (socket || !['logged_out', 'unexpected_number'].includes(connection)) {
+        return res.status(409).json({ error: 'Um novo QR só pode ser iniciado após o encerramento do vínculo.' });
+    }
+    setConnection('resetting');
+    try {
+        await savedCredentials.catch(() => {});
+        archiveMxDevice(dataDir);
+        mkdirSync(authDir, { mode: 0o700 });
+        auth = await useMultiFileAuthState(authDir);
+        retryCount = 0;
+        setConnection('unlinked');
+        void connect();
+        res.status(202).end();
+    } catch {
+        connection = 'logged_out';
+        console.error('MX: falha ao preparar novo vínculo');
+        res.status(503).json({ error: 'Não foi possível preparar o novo vínculo.' });
+    }
 });
 app.get('/api/mx-inbox/chats', (req, res) => {
     const chats = new Map();
@@ -145,4 +196,5 @@ app.post('/api/mx-inbox/chats/:phone', async (req, res) => {
 });
 
 app.listen(5068, '127.0.0.1');
-if (auth.state.creds.registered) void connect();
+if (connection === 'unlinked' && pairedOwner() === MX_OWNER) void connect();
+else if (connection === 'unlinked' && pairedOwner()) setConnection('unexpected_number');

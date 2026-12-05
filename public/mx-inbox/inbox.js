@@ -7,9 +7,14 @@ const statusLabels = {
     unlinked: 'Aguardando vínculo do WhatsApp México, final 8416.',
     connecting: 'Preparando o vínculo do WhatsApp México…',
     pairing: 'No WhatsApp Business final 8416, abra Aparelhos conectados e leia este QR.',
+    pairing_confirmed: 'QR lido. Confirmando a conexão do final 8416…',
+    reconnecting: 'Restabelecendo a sessão do final 8416…',
+    resetting: 'Preparando um novo QR para o final 8416…',
     connected: 'WhatsApp México conectado, final 8416.',
     disconnected: 'WhatsApp México desconectado.',
-    logged_out: 'Vínculo encerrado. A sessão precisa de revisão.',
+    logged_out: 'Vínculo encerrado. Gere um novo QR para conectar o final 8416.',
+    link_refused: 'O WhatsApp recusou a conexão. Confira o estado da conta final 8416 no celular.',
+    conflict: 'Conflito na sessão mexicana. Confira os aparelhos conectados no celular final 8416.',
     unexpected_number: 'O número vinculado é diferente do final 8416. O atendimento foi bloqueado.'
 };
 let selected = '';
@@ -18,6 +23,7 @@ let connection = '';
 let qaOnly = true;
 let loading = false;
 let sending = false;
+const needsRelink = () => ['logged_out', 'unexpected_number'].includes(connection);
 
 el('countryFilter').addEventListener('change', () => { window.location.assign('/qr.html'); });
 window.addEventListener('pageshow', () => { el('countryFilter').value = 'MX'; });
@@ -31,7 +37,7 @@ async function request(path, body) {
         body: body ? JSON.stringify(body) : undefined,
         cache: 'no-store'
     });
-    if (response.status === 202 && path === '/connect') return null;
+    if (response.status === 202 && ['/connect', '/relink'].includes(path)) return null;
     const result = await response.json().catch(() => ({}));
     if (!response.ok) throw Object.assign(new Error(result.error || 'O atendimento do México está indisponível.'), { status: response.status });
     return result;
@@ -65,7 +71,8 @@ async function refresh() {
         connection = status.connection;
         qaOnly = status.qaOnly;
         el('status').textContent = `${statusLabels[connection] || 'Status indisponível.'}${connection === 'connected' && qaOnly ? ' Respostas pelo painel liberadas para QA.' : ''}`;
-        el('connect').hidden = !['unlinked', 'disconnected'].includes(connection);
+        el('connect').hidden = !needsRelink() && !['unlinked', 'disconnected'].includes(connection);
+        el('connect').textContent = needsRelink() ? 'Gerar novo QR para o final 8416' : 'Conectar WhatsApp final 8416';
         el('qr').hidden = !status.qr;
         if (status.qr) el('qr').src = status.qr;
         else el('qr').removeAttribute('src');
@@ -112,8 +119,9 @@ async function refresh() {
 
 el('connect').addEventListener('click', async () => {
     el('connect').disabled = true;
-    try { await request('/connect', {}); }
-    catch (error) { el('feedback').textContent = error.message; }
+    el('connection-feedback').textContent = '';
+    try { await request(needsRelink() ? '/relink' : '/connect', {}); }
+    catch (error) { el('connection-feedback').textContent = error.message; }
     finally { el('connect').disabled = false; }
     void refresh();
 });

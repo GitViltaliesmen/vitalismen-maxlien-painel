@@ -1,7 +1,27 @@
-import { closeSync, fsyncSync, readFileSync, openSync, writeFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { closeSync, fsyncSync, mkdirSync, readFileSync, openSync, renameSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 export const MX_OWNER = '5515991418416';
 export const MX_QA = '5515998038637';
+
+export function mxDeviceOwner(jid) {
+    return /^([0-9]+)(?::[0-9]+)?@s\.whatsapp\.net$/.exec(jid || '')?.[1] || '';
+}
+
+export function mxConnectionAfterClose(reason, owner) {
+    if (reason === 401 || reason === 500) return 'logged_out';
+    if (reason === 403 || reason === 411) return 'link_refused';
+    if (reason === 440) return 'conflict';
+    if ([408, 428, 503, 515].includes(reason) && owner === MX_OWNER) return 'reconnecting';
+    return 'disconnected';
+}
+
+export function archiveMxDevice(dataDir) {
+    const retired = join(dataDir, 'device-retired');
+    mkdirSync(retired, { mode: 0o700, recursive: true });
+    renameSync(join(dataDir, 'device'), join(retired, randomUUID()));
+}
 
 export function mxPhone(value) {
     const digits = /^(\d+)(?::\d+)?(?:@s\.whatsapp\.net)?$/.exec(String(value || ''))?.[1];
