@@ -16223,6 +16223,9 @@
 
         const footerDraftFiles = () => ([
             ...(state.customFunnelTexts || []),
+            ...(activeFunnelProductKey() === 'turkesterone_ec' ? [
+                { code: 'TK1', type: 'draft', typeLabel: 'texto', label: 'Turkesterone · Modo de uso', detail: 'Orienta pelo rótulo do frasco recebido', value: 'turkesterone_how_to_use' }
+            ] : []),
             ...(activeFunnelProductKey() === 'tex_ultra_ec' ? [
                 { code: 'TX1', type: 'draft', typeLabel: 'texto', label: 'Tex Ultra · Promocao 1', detail: 'Tabela promocional · 1 frasco desde USD 35.99', value: 'tex_ultra_promotion_1' },
                 { code: 'TX2', type: 'draft', typeLabel: 'texto', label: 'Tex Ultra · Promocao 2 / preco original', detail: 'Tabela original · 1 frasco desde USD 39.99', value: 'tex_ultra_promotion_2' }
@@ -20178,6 +20181,10 @@
         };
 
         const buildDraftTemplate = (kind) => {
+            if (kind === 'turkesterone_how_to_use') {
+                if (activeFunnelProductKey() !== 'turkesterone_ec') return '';
+                return '📄 Modo de uso — Turkesterone\n\n📦 Sigue la porción y las indicaciones de la etiqueta del frasco que recibiste. No excedas la cantidad indicada.\n\n📲 Si la etiqueta no se lee bien o tienes alguna duda, envíame una foto de la parte posterior del frasco. Si tomas medicamentos o tienes dudas sobre si puedes usarlo, consúltalo con un profesional de salud.';
+            }
             const chat = state.selectedChat || {};
             const productInfo = frontendProductInfo();
             const product = productInfo.name;
