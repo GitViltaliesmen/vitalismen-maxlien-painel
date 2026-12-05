@@ -39,12 +39,20 @@ histórico. Não foi realizada compra, envio Dropi, disparo Meta ou reenvio a cl
   `manual_1796168327103_4fa5e6e3`. Não equivale a entrega validada.
 - Após o operador abrir o aparelho principal, duas entradas novas `Ola` do QA
   chegaram legíveis ao painel às 23:54 UTC. Foi enviado um segundo texto distinto,
-  `Validacion EC 02`, ID `3EB0CEFD01646CA3FC3183`; confirmação visual pendente.
+  `Validacion EC 02`, ID `3EB0CEFD01646CA3FC3183`; o operador confirmou que
+  continuava aparecendo como mensagem aguardando.
 - O operador confirmou que o segundo texto também ficou ilegível. Foi preservada
   a autenticação antiga e preparado novo pareamento da mesma conta. O servidor
   confirmou `connected`, `isReady=true`, `ownPhoneDigits=553171862958`. O texto
-  novo `Validacion EC 03`, ID `3EB057286291A01B616816`, foi aceito; a legibilidade
-  após esse pareamento ainda aguarda confirmação do operador.
+  novo `Validacion EC 03`, ID `3EB057286291A01B616816`, foi aceito e o operador
+  confirmou que apareceu legível após o novo pareamento.
+- Após publicação R2, `Validacion FINAL EC 04`, ID `3EB0CBD33EB7E75BA0E8B0`, ficou
+  legível segundo o operador. Recibo real persistido: `ack=3`, `deliveryStatus=read`,
+  `providerStatus=read`, `readAt=2026-12-02T00:24:33.079Z` (01/12, 21:24 em São Paulo).
+  O mesmo resultado permaneceu em consulta nova. Nenhum recibo foi fabricado.
+- A nova entrada `Ola`, ID `AC30BC0DB6EC59A6DD2DBF209CB5A003`, chegou após o
+  pareamento às 00:21:38 UTC de 02/12 (01/12, 21:21 em São Paulo). A confirmação
+  `TEX FINAL OK` foi recebida neste chat; não foi atribuída falsamente ao WhatsApp.
 
 ## Encaminhamento e atendimento humano
 
@@ -69,12 +77,23 @@ Fontes primárias consultadas:
 - https://www.gob.mx/cofepris/acciones-y-programas/marco-juridico-para-suplementos-alimenticios
 - https://www.gob.mx/public/tramites/detalleTramite.xhtml?homoclave=COFEPRIS-01-002
 
-## Critérios pendentes para liberar o fluxo
+## Validação concluída e limites
 
-1. Concluir qualificação e ativação protegida V276 para os recibos.
-2. Conferir o aparelho principal do número oficial e a recepção de um novo texto QA.
-3. Observar texto novo legível no QA, retorno entrando no painel e recibo persistido.
-4. Não inferir recuperação de mensagens antigas ou compra atribuída.
+1. V276 R2 ativa: commit `803b02431610e096aea85ab0470616b30c5f6a11`. Identidade real
+   do PM2, symlink e processo conferida; health online, uma sessão conectada.
+2. Nova autenticação pareada com o mesmo número oficial, com backup da anterior.
+3. Texto novo legível confirmado pelo operador, entrada recebida no painel e
+   recibo de leitura real persistido após consulta nova.
+4. Site móvel, painel e health públicos responderam HTTP 200 após a manutenção.
+   O painel foi recarregado, recuperou o login e voltou a mostrar conexão ativa
+   e os contadores/histórico anteriores.
+
+Não foi assistida uma sessão completa até o CTA de 37:37 nem realizada compra
+comercial. A cadência inicial e os caminhos comerciais foram examinados em código
+e testes; os contatos dos prints continuam sob controle humano. Mensagens antigas
+com resultado incerto não foram reenviadas nem marcadas artificialmente como lidas.
+
+Detalhes da publicação: `EC_LINKED_RECEIPT_V276_ACTIVATION_20261201.md`.
 
 Sem dados de campanha e retenção, esta auditoria não demonstra que a queda das
 vendas tenha sido causada por desgaste da VSL.

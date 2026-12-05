@@ -1,7 +1,7 @@
 import { installVitPowerContactHooksV237 } from '../services/vitPowerMeasurementV213Application.js';
 import mongoose from 'mongoose';
 
-const EC_PRODUCT_KEYS = ['vit_power_ec', 'nitrix_ec', 'tex_ultra_ec'];
+const EC_PRODUCT_KEYS = ['vit_power_ec', 'nitrix_ec', 'tex_ultra_ec', 'turkesterone_ec'];
 
 const customerDataResolutionSchema = new mongoose.Schema({
     version: { type: Number, default: 28 },

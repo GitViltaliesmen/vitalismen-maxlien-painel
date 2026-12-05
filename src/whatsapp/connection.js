@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion } from '@whiskeysockets/baileys';
+import { makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, fetchLatestWaWebVersion } from '@whiskeysockets/baileys';
 import pino from 'pino';
 import { Boom } from '@hapi/boom';
 import QRCode from 'qrcode';
@@ -227,7 +227,8 @@ export const startWhatsApp = async (sessionId = DEFAULT_SESSION_ID) => {
         await pruneLinkedRetryMessages(authDir).catch((error) =>
             console.warn(`[WHATSAPP-RETRY] limpeza do cache falhou | session=${session.sessionId}: ${error.message}`));
         const { state, saveCreds } = await useMultiFileAuthState(authDir);
-        const { version, isLatest } = await fetchLatestBaileysVersion();
+        const webVersion = await fetchLatestWaWebVersion({ timeout: 5000 });
+        const { version, isLatest } = webVersion.isLatest ? webVersion : await fetchLatestBaileysVersion({ timeout: 5000 });
 
         console.log(`[BAILEYS-CORE] 🔌 Instantiating v${version.join('.')} (Latest: ${isLatest}) | session=${session.sessionId}`);
 

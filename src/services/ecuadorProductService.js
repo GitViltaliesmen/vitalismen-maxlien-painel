@@ -18,6 +18,8 @@ const hasTexUltraSignal = (value = '') => {
     return /\b(tex[\s_-]*ultra|texultra)\b/.test(text);
 };
 
+const hasTurkesteroneSignal = (value = '') => /\b(turkesterone|turkesterona|turkest(?:erone|erona))\b/.test(normalizeText(value));
+
 const extractEcuadorProductSignalTexts = (values = []) => values
     .flatMap((value) => {
         if (!value || typeof value !== 'object') return [value];
@@ -104,6 +106,22 @@ export const ECUADOR_PRODUCTS = {
             'TEX ULTRA 120 CAP ENERGIA',
             'TEX ULTRA'
         ]
+    },
+    turkesterone: {
+        key: 'turkesterone_ec',
+        name: 'Turkesterone Ecuador',
+        displayName: 'Turkesterone Ecuador',
+        country: 'EC',
+        enabled: true,
+        tag: 'TURKESTERONE_EC',
+        media: '/media/sales/ec/turkesterone.png',
+        vslOrigins: Object.freeze(['/turkesterona-ec/', '/turkesterona-ec']),
+        contentName: 'Turkesterone Ecuador',
+        contentIds: ['turkesterone_ec'],
+        defaultPriceCatalog: 'promotional',
+        dropiName: '',
+        dropiUrl: '',
+        dropiAliases: []
     }
 };
 
@@ -231,7 +249,9 @@ export const detectExplicitEcuadorProductKey = (...values) => {
     const hasExplicitNitrixKey = signalTexts.some((value) => normalizeText(value).includes('nitrix_ec') || normalizeText(value).includes('nitrix_oxide_ec'));
     const hasExplicitVitPowerKey = signalTexts.some((value) => normalizeText(value).includes('vit_power_ec'));
     const hasExplicitTexUltraKey = signalTexts.some((value) => normalizeText(value).includes('tex_ultra_ec'));
+    const hasExplicitTurkesteroneKey = signalTexts.some((value) => normalizeText(value).includes('turkesterone_ec'));
 
+    if (hasExplicitTurkesteroneKey || hasTurkesteroneSignal(haystack)) return ECUADOR_PRODUCTS.turkesterone.key;
     if (hasExplicitTexUltraKey || hasTexUltraSignal(haystack)) return ECUADOR_PRODUCTS.texUltra.key;
     if (hasExplicitNitrixKey) return ECUADOR_PRODUCTS.nitrix.key;
     if (hasExplicitVitPowerKey || hasVitPowerSignal(haystack)) return ECUADOR_PRODUCTS.vitPower.key;
@@ -267,6 +287,9 @@ export const validateExplicitEcuadorProductSelection = ({
         }
         if (text.includes('vit_power_ec') || hasVitPowerSignal(text)) {
             detectedKeys.add(ECUADOR_PRODUCTS.vitPower.key);
+        }
+        if (text.includes('turkesterone_ec') || hasTurkesteroneSignal(text)) {
+            detectedKeys.add(ECUADOR_PRODUCTS.turkesterone.key);
         }
     }
 
