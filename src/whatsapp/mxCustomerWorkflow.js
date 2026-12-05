@@ -22,12 +22,30 @@ export function mxCustomerProfile(journal, phone) {
     const saved = journal.get(`profile:${phone}`);
     const checkout = rows.map((item) => readMxCheckout(item.body)).findLast(Boolean);
     return {
-        country: 'MX', phone, hasInbound: rows.length > 0,
+        country: 'MX', phone, hasInbound: rows.length > 0, hasRecord: Boolean(saved || rows.length),
         name: checkout?.name || rows.at(-1)?.name || '', city: checkout?.city || '', region: checkout?.region || '',
         email: '', postalCode: '', address: '', colonia: '', payment: '', quantity: '', status: 'novo', automation: 'manual',
         ...saved?.profile,
-        reference: checkout?.reference || ''
+        reference: checkout?.reference || '', sourceReference: saved?.sourceReference || '',
+        manualEntry: Boolean(saved?.manualEntry)
     };
+}
+
+export function registerMxManualCustomer(journal, input = {}) {
+    const written = String(input?.phone || '').trim();
+    if (!/^\+?[\d ()-]+$/.test(written)) return null;
+    const digits = written.replace(/\D/g, '');
+    const phone = digits.length === 10 ? `52${digits}` : digits;
+    if (!/^52\d{10}$/.test(phone)) return null;
+    const name = typeof input?.name === 'string' ? input.name.trim() : '';
+    if (!name || name.length > 160) return null;
+    const sourceReference = String(input?.sourceReference || '').trim();
+    if (sourceReference && !/^TKEC-[A-F0-9]{8}-[A-F0-9]{4}-4[A-F0-9]{3}-[89AB][A-F0-9]{3}-[A-F0-9]{12}$/i.test(sourceReference)) return null;
+    const current = mxCustomerProfile(journal, phone);
+    if (current.hasRecord) return { phone, created: false };
+    const profile = mxCustomerChanges({ name, city: input.city, region: input.region, status: 'novo', automation: 'manual' });
+    journal.save({ id: `profile:${phone}`, phone, profile, manualEntry: true, sourceReference, at: Date.now() });
+    return { phone, created: true };
 }
 
 export function mxCustomerChanges(input = {}) {

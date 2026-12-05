@@ -6,7 +6,7 @@ import pino from 'pino';
 import QRCode from 'qrcode';
 import { Browsers, fetchLatestBaileysVersion, makeWASocket, normalizeMessageContent, useMultiFileAuthState } from '@whiskeysockets/baileys';
 import { archiveMxDevice, createMxInboundCapture, createMxJournal, listMxChats, MX_OWNER, MX_QA, MX_QA_LEGACY, mxConnectionAfterClose, mxDeviceOwner, mxPhone } from './mxInbox.js';
-import { buildMxWelcome, MX_HOW_TO_USE, mxCustomerChanges, mxCustomerProfile, runMxWelcome } from './mxCustomerWorkflow.js';
+import { buildMxWelcome, MX_HOW_TO_USE, mxCustomerChanges, mxCustomerProfile, registerMxManualCustomer, runMxWelcome } from './mxCustomerWorkflow.js';
 
 const dataDir = process.env.MX_INBOX_STATE_DIR;
 if (!dataDir) throw new Error('MX_INBOX_STATE_DIR ausente');
@@ -223,6 +223,11 @@ app.post('/api/mx-inbox/relink', async (req, res) => {
 app.get('/api/mx-inbox/chats', (req, res) => {
     res.json(listMxChats(journal));
 });
+app.post('/api/mx-inbox/customers', (req, res) => {
+    const result = registerMxManualCustomer(journal, req.body);
+    if (!result) return res.status(400).json({ error: 'Informe um nome, um celular mexicano válido e, se houver, uma referência TKEC válida.' });
+    res.status(result.created ? 201 : 200).json(result);
+});
 app.get('/api/mx-inbox/chats/:phone', (req, res) => {
     const phone = mxPhone(req.params.phone);
     if (!phone) return res.status(404).end();
@@ -236,13 +241,15 @@ app.get('/api/mx-inbox/chats/:phone/profile', (req, res) => {
 });
 app.post('/api/mx-inbox/chats/:phone/profile', (req, res) => {
     const phone = mxPhone(req.params.phone);
-    if (!phone || !mxCustomerProfile(journal, phone).hasInbound) return res.status(404).json({ error: 'Conversa sem entrada verificada.' });
+    const current = phone ? mxCustomerProfile(journal, phone) : null;
+    if (!current?.hasRecord) return res.status(404).json({ error: 'Ficha não localizada.' });
     const profile = mxCustomerChanges(req.body);
     if (!profile) return res.status(400).json({ error: 'Confira o código postal (cinco dígitos), o e-mail e os campos da ficha.' });
-    if (profile.automation === 'auto' && (phone !== MX_QA || media.length !== assets.length)) {
+    if (profile.automation === 'auto' && (phone !== MX_QA || !current.hasInbound || media.length !== assets.length)) {
         return res.status(403).json({ error: 'O robô de abertura está liberado apenas no QA com as mídias verificadas.' });
     }
-    journal.save({ id: `profile:${phone}`, phone, profile, at: Date.now() });
+    const prior = journal.get(`profile:${phone}`);
+    journal.save({ ...prior, id: `profile:${phone}`, phone, profile, at: prior?.at || Date.now() });
     res.json({ customer: mxCustomerProfile(journal, phone), welcome: buildMxWelcome(profile.name), usage: MX_HOW_TO_USE });
 });
 app.post('/api/mx-inbox/chats/:phone', async (req, res) => {

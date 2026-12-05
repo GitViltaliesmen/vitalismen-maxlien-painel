@@ -145,8 +145,12 @@ export function createMxInboundCapture(journal, { normalizeContent, now = Date.n
 export function listMxChats(journal) {
     const chats = new Map([[MX_QA, { phone: MX_QA, name: 'Teste autorizado · 8637', inboundAt: 0, replyAt: 0, qa: true }]]);
     for (const record of journal.all()) {
-        if (!record.direction) continue;
+        if (!record.direction && !record.manualEntry) continue;
         const chat = chats.get(record.phone) || { phone: record.phone, name: '', inboundAt: 0, replyAt: 0 };
+        if (record.manualEntry) {
+            chat.manualEntry = true;
+            chat.createdAt = record.at;
+        }
         if (record.direction === 'in' && record.at >= chat.inboundAt) {
             if (!chat.qa) chat.name = record.name || chat.name;
             chat.inboundAt = record.at;
@@ -159,5 +163,6 @@ export function listMxChats(journal) {
         chat.status = saved?.status || 'novo';
         if (!chat.qa && saved?.name) chat.name = saved.name;
     }
-    return [...chats.values()].sort((a, b) => Number(Boolean(b.qa)) - Number(Boolean(a.qa)) || b.inboundAt - a.inboundAt).slice(0, 250);
+    return [...chats.values()].sort((a, b) => Number(Boolean(b.qa)) - Number(Boolean(a.qa))
+        || (b.inboundAt || b.createdAt || 0) - (a.inboundAt || a.createdAt || 0)).slice(0, 250);
 }

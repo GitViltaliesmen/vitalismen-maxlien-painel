@@ -33,7 +33,8 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--green); outline
 .filters button[aria-pressed="true"] { background: #d7f4dc; border-color: #b3dfba; }
 input, select, textarea { color: inherit; width: 100%; border: 1px solid var(--line); border-radius: 9px; background: #fff; outline-color: #307c72; padding: 8px 10px; }
 .country-switch select { width: auto; }
-#search { width: calc(100% - 18px); margin: 0 9px 8px; border-radius: 20px; }
+.search-row { display: flex; gap: 7px; padding: 0 9px 8px; }
+#search { min-width: 0; border-radius: 20px; }
 #chats { overflow: auto; }
 #chats button { width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; padding: 12px; border: 0; border-bottom: 1px solid #e5eaee; border-radius: 0; white-space: normal; background: transparent; }
 #chats button[aria-current="true"] { background: #dceee9; }
@@ -54,6 +55,7 @@ small { display: block; font-size: .75rem; color: var(--muted); margin-top: 4px;
 .customer-panel .sidebar-heading { background: #f8fafb; }
 #profile, #profile-empty { padding: 12px; }
 #profile-feedback { margin: 8px 0; }
+#profile-origin { color: var(--muted); font-size: .78rem; margin-bottom: 8px; overflow-wrap: anywhere; }
 .profile-status { background: #eff7ff; border: 1px solid #bfd8f8; border-radius: 9px; padding: 9px; display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; }
 .profile-status button { border-radius: 8px; }
 fieldset { margin: 13px 0 0; padding: 0; border: 0; }
@@ -70,6 +72,13 @@ fieldset .payment { display: flex; gap: 7px; align-items: center; padding: 7px 9
 #dropi-workspace { display: grid; gap: 8px; padding: 0 9px 9px; }
 #dropi-workspace a { color: #006756; }
 #dropi-use-reserve summary { padding: 4px 0; font-weight: 500; }
+dialog { width: min(calc(100% - 28px), 480px); border: 1px solid var(--line); border-radius: 12px; padding: 18px; color: inherit; }
+dialog::backdrop { background: #17322c66; }
+dialog label { display: block; margin-top: 10px; font-size: .85rem; }
+dialog input, dialog textarea { margin-top: 4px; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+#new-customer-feedback:not(:empty) { margin-top: 8px; color: #8e2424; }
+#template-media { display: grid; gap: 9px; margin-top: 12px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @media (max-width: 1050px) { #inbox { grid-template-columns: minmax(170px, 24%) 1fr minmax(245px, 27%); } }
 @media (max-width: 760px) { #inbox { display: flex; flex-direction: column; height: auto; } #chats { max-height: 26vh; } .chat-main { min-height: 400px; } #conversation { max-height: 48vh; } .customer-panel, .chat-sidebar { border: 0; } #status { margin-left: 0; } #chat-controls button { white-space: normal; } }

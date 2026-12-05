@@ -37,7 +37,10 @@
                     <button type="button" data-filter="new" aria-pressed="false">Novos</button>
                     <button type="button" data-filter="pending" aria-pressed="false">Pendentes</button>
                 </div>
-                <input id="search" type="search" placeholder="Buscar nome ou número" aria-label="Buscar nome ou número">
+                <div class="search-row">
+                    <input id="search" type="search" placeholder="Buscar nome ou número" aria-label="Buscar nome ou número">
+                    <button id="add-customer" class="primary" type="button">Adicionar</button>
+                </div>
                 <div id="chats"></div>
             </aside>
             <article class="chat-main">
@@ -46,6 +49,7 @@
                     <div id="chat-controls" hidden>
                         <button type="button" id="welcome">Boas-vindas</button>
                         <button type="button" id="usage">Modo de uso</button>
+                        <button type="button" id="media">Mídias</button>
                         <button type="button" id="automation" hidden>Liberar auto QA</button>
                     </div>
                 </div>
@@ -61,6 +65,7 @@
                 <div class="sidebar-heading"><h2>Ficha do cliente</h2></div>
                 <p id="profile-empty">Selecione um cliente para preencher a ficha.</p>
                 <form id="profile" hidden>
+                    <p id="profile-origin" hidden></p>
                     <div class="profile-status">
                         <label>Status <select name="status"><option value="novo">Novo</option><option value="atendimento">Em atendimento</option><option value="pendente">Pendente</option><option value="concluido">Concluído</option></select></label>
                         <button type="submit" class="primary">Salvar ficha</button>
@@ -103,5 +108,32 @@
             </aside>
         </section>
     </main>
+    <dialog id="new-customer" aria-labelledby="new-customer-title">
+        <form id="new-customer-form">
+            <h2 id="new-customer-title">Adicionar cliente México</h2>
+            <label>Nombre completo<input name="name" required maxlength="160" autocomplete="name"></label>
+            <label>Número de celular (+52)<input name="phone" required type="tel" maxlength="24" placeholder="+52 81 1234 5678" autocomplete="tel"></label>
+            <div class="field-grid">
+                <label>Municipio o alcaldía<input name="city" maxlength="80" autocomplete="address-level2"></label>
+                <label>Estado<input name="region" maxlength="80" autocomplete="address-level1"></label>
+            </div>
+            <label>Referência de origem (opcional)<input name="sourceReference" maxlength="41" placeholder="TKEC-…" autocomplete="off"></label>
+            <p id="new-customer-feedback" role="status"></p>
+            <div class="dialog-actions">
+                <button id="cancel-customer" type="button">Cancelar</button>
+                <button id="save-new-customer" type="submit" class="primary">Salvar cliente</button>
+            </div>
+        </form>
+    </dialog>
+    <dialog id="template-dialog" aria-labelledby="template-title">
+        <h2 id="template-title"></h2>
+        <textarea id="template-preview" rows="8" readonly aria-label="Texto em espanhol" hidden></textarea>
+        <div id="template-media" hidden>
+            <a href="./assets/intro.ogg" target="_blank" rel="noopener noreferrer">Áudio de apresentação</a>
+            <a href="./assets/proof.jpeg" target="_blank" rel="noopener noreferrer">Prova social</a>
+            <a href="./assets/bottle.png" target="_blank" rel="noopener noreferrer">Foto do produto Turkesterone</a>
+        </div>
+        <form class="dialog-actions" method="dialog"><button>Fechar</button></form>
+    </dialog>
 </body>
 </html>

@@ -42,6 +42,33 @@ el('connections').addEventListener('click', () => {
     el('connection').hidden = !connectionsOpen;
 });
 el('refresh').addEventListener('click', () => void refresh());
+el('add-customer').addEventListener('click', () => {
+    el('new-customer-form').reset();
+    el('new-customer-feedback').textContent = '';
+    el('new-customer').showModal();
+});
+el('cancel-customer').addEventListener('click', () => el('new-customer').close());
+el('new-customer-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const button = el('save-new-customer');
+    if (button.disabled) return;
+    button.disabled = true;
+    el('new-customer-feedback').textContent = '';
+    try {
+        const form = Object.fromEntries(new FormData(event.currentTarget));
+        const result = await request('/customers', form);
+        el('new-customer').close();
+        activeFilter = 'all';
+        el('search').value = '';
+        document.querySelectorAll('[data-filter]').forEach((item) => item.setAttribute('aria-pressed', String(item.dataset.filter === 'all')));
+        openChat(result.phone, form.name);
+        el('feedback').textContent = result.created ? 'Cliente cadastrado na fila México.' : 'Ficha existente aberta.';
+    } catch (error) {
+        el('new-customer-feedback').textContent = error.message;
+    } finally {
+        button.disabled = false;
+    }
+});
 el('search').addEventListener('input', renderChats);
 document.querySelectorAll('[data-filter]').forEach((button) => button.addEventListener('click', () => {
     activeFilter = button.dataset.filter;
@@ -92,14 +119,39 @@ function renderMessages(messages, phone) {
         return bubble;
     });
     target.replaceChildren(...items);
+    if (!items.length) {
+        const empty = document.createElement('p');
+        empty.className = 'empty';
+        empty.textContent = 'Aguardando mensagem neste WhatsApp.';
+        target.append(empty);
+    }
     if (scrollToEnd) target.scrollTop = target.scrollHeight;
+}
+
+function openChat(phone, name, initials = name.slice(0, 2).toUpperCase()) {
+    selected = phone;
+    profilePhone = '';
+    profileData = undefined;
+    lastMessageSignature = '';
+    el('chat-title').textContent = name;
+    el('contact-avatar').textContent = initials;
+    el('conversation').replaceChildren();
+    for (const id of ['reply', 'profile', 'chat-controls', 'dropi-panel']) el(id).hidden = true;
+    el('dropi-panel').open = false;
+    el('dropi-use-reserve').open = false;
+    el('profile-empty').hidden = false;
+    el('text').value = '';
+    el('feedback').textContent = '';
+    el('profile-feedback').textContent = '';
+    renderChats();
+    void refresh();
 }
 
 function renderChats() {
     const filter = el('search').value.trim().toLowerCase();
     el('chat-count').textContent = `${chats.length} conversas`;
     const visible = chats.filter((chat) => chat.qa || ((!filter || `${chat.name} ${chat.phone}`.toLowerCase().includes(filter))
-        && (activeFilter === 'all' || (activeFilter === 'new' && chat.inboundAt > chat.replyAt)
+        && (activeFilter === 'all' || (activeFilter === 'new' && (chat.inboundAt > chat.replyAt || (chat.manualEntry && chat.status === 'novo')))
             || (activeFilter === 'pending' && chat.status === 'pendente'))));
     el('chats').replaceChildren(...visible.map((chat) => {
         const name = chat.name || `+${chat.phone}`;
@@ -116,30 +168,13 @@ function renderChats() {
         title.textContent = name;
         const label = document.createElement('small');
         const detail = chat.inboundAt > chat.replyAt ? ' · Sem resposta'
-            : chat.qa && !chat.inboundAt ? ' · Aguardando primeira mensagem de teste' : '';
+            : chat.qa && !chat.inboundAt ? ' · Aguardando primeira mensagem de teste'
+                : chat.manualEntry && !chat.inboundAt ? ' · Cadastro manual' : '';
         label.textContent = `+${chat.phone}${detail}`;
         summary.append(title, label);
         button.append(avatar, summary);
         button.addEventListener('click', () => {
-            if (selected === chat.phone) return;
-            selected = chat.phone;
-            profilePhone = '';
-            profileData = undefined;
-            lastMessageSignature = '';
-            el('chat-title').textContent = name;
-            el('contact-avatar').textContent = avatar.textContent;
-            el('conversation').replaceChildren();
-            for (const id of ['reply', 'profile', 'chat-controls']) el(id).hidden = true;
-            el('dropi-panel').hidden = true;
-            el('dropi-panel').open = false;
-            el('dropi-use-reserve').open = false;
-            el('profile-empty').hidden = false;
-            for (const id of ['text', 'feedback', 'profile-feedback']) {
-                if (id === 'text') el(id).value = '';
-                else el(id).textContent = '';
-            }
-            renderChats();
-            void refresh();
+            if (selected !== chat.phone) openChat(chat.phone, name, avatar.textContent);
         });
         return button;
     }));
@@ -155,10 +190,13 @@ function showProfile(result, phone) {
     }
     el('profile-phone').value = `+${customer.phone}`;
     el('profile-phone-title').textContent = phone === qaPhone ? 'Número de teste autorizado' : 'Número de celular (+52)';
-    el('profile').hidden = !customer.hasInbound;
-    el('dropi-panel').hidden = !customer.hasInbound;
-    el('profile-empty').hidden = customer.hasInbound;
-    el('automation').hidden = phone !== qaPhone;
+    el('profile').hidden = !customer.hasRecord;
+    el('dropi-panel').hidden = !customer.hasRecord;
+    el('profile-empty').hidden = customer.hasRecord;
+    el('chat-controls').hidden = !customer.hasRecord;
+    el('profile-origin').hidden = !customer.sourceReference && !customer.manualEntry;
+    el('profile-origin').textContent = customer.sourceReference ? `Origen registrado · ${customer.sourceReference}` : 'Cadastro manual';
+    el('automation').hidden = phone !== qaPhone || !customer.hasInbound;
     el('automation').textContent = customer.automation === 'auto' ? 'Assumir atendimento' : 'Liberar auto QA';
 }
 
@@ -216,10 +254,25 @@ el('automation').addEventListener('click', () => {
 });
 for (const template of ['welcome', 'usage']) {
     el(template).addEventListener('click', () => {
-        el('text').value = profileData?.[template] || '';
-        el('text').focus();
+        const draft = profileData?.[template] || '';
+        if (!el('reply').hidden) {
+            el('text').value = draft;
+            el('text').focus();
+        } else {
+            el('template-title').textContent = el(template).textContent;
+            el('template-preview').value = draft;
+            el('template-preview').hidden = false;
+            el('template-media').hidden = true;
+            el('template-dialog').showModal();
+        }
     });
 }
+el('media').addEventListener('click', () => {
+    el('template-title').textContent = 'Mídias do funil Turkesterone';
+    el('template-preview').hidden = true;
+    el('template-media').hidden = false;
+    el('template-dialog').showModal();
+});
 
 async function refresh() {
     if (loading) return;
@@ -246,7 +299,6 @@ async function refresh() {
             if (selected === phone) {
                 const received = messages.some((item) => item.direction === 'in');
                 el('reply').hidden = !received || connection !== 'connected' || (qaOnly && phone !== qaPhone);
-                el('chat-controls').hidden = el('reply').hidden;
                 if (profilePhone !== phone || (received && !profileData?.customer.hasInbound)) {
                     showProfile(await request(`/chats/${phone}/profile`), phone);
                 }
