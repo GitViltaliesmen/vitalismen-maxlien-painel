@@ -1,12 +1,29 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { preparePurchaseIntentV254, purchaseLedgerIdV254, purchaseOutcomeV254, deliverPurchaseV254 } from '../src/services/metaPurchaseDeliveryV254Service.js';
 import { withIntegrationScopeV254, integrationMongoAllowedV254, integrationExternalAllowedV254 } from '../src/services/orderIntegrationScopeV254Service.js';
-import { TURKESTERONE_META_DATASET_ID, turkesteroneMetaPurchaseDestination } from '../src/services/turkesteroneMetaPurchaseService.js';
+import { TURKESTERONE_META_DATASET_ID, turkesteroneMetaPurchaseDestination, verifiedTurkesteronePurchaseOrigin } from '../src/services/turkesteroneMetaPurchaseService.js';
 globalThis.__VITALISMEN_EC_ORDER_INTEGRATION_V254 = Object.freeze({ kind: 'EC_ORDER_INTEGRATION_V254', isCurrent: () => true, activatedAt: () => '2026-11-19T00:00:00Z' });
 const now = new Date('2026-11-19T12:00:00Z');
 const order = (id = 'EC-TEST-V254') => ({ _id: '0123456789abcdef01234567', orderId: id, country: 'EC', status: 'confirmed', confirmedAt: now,
     customer: { phone: '+593990000254' }, package: { quantity: 1 }, total: 35.99, currency: 'USD', tracking: { productKey: 'tex_ultra_ec' } });
+
+test('origem Turkesterone aceita a mesma referência e clique com prova de inbound anterior à venda', () => {
+    const ref = 'TKEC-c97b47b6-d1b6-43bf-acd8-ff922276af28';
+    const sale = { ...order(), tracking: { productKey: 'turkesterone_ec', external_id: ref, fbclid: 'fixture-click' } };
+    const phone = '593990000254';
+    const visit = { country: 'EC', productKey: 'turkesterone_ec', visitorId: ref, visitorKey: `EC:turkesterone:${ref}`,
+        customerPhone: phone, attributionClaimPhoneHash: createHash('sha256').update(phone).digest('hex'),
+        attributionClaimSource: 'turkesterone_reference_exact_message', attributionClaimMessageHash: 'a'.repeat(64),
+        lastClickAt: new Date(+now - 8000), attributionClaimInboundAt: new Date(+now - 7000),
+        attributionClaimedAt: new Date(+now - 4000), tracking: { utm_source: 'meta', fbclid: 'fixture-click' } };
+    assert.equal(verifiedTurkesteronePurchaseOrigin(sale, visit)?.status, 'verified');
+    assert.equal(verifiedTurkesteronePurchaseOrigin(sale, { ...visit, tracking: { utm_source: 'meta', fbclid: 'other' } }), null);
+    assert.equal(verifiedTurkesteronePurchaseOrigin(sale, { ...visit, attributionClaimedAt: new Date(+now + 10) }), null);
+    assert.equal(verifiedTurkesteronePurchaseOrigin(sale, { ...visit, customerPhone: '593990000255' }), null);
+    assert.equal(verifiedTurkesteronePurchaseOrigin(sale, { ...visit, visitorKey: 'visit-other' }), null);
+});
 function fixture() {
     const docs = new Map(), changes = [];
     const assign = (target, values) => { for (const [key, value] of Object.entries(values || {})) target[key] = value; };

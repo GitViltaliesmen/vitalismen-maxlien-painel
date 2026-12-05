@@ -1,4 +1,5 @@
 export const TURKESTERONE_DROPI_PRODUCT_IDS = Object.freeze([111484, 121970, 110133]);
+export const TURKESTERONE_DROPI_NOT_READY = 'turkesterone_dropi_product_not_ready';
 
 const isPositiveInteger = (value) => Number.isSafeInteger(value) && value > 0;
 
@@ -42,3 +43,16 @@ export const selectTurkesteroneDropiSupply = ({ products, warehouses, quantity }
     }
     return { reason: 'AUTHORITATIVE_WAREHOUSE_STOCK_NOT_AVAILABLE' };
 };
+
+export function canReauthorizeTurkesteroneDropi(order, shipment, env = process.env) {
+    const recovery = shipment?.raw?.fulfillmentRecoveryV254;
+    const lastPayload = shipment?.raw?.latestDroppiPayload;
+    return order?.country === 'EC' && order.status === 'confirmed' && order.tracking?.productKey === 'turkesterone_ec'
+        && order.dropiDispatchV252?.status === 'review' && order.dropiDispatchV252.reason === TURKESTERONE_DROPI_NOT_READY
+        && !order.dropiOrderId && !order.trackingNumber && shipment?.orderId === order.orderId
+        && shipment.review?.reviewReason === 'dropi_preflight_failed' && recovery?.state === 'awaiting_data'
+        && recovery.lifecycle == null && lastPayload?.status === 'created' && !lastPayload.dropiOrderId && !lastPayload.trackingNumber
+        && !shipment.raw?.manualDropiOrderId && !shipment.raw?.droppiOrder && !shipment.logistics?.trackingNumber
+        && !shipment.automation?.submittedToDroppiAt && !(+new Date(shipment.automation?.submitLockedUntil || 0) > Date.now())
+        && Boolean(resolveTurkesteroneDropiWarehouses(env));
+}

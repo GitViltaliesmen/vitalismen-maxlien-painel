@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { resolveTurkesteroneDropiWarehouses, selectTurkesteroneDropiSupply } from '../src/services/turkesteroneDropiSupplyService.js';
+import { canReauthorizeTurkesteroneDropi, resolveTurkesteroneDropiWarehouses, selectTurkesteroneDropiSupply } from '../src/services/turkesteroneDropiSupplyService.js';
 
 const configured = {
     111484: { warehouseId: 101, originCityId: 1, warehouseName: 'QA Principal' },
@@ -19,6 +19,20 @@ const catalog = (stockByPriority) => warehouses.map(({ productId, warehouseId },
     warehouse_product: [{ warehouse_id: warehouseId, stock: stockByPriority[index] }]
 }));
 const select = (stocks, quantity = 6) => selectTurkesteroneDropiSupply({ products: catalog(stocks), warehouses, quantity });
+
+test('libera autorização humana somente para a falha local anterior à criação', () => {
+    const order = { country: 'EC', status: 'confirmed', orderId: 'EC-TEST', tracking: { productKey: 'turkesterone_ec' },
+        dropiDispatchV252: { status: 'review', reason: 'turkesterone_dropi_product_not_ready' } };
+    const recovery = { state: 'awaiting_data', lifecycle: null };
+    const shipment = { orderId: order.orderId, review: { reviewReason: 'dropi_preflight_failed' },
+        raw: { latestDroppiPayload: { status: 'created' }, fulfillmentRecoveryV254: recovery } };
+    assert.equal(canReauthorizeTurkesteroneDropi(order, shipment, env), true);
+    assert.equal(canReauthorizeTurkesteroneDropi(order, shipment, {}), false);
+    assert.equal(canReauthorizeTurkesteroneDropi({ ...order, dropiOrderId: '123456' }, shipment, env), false);
+    assert.equal(canReauthorizeTurkesteroneDropi(order, { ...shipment, automation: { submitLockedUntil: Date.now() + 120000 } }, env), false);
+    assert.equal(canReauthorizeTurkesteroneDropi(order, { ...shipment, raw: { ...shipment.raw,
+        fulfillmentRecoveryV254: { ...recovery, lifecycle: { operation: 'create', requestDispatched: true } } } }, env), false);
+});
 
 test('perfis completos liberam somente os tres IDs na ordem aprovada', () => {
     assert.equal(resolveTurkesteroneDropiWarehouses({}), null);

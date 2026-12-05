@@ -1,9 +1,10 @@
 import mongoose from 'mongoose';
 import Order from '../models/Order.js';
 import Ledger from '../models/MetaPurchaseDeliveryV254.js';
+import VslVisit from '../models/VslVisit.js';
 import { integrationPolicyV254, withIntegrationScopeV254 } from './orderIntegrationScopeV254Service.js';
 import { deliverPurchaseV254, purchaseLedgerIdV254, purchaseAttributionV254, preparePurchaseIntentV254, acceptedPurchaseReceiptV254 } from './metaPurchaseDeliveryV254Service.js';
-import { isTurkesteroneMetaOrder, turkesteroneMetaPurchaseConfiguration } from './turkesteroneMetaPurchaseService.js';
+import { isTurkesteroneMetaOrder, turkesteroneMetaPurchaseConfiguration, turkesteronePurchaseVisitReference, verifiedTurkesteronePurchaseOrigin } from './turkesteroneMetaPurchaseService.js';
 import { getEcuadorOffer } from './ecuadorProductService.js';
 let busy = false;
 export const effectivePurchaseDestinationV254 = (order, resolver) => {
@@ -91,9 +92,20 @@ export async function decoratePurchaseOrdersV254(orders) {
     if(!integrationPolicyV254()||!orders.length)return orders;
     const ids=orders.filter(x=>x.country==='EC'&&!x.integration).map(x=>x.orderId);
     const rows=await Ledger.find({country:'EC',orderId:{$in:ids}}).select('-payload').lean(),byId=new Map(rows.map(x=>[x.orderId,x]));
+    const references = [...new Set(orders.map(turkesteronePurchaseVisitReference).filter(Boolean))];
+    const visits = references.length ? await VslVisit.find({ country: 'EC', productKey: 'turkesterone_ec', visitorId: { $in: references } })
+        .select('country productKey visitorId visitorKey customerPhone lastClickAt attributionClaimedAt attributionClaimSource attributionClaimPhoneHash attributionClaimMessageHash attributionClaimInboundAt tracking.utm_source tracking.fbclid tracking.fbc')
+        .lean() : [];
+    const visitByReference = new Map();
+    for (const visit of visits) {
+        visitByReference.set(visit.visitorId, visitByReference.has(visit.visitorId) ? null : visit);
+    }
     for(const order of orders){if(order.country!=='EC'||order.integration)continue;const row=byId.get(order.orderId);
+        const attribution = row?.attribution || purchaseAttributionV254(order);
+        const origin = attribution.status === 'verified' ? null
+            : verifiedTurkesteronePurchaseOrigin(order, visitByReference.get(turkesteronePurchaseVisitReference(order)));
         order.purchaseDeliveryV254={...(order.purchaseDeliveryV254||{}),state:row?.state||order.purchaseDeliveryV254?.state||(acceptedPurchaseReceiptV254(order)?'accepted':'not_registered'),
-            attempts:row?.attempts||0,lastError:row?.lastError||order.purchaseDeliveryV254?.lastError||'',nextAttemptAt:row?.nextAttemptAt||null,attribution:row?.attribution||purchaseAttributionV254(order)};
+            attempts:row?.attempts||0,lastError:row?.lastError||order.purchaseDeliveryV254?.lastError||'',nextAttemptAt:row?.nextAttemptAt||null,attribution:{...attribution,...origin}};
         if(row?.state==='accepted'&&Number(row.response?.events_received)>0)order.tracking={...(order.tracking||{}),metaPurchaseEventId:row.eventId,metaPurchaseDatasetId:row.datasetId,metaPurchaseSentAt:row.acceptedAt,metaPurchaseResponse:row.response};
     }return orders;
 }
