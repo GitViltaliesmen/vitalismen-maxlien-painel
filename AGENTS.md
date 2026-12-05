@@ -19,6 +19,12 @@ As conexões SSH já foram verificadas neste ambiente. Não pedir novamente IP, 
 
 Na rota pública da Turkesterona, o smartphone inicia apenas com o player. Aos 37:00, aparece o botão de consulta. O clique ou o fim do vídeo abre o formulário e encerra a exibição do player. Nome, cidade e província são opcionais. Computador e tablet recebem a página informativa Plusmen da mesma rota. A implementação Contabo está em `ops/publications/turkesterona-ec-layout/`. Validar os dois perfis no HTTPS público e comparar os hashes de `/tex` antes e depois de qualquer mudança nessa rota.
 
+### Regra permanente de exibição das VSLs Plusmen por dispositivo
+
+- Preservar um endereço por oferta. Nos destinos de anúncio `/turkesterona-ec/anuncio/` e `/turkesterona-mx/`, o celular monta a VSL do VTurb. Computador e tablet exibem a apresentação informativa do mesmo produto e país, com botão de consulta pelo WhatsApp. A oferta, a prévia e o destino devem identificar o mesmo produto em qualquer dispositivo.
+- Carregar o player e os recursos VTurb exclusivamente no perfil de celular. Usar o tamanho da tela e o tipo de interação do dispositivo como regra de layout, sem critérios de origem, plataforma, cabeçalho de robô ou revisão do anúncio. O player fica inerte nos outros perfis.
+- Ao trocar o embed, preservar os segundos aprovados do CTA (37:00 EC e 36:00 MX), o número de WhatsApp de cada país, o formulário e a medição opcional na rota de anúncio. Antes e depois de publicar, testar celular, tablet e computador, inclusive o clique no CTA informativo. Exigir ausência de requisições ao VTurb fora do perfil de celular.
+
 ## Regra maxima EC Maxlien — Tex Ultra / Nitrix / Vit Power
 
 Regra maxima e permanente: este projeto, quando tratar de `ec.maxlien.shop/n/`, e somente Equador na VPS Hostinger oficial, Git Equador e dominio publico oficial:

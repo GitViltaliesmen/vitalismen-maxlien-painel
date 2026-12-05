@@ -3,18 +3,22 @@ import { execFileSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright';
+import { chromium, devices } from 'playwright';
 
 const fixture = new URL('../public/turkesterona-ec/', import.meta.url);
 const renderer = new URL('../ops/publications/turkesterona-ec-layout/render-ad.mjs', import.meta.url);
 const pageUrl = 'https://plusmen.test/turkesterona-ec/anuncio/';
-const html = execFileSync(process.execPath, [fileURLToPath(renderer), fileURLToPath(new URL('index.html', fixture))], { encoding: 'utf8' });
+const html = process.env.EC_AD_PUBLIC_HTML
+    ? await readFile(process.env.EC_AD_PUBLIC_HTML, 'utf8')
+    : execFileSync(process.execPath, [fileURLToPath(renderer), fileURLToPath(new URL('index.html', fixture))], { encoding: 'utf8' });
+const mxHtml = await readFile(process.env.MX_PUBLIC_HTML || new URL('../public/turkesterona-mx/index.html', import.meta.url), 'utf8');
+const mxEntry = await readFile(new URL('../public/turkesterona-mx/lead-entry.js', import.meta.url), 'utf8');
 const [entryScript, measurementScript] = await Promise.all(
     ['lead-entry.js', 'checkout-measurement.js'].map(name => readFile(new URL(name, fixture), 'utf8'))
 );
 
 async function openCheckout(browser, { blockPixel = false, popupBlocked = false, holdSdk = null } = {}) {
-    const page = await browser.newPage();
+    const page = await browser.newPage(devices['iPhone 13']);
     const deliveries = { sdk: 0, prelead: [] };
     await page.addInitScript(blocked => {
         window.open = () => blocked ? null : ({ location: { replace(url) { window.whatsAppDraft = url; } } });
@@ -53,6 +57,7 @@ async function openCheckout(browser, { blockPixel = false, popupBlocked = false,
         return route.abort();
     });
     await page.goto(pageUrl);
+    assert.equal(await page.locator('#offer-info').isVisible(), false);
     await page.waitForFunction(() => typeof window.advancePlayer === 'function');
     await page.evaluate(() => window.advancePlayer(2219));
     assert.equal(await page.getByRole('button', { name: 'Consultar la oferta' }).isVisible(), false);
@@ -91,6 +96,36 @@ test('o anúncio envia um InitiateCheckout consentido, com a referência do pré
         assert.deepEqual(commands.filter(([command]) => command === 'trackSingle'), [
             ['trackSingle', '3807976662674915', 'InitiateCheckout', {}, { eventID: reference }]
         ]);
+    } finally {
+        await browser.close();
+    }
+});
+
+test('computador e tablet mostram a mesma oferta local com acesso ao WhatsApp e sem carregar VTurb', async () => {
+    const browser = await chromium.launch();
+    try {
+        for (const profile of [{ viewport: { width: 1440, height: 900 } }, devices['iPad Mini']]) {
+            const page = await browser.newPage(profile);
+            const playerRequests = [];
+            await page.route('**/*', route => {
+                const { pathname, hostname } = new URL(route.request().url());
+                if (hostname.endsWith('.converteai.net')) playerRequests.push(pathname);
+                if (pathname === '/turkesterona-ec/anuncio/') return route.fulfill({ contentType: 'text/html', body: html });
+                if (pathname === '/turkesterona-mx/') return route.fulfill({ contentType: 'text/html', body: mxHtml });
+                if (pathname.endsWith('/lead-entry.js')) return route.fulfill({ contentType: 'application/javascript', body: pathname.includes('turkesterona-mx') ? mxEntry : entryScript });
+                if (pathname.endsWith('/checkout-measurement.js')) return route.fulfill({ contentType: 'application/javascript', body: measurementScript });
+                return route.abort();
+            });
+            for (const [url, country] of [[pageUrl, 'Ecuador'], ['https://plusmen.test/turkesterona-mx/', 'México']]) {
+                await page.goto(url);
+                await page.locator('#offer-info').getByRole('heading', { name: `Turkesterone ${country}` }).waitFor();
+                assert.equal(await page.locator('vturb-smartplayer').count(), 0);
+                await page.getByRole('button', { name: 'Consultar la oferta' }).click();
+                await page.getByRole('button', { name: 'Continuar por WhatsApp' }).waitFor();
+            }
+            assert.deepEqual(playerRequests, []);
+            await page.close();
+        }
     } finally {
         await browser.close();
     }

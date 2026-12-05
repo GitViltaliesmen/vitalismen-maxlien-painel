@@ -51,7 +51,9 @@ test('VSL mexicana, mensagem, atendimento, pedido e conversões compartilham a m
         await context.route('**/*', async (route) => {
             const url = route.request().url();
             if (url === target) return route.fulfill({ contentType: 'text/html', body: html });
-            if (url === `${mxVslUrl}lead-entry.js`) return route.fulfill({ contentType: 'text/javascript', body: script });
+            if (new URL(url).pathname === new URL('lead-entry.js', mxVslUrl).pathname) {
+                return route.fulfill({ contentType: 'text/javascript', body: script });
+            }
             if (url === `${mxVslUrl}measurement`) {
                 checkout = recordMxMetaCheckout(events, route.request().postDataJSON());
                 return route.fulfill({ status: 202 });
@@ -67,6 +69,7 @@ test('VSL mexicana, mensagem, atendimento, pedido e conversões compartilham a m
         });
         const page = await context.newPage();
         await page.goto(target);
+        assert.equal(await page.locator('#offer-info').isVisible(), false);
         const player = page.locator(playerId);
         const cta = page.locator('#show-lead-form');
         await player.evaluate((element) => element.dispatchEvent(new Event('player:ready')));

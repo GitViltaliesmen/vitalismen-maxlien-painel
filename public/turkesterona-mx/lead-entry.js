@@ -3,7 +3,6 @@
 const playerScriptUrl = 'https://scripts.converteai.net/f42d75cd-946f-49c8-b0c8-bc4a98fa88fe/players/6b11b741e9f9000bd87b4d01/v4/player.js';
 const businessPhone = '5515991418416';
 const offerAtSeconds = 36 * 60;
-const player = document.querySelector('#vid-6b11b741e9f9000bd87b4d01');
 const playerSection = document.querySelector('#vsl');
 const form = document.querySelector('#lead-form');
 const showOffer = document.querySelector('#show-lead-form');
@@ -25,11 +24,6 @@ const showForm = () => {
 };
 
 showOffer.addEventListener('click', showForm);
-player.addEventListener('video:ended', showForm, { once: true });
-player.addEventListener('ended', showForm, { once: true, capture: true });
-player.addEventListener('player:ready', () => {
-  player.onTime?.(offerAtSeconds, () => { if (form.hidden) showOffer.hidden = false; }, { once: true });
-}, { once: true });
 
 measureButton?.addEventListener('click', async () => {
   measureButton.disabled = true;
@@ -60,8 +54,28 @@ form.addEventListener('submit', (event) => {
   window.location.assign(url);
 });
 
-const script = document.createElement('script');
-script.src = playerScriptUrl;
-script.async = true;
-script.addEventListener('error', () => { if (form.hidden) showOffer.hidden = false; }, { once: true });
-document.head.appendChild(script);
+const phone = matchMedia('(pointer: coarse) and (hover: none)').matches && Math.min(screen.width, screen.height) <= 600;
+if (phone) {
+  const template = document.querySelector('#vsl-player');
+  if (template) {
+    document.querySelector('#offer-info').hidden = true;
+    playerSection.append(template.content.cloneNode(true));
+    playerSection.hidden = false;
+    document.head.append(document.querySelector('#vsl-resources').content.cloneNode(true));
+  }
+  const player = playerSection.querySelector('vturb-smartplayer');
+  player.addEventListener('video:ended', showForm, { once: true });
+  player.addEventListener('ended', showForm, { once: true, capture: true });
+  player.addEventListener('player:ready', () => {
+    player.onTime?.(offerAtSeconds, () => { if (form.hidden) showOffer.hidden = false; }, { once: true });
+  }, { once: true });
+
+  const script = document.createElement('script');
+  script.src = playerScriptUrl;
+  script.async = true;
+  script.addEventListener('error', () => { if (form.hidden) showOffer.hidden = false; }, { once: true });
+  document.head.appendChild(script);
+} else {
+  playerSection.remove();
+  showOffer.hidden = false;
+}
