@@ -143,10 +143,11 @@ export function createMxInboundCapture(journal, { normalizeContent, now = Date.n
 }
 
 export function listMxChats(journal) {
-    const chats = new Map([[MX_QA, { phone: MX_QA, name: 'Teste autorizado · 8637', inboundAt: 0, replyAt: 0, qa: true }]]);
-    for (const record of journal.all()) {
+    const records = journal.all();
+    const chats = new Map([[MX_QA, { phone: MX_QA, name: 'Teste autorizado · 8637', inboundAt: 0, replyAt: 0, unreadCount: 0, qa: true }]]);
+    for (const record of records) {
         if (!record.direction && !record.manualEntry) continue;
-        const chat = chats.get(record.phone) || { phone: record.phone, name: '', inboundAt: 0, replyAt: 0 };
+        const chat = chats.get(record.phone) || { phone: record.phone, name: '', inboundAt: 0, replyAt: 0, unreadCount: 0 };
         if (record.manualEntry) {
             chat.manualEntry = true;
             chat.createdAt = record.at;
@@ -155,8 +156,17 @@ export function listMxChats(journal) {
             if (!chat.qa) chat.name = record.name || chat.name;
             chat.inboundAt = record.at;
         }
-        if (record.status === 'accepted') chat.replyAt = Math.max(chat.replyAt, record.at);
+        if (record.direction === 'out' && record.status === 'accepted' && !record.id.startsWith('welcome:')) {
+            chat.replyAt = Math.max(chat.replyAt, record.at);
+        }
         chats.set(record.phone, chat);
+    }
+    for (const record of records) {
+        if (record.direction !== 'in') continue;
+        const chat = chats.get(record.phone);
+        const through = journal.get(`read:${record.phone}`)?.messageId;
+        if (through === record.id) chat.unreadCount = 0;
+        else if (through || record.at > chat.replyAt) chat.unreadCount += 1;
     }
     for (const chat of chats.values()) {
         const saved = journal.get(`profile:${chat.phone}`)?.profile;
@@ -164,5 +174,18 @@ export function listMxChats(journal) {
         if (!chat.qa && saved?.name) chat.name = saved.name;
     }
     return [...chats.values()].sort((a, b) => Number(Boolean(b.qa)) - Number(Boolean(a.qa))
-        || (b.inboundAt || b.createdAt || 0) - (a.inboundAt || a.createdAt || 0)).slice(0, 250);
+        || Number(b.unreadCount > 0) - Number(a.unreadCount > 0)
+        || Math.max(b.inboundAt, b.replyAt, b.createdAt || 0) - Math.max(a.inboundAt, a.replyAt, a.createdAt || 0));
+}
+
+export function markMxChatRead(journal, phone, messageId) {
+    const known = journal.get(messageId);
+    if (known?.phone !== phone || known.direction !== 'in') return null;
+    const id = `read:${phone}`;
+    const saved = journal.get(id)?.messageId;
+    const received = journal.all().filter((item) => item.phone === phone && item.direction === 'in');
+    const index = received.findIndex((item) => item.id === messageId);
+    const previous = received.findIndex((item) => item.id === saved);
+    if (index > previous) journal.save({ id, phone, messageId });
+    return { unreadCount: received.length - 1 - Math.max(previous, index) };
 }

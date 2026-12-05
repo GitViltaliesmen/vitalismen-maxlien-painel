@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { archiveMxDevice, createMxInboundCapture, createMxJournal, listMxChats, MX_OWNER, MX_QA, mxConnectionAfterClose, mxDeviceOwner, mxInbound, mxPhone } from '../src/whatsapp/mxInbox.js';
+import { archiveMxDevice, createMxInboundCapture, createMxJournal, listMxChats, markMxChatRead, MX_OWNER, MX_QA, mxConnectionAfterClose, mxDeviceOwner, mxInbound, mxPhone } from '../src/whatsapp/mxInbox.js';
 
 const mx = '525512340001';
 const message = (remoteJid, fields = {}) => ({
@@ -103,4 +103,40 @@ test('sincroniza formulário MX recente com referência válida e ignora histór
     entry.message = { extendedTextMessage: { text: 'Hola\nReferencia: TKMX-e4a18262-2025-440a-b11c-0b3449766db5' } };
     assert.deepEqual(capture.ingest({ type: 'append', messages: [{ ...entry, messageTimestamp: stamp - 90000 }, entry] }), { ignored: 1, stored: 1 });
     assert.equal(journal.all().length, 1);
+});
+
+test('leitura persistida limpa só as mensagens exibidas, inclusive com entradas fora de ordem', (t) => {
+    const folder = mkdtempSync(join(tmpdir(), 'mx-read-cursor-'));
+    const file = join(folder, 'messages.ndjson');
+    let journal = createMxJournal(file);
+    t.after(() => { journal.close(); rmSync(folder, { recursive: true, force: true }); });
+    const record = (id, at) => ({ id, direction: 'in', phone: mx, at });
+    journal.save(record('first', 1000));
+    journal.save(record('second', 2000));
+    journal.save({ id: `welcome:${mx}:welcome`, direction: 'out', status: 'accepted', phone: mx, at: 2500 });
+    assert.equal(listMxChats(journal).find((chat) => chat.phone === mx).unreadCount, 2);
+    assert.deepEqual(markMxChatRead(journal, mx, 'first'), { unreadCount: 1 });
+    journal.save(record('arrived-late', 900));
+    assert.deepEqual(markMxChatRead(journal, mx, 'first'), { unreadCount: 2 });
+    assert.equal(markMxChatRead(journal, MX_QA, 'second'), null);
+    assert.deepEqual(markMxChatRead(journal, mx, 'arrived-late'), { unreadCount: 0 });
+    assert.deepEqual(markMxChatRead(journal, mx, 'second'), { unreadCount: 0 });
+    journal.close();
+    journal = createMxJournal(file);
+    const chat = listMxChats(journal).find((item) => item.phone === mx);
+    assert.equal(chat.unreadCount, 0);
+    assert.equal(chat.inboundAt, 2000);
+    journal.save(record('after-read', 3000));
+    assert.equal(listMxChats(journal).find((item) => item.phone === mx).unreadCount, 1);
+});
+
+test('conversas não lidas ganham destaque sem remover as conversas antigas', (t) => {
+    const folder = mkdtempSync(join(tmpdir(), 'mx-visible-inbox-'));
+    const journal = createMxJournal(join(folder, 'messages.ndjson'));
+    t.after(() => { journal.close(); rmSync(folder, { recursive: true, force: true }); });
+    const recent = '525512349999';
+    journal.save({ id: 'recent', direction: 'in', phone: recent, at: 2000 });
+    journal.save({ id: 'older', direction: 'in', phone: mx, at: 1000 });
+    journal.save({ id: `out:${recent}:old`, direction: 'out', status: 'accepted', phone: recent, at: 3000 });
+    assert.deepEqual(listMxChats(journal).map(({ phone, unreadCount }) => [phone, unreadCount]), [[MX_QA, 0], [mx, 1], [recent, 0]]);
 });

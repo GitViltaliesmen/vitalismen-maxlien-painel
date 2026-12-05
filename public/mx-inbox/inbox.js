@@ -24,13 +24,15 @@ let qaOnly = true;
 let loading = false;
 let sending = false;
 let chats = [];
-let activeFilter = 'all';
 let profilePhone = '';
 let profileData;
 let saving = false;
 let lastMessageSignature = '';
 let connectionsOpen = false;
 let dropiCatalogLoaded = false;
+let selectedMessages = [];
+let reading = false;
+const readCursors = new Map();
 const attachmentFiles = new Set(['intro.ogg', 'proof.jpeg', 'bottle.png']);
 const needsRelink = () => ['logged_out', 'unexpected_number'].includes(connection);
 
@@ -58,10 +60,9 @@ el('new-customer-form').addEventListener('submit', async (event) => {
         const form = Object.fromEntries(new FormData(event.currentTarget));
         const result = await request('/customers', form);
         el('new-customer').close();
-        activeFilter = 'all';
         el('search').value = '';
-        document.querySelectorAll('[data-filter]').forEach((item) => item.setAttribute('aria-pressed', String(item.dataset.filter === 'all')));
         openChat(result.phone, form.name);
+        setProfileOpen(true);
         el('feedback').textContent = result.created ? 'Cliente cadastrado na fila México.' : 'Ficha existente aberta.';
     } catch (error) {
         el('new-customer-feedback').textContent = error.message;
@@ -70,11 +71,11 @@ el('new-customer-form').addEventListener('submit', async (event) => {
     }
 });
 el('search').addEventListener('input', renderChats);
-document.querySelectorAll('[data-filter]').forEach((button) => button.addEventListener('click', () => {
-    activeFilter = button.dataset.filter;
-    document.querySelectorAll('[data-filter]').forEach((item) => item.setAttribute('aria-pressed', String(item === button)));
-    renderChats();
-}));
+el('toggle-profile').addEventListener('click', () => setProfileOpen(el('customer-panel').hidden));
+window.addEventListener('focus', () => void markDisplayedRead());
+document.addEventListener('visibilitychange', () => { if (!document.hidden) void refresh(); });
+window.addEventListener('scroll', () => void markDisplayedRead(), { passive: true, capture: true });
+window.addEventListener('resize', () => void markDisplayedRead());
 
 async function request(path, body) {
     const token = localStorage.getItem('vitalismen_admin_token') || '';
@@ -93,6 +94,7 @@ async function request(path, body) {
 
 function renderMessages(messages, phone) {
     if (selected !== phone) return;
+    selectedMessages = messages;
     const signature = JSON.stringify(messages.map(({ id, status }) => [id, status]));
     if (lastSelected === phone && signature === lastMessageSignature) return;
     const target = el('conversation');
@@ -128,17 +130,48 @@ function renderMessages(messages, phone) {
     if (scrollToEnd) target.scrollTop = target.scrollHeight;
 }
 
+function setProfileOpen(open) {
+    el('customer-panel').hidden = !open;
+    el('inbox').classList.toggle('has-customer-panel', open);
+    el('toggle-profile').setAttribute('aria-expanded', String(open));
+}
+
+async function markDisplayedRead() {
+    if (reading || !selected || document.hidden || !document.hasFocus()) return;
+    const phone = selected;
+    const received = selectedMessages.findLast((item) => item.direction === 'in');
+    if (!received || readCursors.get(phone) === received.id) return;
+    const conversation = el('conversation');
+    const bounds = conversation.getBoundingClientRect();
+    const tail = conversation.lastElementChild?.getBoundingClientRect();
+    if (!tail || !bounds.height || tail.bottom <= Math.max(bounds.top, 0)
+        || tail.bottom > Math.min(bounds.bottom, window.innerHeight) + 4) return;
+    reading = true;
+    try {
+        const { unreadCount } = await request(`/chats/${phone}/read`, { messageId: received.id });
+        readCursors.set(phone, received.id);
+        const chat = chats.find((item) => item.phone === phone);
+        if (chat) { chat.unreadCount = unreadCount; renderChats(); }
+    } catch {
+        // The next refresh can safely retry the same read cursor.
+    } finally {
+        reading = false;
+    }
+}
+
 function openChat(phone, name, initials = name.slice(0, 2).toUpperCase()) {
     selected = phone;
     profilePhone = '';
     profileData = undefined;
     lastMessageSignature = '';
+    selectedMessages = [];
     el('chat-title').textContent = name;
     el('contact-avatar').textContent = initials;
     el('conversation').replaceChildren();
     for (const id of ['reply', 'profile', 'chat-controls', 'dropi-panel']) el(id).hidden = true;
     el('dropi-panel').open = false;
     el('dropi-use-reserve').open = false;
+    el('quick-actions').open = false;
     el('profile-empty').hidden = false;
     el('text').value = '';
     el('feedback').textContent = '';
@@ -149,15 +182,14 @@ function openChat(phone, name, initials = name.slice(0, 2).toUpperCase()) {
 
 function renderChats() {
     const filter = el('search').value.trim().toLowerCase();
-    el('chat-count').textContent = `${chats.length} conversas`;
-    const visible = chats.filter((chat) => chat.qa || ((!filter || `${chat.name} ${chat.phone}`.toLowerCase().includes(filter))
-        && (activeFilter === 'all' || (activeFilter === 'new' && (chat.inboundAt > chat.replyAt || (chat.manualEntry && chat.status === 'novo')))
-            || (activeFilter === 'pending' && chat.status === 'pendente'))));
+    el('chat-count').textContent = `${chats.length} ${chats.length === 1 ? 'conversa' : 'conversas'}`;
+    const visible = chats.filter((chat) => !filter || `${chat.name} ${chat.phone}`.toLowerCase().includes(filter));
     el('chats').replaceChildren(...visible.map((chat) => {
         const name = chat.name || `+${chat.phone}`;
         const button = document.createElement('button');
         button.type = 'button';
         button.setAttribute('aria-current', String(selected === chat.phone));
+        button.classList.toggle('unread', chat.unreadCount > 0);
         const avatar = document.createElement('span');
         avatar.className = 'avatar';
         avatar.setAttribute('aria-hidden', 'true');
@@ -167,12 +199,18 @@ function renderChats() {
         const title = document.createElement('strong');
         title.textContent = name;
         const label = document.createElement('small');
-        const detail = chat.inboundAt > chat.replyAt ? ' · Sem resposta'
-            : chat.qa && !chat.inboundAt ? ' · Aguardando primeira mensagem de teste'
-                : chat.manualEntry && !chat.inboundAt ? ' · Cadastro manual' : '';
+        const detail = chat.qa && !chat.inboundAt ? ' · Aguardando primeiro teste'
+            : chat.manualEntry && !chat.inboundAt ? ' · Cadastro manual' : '';
         label.textContent = `+${chat.phone}${detail}`;
         summary.append(title, label);
         button.append(avatar, summary);
+        if (chat.unreadCount > 0) {
+            const count = document.createElement('span');
+            count.className = 'unread-count';
+            count.textContent = String(chat.unreadCount);
+            count.setAttribute('aria-label', `${chat.unreadCount} ${chat.unreadCount === 1 ? 'mensagem não lida' : 'mensagens não lidas'}`);
+            button.append(count);
+        }
         button.addEventListener('click', () => {
             if (selected !== chat.phone) openChat(chat.phone, name, avatar.textContent);
         });
@@ -254,6 +292,7 @@ el('automation').addEventListener('click', () => {
 });
 for (const template of ['welcome', 'usage']) {
     el(template).addEventListener('click', () => {
+        el('quick-actions').open = false;
         const draft = profileData?.[template] || '';
         if (!el('reply').hidden) {
             el('text').value = draft;
@@ -268,6 +307,7 @@ for (const template of ['welcome', 'usage']) {
     });
 }
 el('media').addEventListener('click', () => {
+    el('quick-actions').open = false;
     el('template-title').textContent = 'Mídias do funil Turkesterone';
     el('template-preview').hidden = true;
     el('template-media').hidden = false;
@@ -302,6 +342,7 @@ async function refresh() {
                 if (profilePhone !== phone || (received && !profileData?.customer.hasInbound)) {
                     showProfile(await request(`/chats/${phone}/profile`), phone);
                 }
+                void markDisplayedRead();
             }
         }
     } catch (error) {

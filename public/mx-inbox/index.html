@@ -32,11 +32,6 @@
         <section id="inbox" aria-label="Atendimento México" hidden>
             <aside class="chat-sidebar">
                 <div class="sidebar-heading"><h2>WhatsApp</h2><span id="chat-count"></span></div>
-                <div class="filters" aria-label="Filtrar conversas">
-                    <button type="button" data-filter="all" aria-pressed="true">Tudo</button>
-                    <button type="button" data-filter="new" aria-pressed="false">Novos</button>
-                    <button type="button" data-filter="pending" aria-pressed="false">Pendentes</button>
-                </div>
                 <div class="search-row">
                     <input id="search" type="search" placeholder="Buscar nome ou número" aria-label="Buscar nome ou número">
                     <button id="add-customer" class="primary" type="button">Adicionar</button>
@@ -47,10 +42,16 @@
                 <div class="chat-header">
                     <div class="identity"><span id="contact-avatar" class="avatar" aria-hidden="true"></span><h2 id="chat-title">Selecione um cliente</h2></div>
                     <div id="chat-controls" hidden>
-                        <button type="button" id="welcome">Boas-vindas</button>
-                        <button type="button" id="usage">Modo de uso</button>
-                        <button type="button" id="media">Mídias</button>
-                        <button type="button" id="automation" hidden>Liberar auto QA</button>
+                        <button type="button" id="toggle-profile" aria-expanded="false" aria-controls="customer-panel">Ficha</button>
+                        <details id="quick-actions">
+                            <summary>Funil</summary>
+                            <div>
+                                <button type="button" id="welcome">Boas-vindas</button>
+                                <button type="button" id="usage">Modo de uso</button>
+                                <button type="button" id="media">Mídias</button>
+                                <button type="button" id="automation" hidden>Liberar auto QA</button>
+                            </div>
+                        </details>
                     </div>
                 </div>
                 <div id="conversation" aria-label="Mensagens"><p class="empty">Nenhuma conversa selecionada.</p></div>
@@ -61,7 +62,7 @@
                 </form>
                 <p id="feedback" role="status"></p>
             </article>
-            <aside class="customer-panel">
+            <aside id="customer-panel" class="customer-panel" hidden>
                 <div class="sidebar-heading"><h2>Ficha do cliente</h2></div>
                 <p id="profile-empty">Selecione um cliente para preencher a ficha.</p>
                 <form id="profile" hidden>

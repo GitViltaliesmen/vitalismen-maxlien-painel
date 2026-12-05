@@ -5,7 +5,7 @@ import express from 'express';
 import pino from 'pino';
 import QRCode from 'qrcode';
 import { Browsers, fetchLatestBaileysVersion, makeWASocket, normalizeMessageContent, useMultiFileAuthState } from '@whiskeysockets/baileys';
-import { archiveMxDevice, createMxInboundCapture, createMxJournal, listMxChats, MX_OWNER, MX_QA, MX_QA_LEGACY, mxConnectionAfterClose, mxDeviceOwner, mxPhone } from './mxInbox.js';
+import { archiveMxDevice, createMxInboundCapture, createMxJournal, listMxChats, markMxChatRead, MX_OWNER, MX_QA, MX_QA_LEGACY, mxConnectionAfterClose, mxDeviceOwner, mxPhone } from './mxInbox.js';
 import { buildMxWelcome, MX_HOW_TO_USE, mxCustomerChanges, mxCustomerProfile, registerMxManualCustomer, runMxWelcome } from './mxCustomerWorkflow.js';
 
 const dataDir = process.env.MX_INBOX_STATE_DIR;
@@ -232,6 +232,14 @@ app.get('/api/mx-inbox/chats/:phone', (req, res) => {
     const phone = mxPhone(req.params.phone);
     if (!phone) return res.status(404).end();
     res.json(journal.all().filter((item) => item.phone === phone && item.direction).slice(-200));
+});
+app.post('/api/mx-inbox/chats/:phone/read', (req, res) => {
+    const phone = mxPhone(req.params.phone);
+    const messageId = req.body?.messageId;
+    if (!phone || typeof messageId !== 'string' || messageId.length > 200) return res.status(400).json({ error: 'Mensagem inválida.' });
+    const result = markMxChatRead(journal, phone, messageId);
+    if (!result) return res.status(404).json({ error: 'Mensagem de entrada não encontrada.' });
+    res.json(result);
 });
 app.get('/api/mx-inbox/chats/:phone/profile', (req, res) => {
     const phone = mxPhone(req.params.phone);
