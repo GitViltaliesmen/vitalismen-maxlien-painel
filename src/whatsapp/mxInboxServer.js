@@ -4,8 +4,8 @@ import { join } from 'node:path';
 import express from 'express';
 import pino from 'pino';
 import QRCode from 'qrcode';
-import { Browsers, fetchLatestBaileysVersion, makeWASocket, useMultiFileAuthState } from '@whiskeysockets/baileys';
-import { acceptMxInbound, archiveMxDevice, createMxJournal, MX_OWNER, MX_QA, mxConnectionAfterClose, mxDeviceOwner, mxPhone } from './mxInbox.js';
+import { Browsers, fetchLatestBaileysVersion, makeWASocket, normalizeMessageContent, useMultiFileAuthState } from '@whiskeysockets/baileys';
+import { archiveMxDevice, createMxInboundCapture, createMxJournal, listMxChats, MX_OWNER, MX_QA, MX_QA_LEGACY, mxConnectionAfterClose, mxDeviceOwner, mxPhone } from './mxInbox.js';
 
 const dataDir = process.env.MX_INBOX_STATE_DIR;
 if (!dataDir) throw new Error('MX_INBOX_STATE_DIR ausente');
@@ -13,6 +13,7 @@ const authDir = join(dataDir, 'device');
 const blockFile = join(authDir, 'pairing-blocked');
 mkdirSync(authDir, { recursive: true, mode: 0o700 });
 const journal = createMxJournal(join(dataDir, 'messages.ndjson'));
+const inbound = createMxInboundCapture(journal, { normalizeContent: normalizeMessageContent });
 let auth = await useMultiFileAuthState(authDir);
 const qaOnly = process.env.MX_ALLOW_CUSTOMER_REPLIES !== 'true';
 const app = express();
@@ -85,6 +86,17 @@ async function connect() {
             }
             retryCount = 0;
             setConnection('connected');
+            void client.onWhatsApp(MX_QA, MX_QA_LEGACY).then((peers) => {
+                if (socket !== client || connection !== 'connected') return;
+                let found = false;
+                let restored = 0;
+                for (const peer of peers || []) {
+                    if (!peer.exists || !peer.lid || mxPhone(peer.jid) !== MX_QA) continue;
+                    found = true;
+                    restored += inbound.learn(peer.lid, peer.jid);
+                }
+                console.info('MX QA phone lookup', found ? 'resolved' : 'without_lid', 'restored', restored);
+            }).catch(() => console.info('MX QA phone lookup unavailable'));
         }
         if (update.connection === 'close') {
             qr = '';
@@ -99,8 +111,26 @@ async function connect() {
             }
         }
     });
+    const learnContacts = (contacts) => {
+        if (socket !== client || connection !== 'connected') return;
+        for (const contact of contacts || []) {
+            const restored = inbound.learn(contact.lid || contact.id, contact.jid || contact.id);
+            if (restored) console.info('MX inbound restored from contact identity', restored);
+        }
+    };
+    client.ev.on('contacts.upsert', learnContacts);
+    client.ev.on('contacts.update', learnContacts);
+    client.ev.on('chats.phoneNumberShare', ({ lid, jid }) => learnContacts([{ lid, jid }]));
     client.ev.on('messages.upsert', (event) => {
-        if (socket === client && connection === 'connected') acceptMxInbound(journal, event);
+        if (socket !== client || connection !== 'connected') return;
+        const counts = inbound.ingest(event);
+        if (Object.keys(counts).length) console.info('MX inbound', event.type, JSON.stringify(counts));
+    });
+    client.ev.on('messaging-history.set', ({ contacts, messages }) => {
+        if (socket !== client || connection !== 'connected') return;
+        learnContacts(contacts);
+        const counts = inbound.ingest({ type: 'append', messages });
+        if (Object.keys(counts).length) console.info('MX inbound history', JSON.stringify(counts));
     });
 }
 
@@ -154,17 +184,7 @@ app.post('/api/mx-inbox/relink', async (req, res) => {
     }
 });
 app.get('/api/mx-inbox/chats', (req, res) => {
-    const chats = new Map();
-    for (const record of journal.all()) {
-        const chat = chats.get(record.phone) || { phone: record.phone, name: '', inboundAt: 0, replyAt: 0 };
-        if (record.direction === 'in' && record.at >= chat.inboundAt) {
-            chat.name = record.name || chat.name;
-            chat.inboundAt = record.at;
-        }
-        if (record.status === 'accepted') chat.replyAt = Math.max(chat.replyAt, record.at);
-        chats.set(record.phone, chat);
-    }
-    res.json([...chats.values()].sort((a, b) => b.inboundAt - a.inboundAt).slice(0, 250));
+    res.json(listMxChats(journal));
 });
 app.get('/api/mx-inbox/chats/:phone', (req, res) => {
     const phone = mxPhone(req.params.phone);

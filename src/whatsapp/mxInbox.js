@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 export const MX_OWNER = '5515991418416';
 export const MX_QA = '5515998038637';
+export const MX_QA_LEGACY = '551598038637';
 
 export function mxDeviceOwner(jid) {
     return /^([0-9]+)(?::[0-9]+)?@s\.whatsapp\.net$/.exec(jid || '')?.[1] || '';
@@ -24,20 +25,30 @@ export function archiveMxDevice(dataDir) {
 }
 
 export function mxPhone(value) {
-    const digits = /^(\d+)(?::\d+)?(?:@s\.whatsapp\.net)?$/.exec(String(value || ''))?.[1];
-    if (digits === MX_QA || /^52\d{10}$/.test(digits || '')) return digits;
+    const digits = /^\+?(\d+)(?::\d+)?(?:@s\.whatsapp\.net)?$/.exec(String(value || ''))?.[1];
+    if (digits === MX_QA || digits === MX_QA_LEGACY) return MX_QA;
+    if (/^52\d{10}$/.test(digits || '')) return digits;
     return /^521\d{10}$/.test(digits || '') ? `52${digits.slice(3)}` : '';
 }
 
-export function mxInbound(message) {
+function mxLid(value) {
+    const user = /^(\d+)(?::\d+)?@lid$/.exec(value || '')?.[1];
+    return user ? `${user}@lid` : '';
+}
+
+export function mxInbound(message, phoneForLid = () => '', normalizeContent = (content) => content) {
     const { key, message: content, messageTimestamp } = message;
     if (!key?.id || key.fromMe || !content) return null;
     const address = key.remoteJid || '';
     if (!/@(?:s\.whatsapp\.net|lid)$/.test(address)) return null;
-    const phone = mxPhone(address) || mxPhone(key.remoteJidAlt) || mxPhone(key.senderPn);
+    const lid = mxLid(address);
+    const providerPhone = [key.remoteJidAlt, key.senderPn, key.participantPn, key.participant]
+        .find((value) => /^\+?\d+(?::\d+)?(?:@s\.whatsapp\.net)?$/.test(value || ''));
+    const phone = lid ? (providerPhone ? mxPhone(providerPhone) : phoneForLid(lid)) : mxPhone(address);
     if (!phone) return null;
-    const text = content.conversation ?? content.extendedTextMessage?.text;
-    const media = ['audioMessage', 'imageMessage', 'videoMessage', 'documentMessage', 'stickerMessage'].find((kind) => content[kind]);
+    const inner = normalizeContent(content) || {};
+    const text = inner.conversation ?? inner.extendedTextMessage?.text;
+    const media = ['audioMessage', 'imageMessage', 'videoMessage', 'documentMessage', 'stickerMessage'].find((kind) => inner[kind]);
     if (typeof text !== 'string' && !media) return null;
     const body = typeof text === 'string' ? text.slice(0, 8000) : 'Mídia recebida. Abra a conversa no WhatsApp para ver o conteúdo.';
     return {
@@ -75,14 +86,71 @@ export function createMxJournal(path) {
     };
 }
 
-export function acceptMxInbound(journal, event) {
-    if (event?.type !== 'notify') return 0;
-    let stored = 0;
-    for (const message of event.messages || []) {
-        const record = mxInbound(message);
-        if (!record || journal.get(record.id)) continue;
-        journal.save(record);
-        stored += 1;
+export function createMxInboundCapture(journal, { normalizeContent, now = Date.now } = {}) {
+    const phones = new Map();
+    const pending = new Map();
+    const maxAge = 24 * 60 * 60 * 1000;
+    const form = /^Referencia: TKMX-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\s*$/im;
+    const lookup = (lid) => phones.get(lid) || '';
+
+    function capture(message, type) {
+        const age = now() - Number(message?.messageTimestamp) * 1000;
+        if (type === 'append' && (!Number.isFinite(age) || age > maxAge || age < -60_000)) return 'ignored';
+        const record = mxInbound(message, lookup, normalizeContent);
+        if (record) {
+            if (type === 'append' && record.phone !== MX_QA && !form.test(record.body)) return 'ignored';
+            if (journal.get(record.id)) return 'duplicate';
+            journal.save(record);
+            return record.phone === MX_QA ? 'qa' : 'stored';
+        }
+        const lid = mxLid(message?.key?.remoteJid);
+        if (!lid || lookup(lid) || message.key.fromMe || !message.key.id || !message.message) return 'filtered';
+        if (pending.size >= 200) pending.delete(pending.keys().next().value);
+        pending.set(`${lid}:${message.key.id}`, { lid, message, type, expires: now() + 15 * 60_000 });
+        return 'awaitingPhone';
     }
-    return stored;
+
+    return {
+        ingest(event) {
+            if (!['notify', 'append'].includes(event?.type)) return {};
+            const stats = {};
+            for (const message of event.messages || []) {
+                const result = capture(message, event.type);
+                stats[result] = (stats[result] || 0) + 1;
+            }
+            return stats;
+        },
+        learn(lid, jid) {
+            const key = mxLid(/^\d+$/.test(lid || '') ? `${lid}@lid` : lid);
+            const phone = mxPhone(jid);
+            if (!key || !phone) return 0;
+            const previous = lookup(key);
+            if (previous && previous !== phone) return 0;
+            if (phones.size >= 1000 && !previous) phones.delete(phones.keys().next().value);
+            phones.set(key, phone);
+            let restored = 0;
+            for (const [id, item] of pending) {
+                if (item.expires < now()) pending.delete(id);
+                else if (item.lid === key) {
+                    pending.delete(id);
+                    if (['stored', 'qa'].includes(capture(item.message, item.type))) restored += 1;
+                }
+            }
+            return restored;
+        }
+    };
+}
+
+export function listMxChats(journal) {
+    const chats = new Map([[MX_QA, { phone: MX_QA, name: 'Teste autorizado · 8637', inboundAt: 0, replyAt: 0, qa: true }]]);
+    for (const record of journal.all()) {
+        const chat = chats.get(record.phone) || { phone: record.phone, name: '', inboundAt: 0, replyAt: 0 };
+        if (record.direction === 'in' && record.at >= chat.inboundAt) {
+            if (!chat.qa) chat.name = record.name || chat.name;
+            chat.inboundAt = record.at;
+        }
+        if (record.status === 'accepted') chat.replyAt = Math.max(chat.replyAt, record.at);
+        chats.set(record.phone, chat);
+    }
+    return [...chats.values()].sort((a, b) => Number(Boolean(b.qa)) - Number(Boolean(a.qa)) || b.inboundAt - a.inboundAt).slice(0, 250);
 }

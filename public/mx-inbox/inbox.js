@@ -84,7 +84,9 @@ async function refresh() {
             button.setAttribute('aria-current', String(selected === chat.phone));
             button.textContent = chat.name || `+${chat.phone}`;
             const label = document.createElement('small');
-            label.textContent = `+${chat.phone}${chat.inboundAt > chat.replyAt ? ' · Aguardando resposta registrada no painel' : ''}`;
+            const detail = chat.inboundAt > chat.replyAt ? ' · Aguardando resposta registrada no painel'
+                : chat.qa && !chat.inboundAt ? ' · Aguardando primeira mensagem de teste' : '';
+            label.textContent = `+${chat.phone}${detail}`;
             button.append(label);
             button.addEventListener('click', () => {
                 selected = chat.phone;
@@ -102,8 +104,12 @@ async function refresh() {
         el('inbox').hidden = false;
         const phone = selected;
         if (phone) {
-            renderMessages(await request(`/chats/${phone}`), phone);
-            if (selected === phone) el('reply').hidden = connection !== 'connected' || (qaOnly && phone !== qaPhone);
+            const messages = await request(`/chats/${phone}`);
+            renderMessages(messages, phone);
+            if (selected === phone) {
+                const received = messages.some((item) => item.direction === 'in');
+                el('reply').hidden = !received || connection !== 'connected' || (qaOnly && phone !== qaPhone);
+            }
         }
     } catch (error) {
         el('status').textContent = error.message;

@@ -2,7 +2,7 @@
 
 const playerScriptUrl = 'https://scripts.converteai.net/f42d75cd-946f-49c8-b0c8-bc4a98fa88fe/players/6b11b741e9f9000bd87b4d01/v4/player.js';
 const businessPhone = '5515991418416';
-const offerAtSeconds = 2451;
+const offerAtSeconds = 36 * 60;
 const player = document.querySelector('#vid-6b11b741e9f9000bd87b4d01');
 const playerSection = document.querySelector('#vsl');
 const form = document.querySelector('#lead-form');
