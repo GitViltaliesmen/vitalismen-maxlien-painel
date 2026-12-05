@@ -7823,8 +7823,7 @@
 
                 <div class="tabs message-filter-tabs" aria-label="Visão das conversas">
                     <button class="active" data-chat-filter="all" type="button" aria-pressed="true">Tudo</button>
-                    <button id="newContactsFilterBtn" data-chat-filter="new" type="button" aria-pressed="false" title="Conversas que ainda precisam de resposta, mesmo depois da leitura">Novos <span id="chatNewTabCount" class="tab-unread-count">0</span></button>
-                    <button id="pendingMessagesFilterBtn" data-chat-filter="pending" type="button" aria-pressed="false" title="Conversas que você marcou como pendentes neste navegador">Pendentes <span id="chatPendingTabCount" class="tab-unread-count">0</span></button>
+                    <button id="newMessagesFilterBtn" data-chat-filter="unread" type="button" aria-pressed="false">Não lidas <span id="chatUnreadTabCount" class="tab-unread-count">0</span></button>
                 </div>
                 <details id="chatFilters" class="chat-filters">
                     <summary><span id="chatFiltersLabel">Filtros</span></summary>
@@ -7835,9 +7834,9 @@
                         <button data-operational-bucket="review" type="button">REVISAR <span id="bucketReviewCount" class="bucket-count">0</span></button>
                     </div>
                     <div class="tabs secondary-chat-filters" aria-label="Outros filtros e ações">
-                        <button id="newMessagesFilterBtn" data-chat-filter="unread" type="button">Não lidas <span id="chatUnreadTabCount" class="tab-unread-count">0</span></button>
+                        <button id="newContactsFilterBtn" data-chat-filter="new" type="button" aria-pressed="false" title="Conversas que ainda precisam de resposta, mesmo depois da leitura">Novos <span id="chatNewTabCount" class="tab-unread-count">0</span></button>
+                        <button id="pendingMessagesFilterBtn" data-chat-filter="pending" type="button" aria-pressed="false" title="Conversas que você marcou como pendentes neste navegador">Pendentes <span id="chatPendingTabCount" class="tab-unread-count">0</span></button>
                         <button data-chat-filter="tests" type="button" title="Contato permanente de teste; separado dos clientes reais">Testes</button>
-                        <button data-chat-filter="favorites" type="button">Favoritas</button>
                         <button data-chat-filter="labels" type="button">Etiquetas</button>
                     </div>
                 </details>
@@ -9836,6 +9835,7 @@
         };
 
         const setAuth = (token) => {
+            if (state.token !== (token || '')) chatReadMarkers.clear();
             state.token = token || '';
             if (state.token) {
                 localStorage.setItem(tokenKey, state.token);
@@ -12133,8 +12133,20 @@
             return 'attendance';
         };
 
+        const chatReadMarkers = new Map();
+        const chatLastInboundAt = (chat = {}) => {
+            const message = chat.lastMessage || {};
+            const receivedAt = message.isFromMe === false && message.type !== 'system'
+                ? parsePanelDateMs(message.timestamp) : 0;
+            return Math.max(parsePanelDateMs(chat.lastInboundAt), parsePanelDateMs(chat.firstInboundAt), receivedAt);
+        };
+        const chatInboxActivityAt = (chat) => chatLastInboundAt(chat) || parsePanelDateMs(chatEntryAtRaw(chat));
+        const chatInboxUnreadCount = (chat) => {
+            const read = chatReadMarkers.get(chatDedupeKey(chat));
+            return read && chatLastInboundAt(chat) <= read.through ? 0 : Math.max(0, Number(chat.unreadCount || 0));
+        };
         const isNewMessagesChatForPanel = (chat = {}) => !isBrazilAllowedTestRecord(chat)
-            && chatConversationBucket(chat) !== 'engagement' && Number(chat.unreadCount || 0) > 0;
+            && chatConversationBucket(chat) !== 'engagement' && chatInboxUnreadCount(chat) > 0;
 
         const renderConversationBucketCounts = (chats = []) => {
             const counts = { attendance: 0, engagement: 0, orders: 0, review: 0 };
@@ -12199,7 +12211,7 @@
             el('careMetricHuman')?.closest('.care-metric')?.setAttribute('title', `${salesCount} venda(s): confirmado, enviado, entregue, recompra ou finalizado`);
             el('careMetricClosed')?.closest('.care-metric')?.setAttribute('title', `${lostCount} desistente(s): comprar depois, cancelado ou devolvido`);
             el('careMetricReview')?.closest('.care-metric')?.setAttribute('title', `Conversao atual: ${salesCount}/${visibleChats.length || 0}`);
-            const unreadTotal = visibleChats.reduce((total, chat) => total + Math.max(0, Number(chat.unreadCount || 0)), 0);
+            const unreadTotal = visibleChats.reduce((total, chat) => total + chatInboxUnreadCount(chat), 0);
             const commercialNewChats = visibleChats.filter(isNewMessagesChatForPanel);
             const unreadChats = commercialNewChats.length;
             const newChats = visibleChats.filter((chat) => unansweredChatTime(chat) > 0).length;
@@ -12280,7 +12292,6 @@
             || statusFromChatTags(chat)
             || (chat.human?.mode === 'manual' ? 'atendendo' : 'novo')
         );
-        const isFavoriteChat = (chat) => chatTags(chat).some((tag) => /favorit|favorite|star/i.test(String(tag)));
         const shipmentPanelStatusLabel = (chat) => {
             const shipment = chat?.shipment || {};
             const status = String(shipment.status || '').toUpperCase();
@@ -12490,6 +12501,7 @@
             const searchActive = window.VitalismenChatSearchV41?.isSearchActive(search) ?? Boolean(search);
             const showAllCommercial = !searchActive && state.chatFilter === 'all' && !state.conversationBucketFilter;
             const showPending = state.chatFilter === 'pending';
+            const showInbox = state.chatFilter === 'unread' || (state.chatFilter === 'all' && !state.conversationBucketFilter);
             const applyOperationalBucketFilter = window.VitalismenGlobalNewMessagesV44?.shouldApplyOperationalBucketFilter?.({
                 searchActive,
                 chatFilter: state.chatFilter,
@@ -12522,10 +12534,13 @@
                     && chatConversationBucket(chat) !== 'engagement') return false;
                 if (warmupIsolationDecision === undefined && applyOperationalBucketFilter && chatConversationBucket(chat) !== state.conversationBucketFilter) return false;
                 if (state.chatFilter === 'unread' && !isNewMessagesChatForPanel(chat)) return false;
-                if (!searchActive && state.chatFilter === 'favorites' && !isFavoriteChat(chat)) return false;
                 if (!searchActive && state.chatFilter === 'labels' && !hasVisibleLabels(chat)) return false;
                 return chatMatchesSearch(chat, search);
             }).sort((left, right) => {
+                if (showInbox) {
+                    const unreadDifference = Number(chatInboxUnreadCount(right) > 0) - Number(chatInboxUnreadCount(left) > 0);
+                    return unreadDifference || chatInboxActivityAt(right) - chatInboxActivityAt(left);
+                }
                 const pendingDifference = unansweredChatTime(right) - unansweredChatTime(left);
                 if (pendingDifference) return pendingDifference;
                 const activityDifference = chatTimestampValue(right) - chatTimestampValue(left);
@@ -12564,8 +12579,9 @@
                     review: { label: 'REVISAR', className: 'red' }
                 }[bucket] || { label: 'ATENDIMENTO', className: 'orange' };
                 const title = chatDisplayName(chat);
-                const lastTime = chat.lastMessage?.timestamp ? formatTime(chat.lastMessage.timestamp).split(', ').pop() : '';
-                const unreadCount = Math.max(0, Number(chat.unreadCount || 0));
+                const inboxAt = chatInboxActivityAt(chat);
+                const lastTime = showInbox ? formatTime(inboxAt) : formatTime(chat.lastMessage?.timestamp).split(', ').pop();
+                const unreadCount = chatInboxUnreadCount(chat);
                 const unreadLabel = unreadCount > 99 ? '99+' : String(unreadCount);
                 const unansweredCount = Math.max(0, Number(chat.unansweredCount || 0));
                 const unansweredLabel = unansweredCount > 99 ? '99+' : String(unansweredCount);
@@ -12685,12 +12701,7 @@
 
         const markActiveChatInList = (chatId) => {
             document.querySelectorAll('#chatList [data-chat-id]').forEach((button) => {
-                const active = button.dataset.chatId === chatId;
-                button.classList.toggle('active', active);
-                if (active) {
-                    const unread = button.querySelector('.chat-unread-count');
-                    if (unread) unread.remove();
-                }
+                button.classList.toggle('active', button.dataset.chatId === chatId);
             });
             renderOperationalMetrics();
         };
@@ -12923,17 +12934,6 @@
                         return !(chatPhone && (chatPhone === ownZapiPhone || chatPhone.endsWith(ownZapiPhone) || ownZapiPhone.endsWith(chatPhone)));
                     })
                     : chats;
-                let selectedUnreadObserved = false;
-                if (state.selectedChat) {
-                    const selectedPhone = digitsOnlyText(state.selectedChat.phone || state.selectedChat.id || '');
-                    nextChats = nextChats.map((chat) => {
-                        const chatPhone = digitsOnlyText(chat.phone || chat.id || '');
-                        const isSelected = chat.id === state.selectedChat.id
-                            || (selectedPhone && chatPhone && (chatPhone === selectedPhone || chatPhone.endsWith(selectedPhone) || selectedPhone.endsWith(chatPhone)));
-                        if (isSelected && Number(chat.unreadCount || 0) > 0) selectedUnreadObserved = true;
-                        return isSelected ? { ...chat, unreadCount: 0 } : chat;
-                    });
-                }
                 nextChats = dedupeChatsForPanel(nextChats.map(mergeSavedCustomerDraftIntoChat));
                 const signature = getChatSignature(nextChats);
                 state.chats = nextChats;
@@ -12947,9 +12947,6 @@
                     state.chatSignature = signature;
                     renderChats();
                     renderSelectedDetails();
-                }
-                if (selectedUnreadObserved) {
-                    markSelectedChatRead({ silent: true }).catch(() => null);
                 }
             } finally {
                 state.chatsLoading = false;
@@ -15366,12 +15363,13 @@
             }
         }
 
-        const markSelectedChatRead = async ({ silent = false } = {}) => {
-            const chat = state.selectedChat;
-            if (!state.token || !chat) return false;
-            const identity = chatDedupeKey(chat) || chat.id || chat.phone || '';
-            if (state.markReadPendingIdentity === identity) return false;
-            state.markReadPendingIdentity = identity;
+        const markPanelChatRead = async (chat, { render = true } = {}) => {
+            const identity = chatDedupeKey(chat);
+            const previous = chatReadMarkers.get(identity);
+            if (!state.token || !identity || previous?.pending || !chatInboxUnreadCount(chat)) return false;
+            const read = { through: chatLastInboundAt(chat), pending: true };
+            chatReadMarkers.set(identity, read);
+            if (render) renderChats();
             try {
                 const result = await api('/api/whatsapp/chats/read', {
                     method: 'POST',
@@ -15380,22 +15378,18 @@
                 if (!result?.success || Number(result.matched || 0) < 1) {
                     throw new Error('A conversa nao foi localizada para marcar como lida.');
                 }
-                state.chats.forEach((item) => {
-                    if (sameChatIdentity(chat, item)) {
-                        item.unreadCount = 0;
-                    }
-                });
-                if (state.selectedChat && sameChatIdentity(chat, state.selectedChat)) {
-                    state.selectedChat.unreadCount = 0;
-                }
-                renderChats();
-                renderOperationalMetrics();
+                read.through = Math.max(read.through, parsePanelDateMs(result.readThroughTimestamp));
                 return true;
             } catch (error) {
-                if (!silent) showToast(error.message || 'Nao foi possivel marcar a conversa como lida.');
+                if (chatReadMarkers.get(identity) === read) {
+                    if (previous) chatReadMarkers.set(identity, previous);
+                    else chatReadMarkers.delete(identity);
+                    if (render) showToast(error.message || 'Não foi possível marcar a conversa como lida.');
+                }
                 return false;
             } finally {
-                if (state.markReadPendingIdentity === identity) state.markReadPendingIdentity = '';
+                read.pending = false;
+                if (render) renderChats();
             }
         };
 
@@ -15405,7 +15399,7 @@
                 return false;
             }
             const unreadChats = visibleOperationalChats().filter(isNewMessagesChatForPanel);
-            const unreadMessages = unreadChats.reduce((total, chat) => total + Math.max(0, Number(chat.unreadCount || 0)), 0);
+            const unreadMessages = unreadChats.reduce((total, chat) => total + chatInboxUnreadCount(chat), 0);
             if (!unreadChats.length) {
                 showToast('Nenhuma mensagem comercial não lida');
                 return true;
@@ -15427,18 +15421,11 @@
             try {
                 for (let index = 0; index < unreadChats.length; index += 6) {
                     const batch = unreadChats.slice(index, index + 6);
-                    const results = await Promise.allSettled(batch.map((chat) => api('/api/whatsapp/chats/read', {
-                        method: 'POST',
-                        body: JSON.stringify({ chatId: chat.id, phone: chat.phone })
-                    })));
-                    results.forEach((result, resultIndex) => {
-                        if (result.status === 'fulfilled' && Number(result.value?.matched || 0) > 0) {
-                            batch[resultIndex].unreadCount = 0;
-                            markedChats += 1;
-                        } else {
-                            failedChats += 1;
-                        }
-                    });
+                    const updates = batch.map((chat) => markPanelChatRead(chat, { render: false }));
+                    renderChats();
+                    const results = await Promise.all(updates);
+                    markedChats += results.filter(Boolean).length;
+                    failedChats += results.filter((result) => !result).length;
                     renderChats();
                 }
                 await loadChats().catch(() => null);
@@ -15527,7 +15514,6 @@
             state.observerScoringAttendance = false;
             state.observerSavingAttendanceSkill = false;
             renderActionableSamples();
-            chat.unreadCount = 0;
             markActiveChatInList(chat.id);
             el('sendBtn').disabled = false;
             renderSelectedDetails();
@@ -15555,7 +15541,7 @@
                 return;
             }
             el('conversation').innerHTML = '<div class="empty">Carregando mensagens...</div>';
-            if (markRead) markSelectedChatRead().catch(() => null);
+            if (markRead) markPanelChatRead(chat).catch(() => null);
             loadSelectedMessages({ force: true, limit: 60, bypassLoading: true }).catch((error) => showToast(error.message));
             state.selectedChatProfileTimer = window.setTimeout(() => {
                 if (state.selectedChatLoadSeq === loadSeq) loadCustomerProfileForChat(chatKey).catch(() => null);

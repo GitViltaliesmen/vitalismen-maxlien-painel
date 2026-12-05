@@ -221,10 +221,27 @@ Antes de publicar qualquer mudanca no painel, validar que:
 
 A revisao aprovada `v277-r7-fila-lidas` esta registrada em
 `docs/freeze/ec-panel-triagem-v277-r7-approved-20261205.json`. A tag
-`freeze-ec-painel-triagem-20261205` fixa o codigo e o teste. Exigir autorizacao
-explicita do operador para mudar a separacao entre **Tudo**, **Novos**,
-**Pendentes** e **Nao lidas**, a prioridade de entradas sem resposta, o retorno
-apos nova mensagem em pedido encerrado ou a acao de leitura.
+`freeze-ec-painel-triagem-20261205` fixa o codigo e o teste daquela revisao.
+O operador atualizou a caixa de entrada do Equador em 2026-12-05. Esta regra
+passa a valer em `/qr.html`:
+
+- **Tudo** abre por padrao e mostra todo o historico comercial valido. As
+  conversas nao lidas ficam acima das lidas. Dentro de cada grupo, a ordem e
+  decrescente pela ultima mensagem recebida, ou pela data de entrada quando
+  ainda nao ha mensagem. Acao interna, pedido e resposta enviada nao sobem um
+  contato antigo. Uma nova mensagem do cliente o traz de volta ao topo.
+- **Nao lidas** conta conversas com mensagens nao lidas, e o selo de cada
+  contato conta as mensagens dele. Ao abrir uma conversa, ela sai imediatamente
+  do filtro e o total cai em um, mesmo sem resposta. A conversa permanece aberta
+  e continua em Tudo. Persistir a leitura na API existente. Se gravar falhar,
+  restaurar o item na fila e avisar o operador. Uma leitura confirmada resiste a
+  uma consulta antiga, e nova entrada volta a contar como nao lida.
+- Exibir somente **Tudo** e **Nao lidas** como abas principais. **Novos** e
+  **Pendentes** ficam em **Filtros** para uso operacional. Favoritas e grupos
+  ficam fora da caixa principal. Aplicar o isolamento da sessao EC e as regras
+  de visibilidade do painel descritas acima.
+
+Qualquer mudanca futura nessa regra exige autorizacao explicita do operador.
 
 Antes de publicar uma mudanca nessa area, conferir a revisao e o SHA-256
 atualmente servidos, preservar uma copia da origem e do vhost, e executar
