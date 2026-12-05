@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import express from 'express';
 import pino from 'pino';
 import QRCode from 'qrcode';
-import { Browsers, fetchLatestBaileysVersion, makeWASocket, normalizeMessageContent, useMultiFileAuthState } from '@whiskeysockets/baileys';
+import { Browsers, fetchLatestBaileysVersion, fetchLatestWaWebVersion, makeWASocket, normalizeMessageContent, useMultiFileAuthState } from '@whiskeysockets/baileys';
 import { archiveMxDevice, createMxInboundCapture, createMxJournal, listMxChats, markMxChatRead, MX_OWNER, MX_QA, MX_QA_LEGACY, mxConnectionAfterClose, mxDeviceOwner, mxPhone } from './mxInbox.js';
 import { buildMxOffer, buildMxWelcome, deliverMxWelcome, isFreshMxCheckout, MX_HOW_TO_USE, MX_PROOF_KEYS, MX_WELCOME_GAP_MS, mxCustomerChanges, mxCustomerProfile, mxOpeningId, mxOpeningReply, mxWelcomePlan, nextMxProof, readMxCheckout, registerMxManualCustomer, runMxWelcome } from './mxCustomerWorkflow.js';
 import { MX_LIBRARY_TEXTS, runMxFunnelSelection, selectMxFunnelItems } from './mxManualFunnel.js';
@@ -156,7 +156,8 @@ async function connect() {
     let client;
     try {
         await savedCredentials.catch(() => {});
-        const { version } = await fetchLatestBaileysVersion();
+        const webVersion = await fetchLatestWaWebVersion({ timeout: 5000 });
+        const { version } = webVersion.isLatest ? webVersion : await fetchLatestBaileysVersion({ timeout: 5000 });
         client = makeWASocket({
             version, auth: auth.state, printQRInTerminal: false, syncFullHistory: false,
             logger: pino({ level: 'silent' }), browser: Browsers.ubuntu('Chrome')
