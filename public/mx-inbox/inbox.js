@@ -30,6 +30,7 @@ let profileData;
 let saving = false;
 let lastMessageSignature = '';
 let connectionsOpen = false;
+let dropiCatalogLoaded = false;
 const attachmentFiles = new Set(['intro.ogg', 'proof.jpeg', 'bottle.png']);
 const needsRelink = () => ['logged_out', 'unexpected_number'].includes(connection);
 
@@ -129,6 +130,9 @@ function renderChats() {
             el('contact-avatar').textContent = avatar.textContent;
             el('conversation').replaceChildren();
             for (const id of ['reply', 'profile', 'chat-controls']) el(id).hidden = true;
+            el('dropi-panel').hidden = true;
+            el('dropi-panel').open = false;
+            el('dropi-use-reserve').open = false;
             el('profile-empty').hidden = false;
             for (const id of ['text', 'feedback', 'profile-feedback']) {
                 if (id === 'text') el(id).value = '';
@@ -152,10 +156,33 @@ function showProfile(result, phone) {
     el('profile-phone').value = `+${customer.phone}`;
     el('profile-phone-title').textContent = phone === qaPhone ? 'Número de teste autorizado' : 'Número de celular (+52)';
     el('profile').hidden = !customer.hasInbound;
+    el('dropi-panel').hidden = !customer.hasInbound;
     el('profile-empty').hidden = customer.hasInbound;
     el('automation').hidden = phone !== qaPhone;
     el('automation').textContent = customer.automation === 'auto' ? 'Assumir atendimento' : 'Liberar auto QA';
 }
+
+async function loadDropiCatalog() {
+    if (dropiCatalogLoaded) return;
+    try {
+        const response = await fetch('./dropi-products.json', { cache: 'no-store' });
+        if (!response.ok) throw new Error('Catálogo da Dropi indisponível.');
+        const catalog = await response.json();
+        for (const key of ['preferred', 'reserve']) {
+            const product = catalog[key];
+            el(`dropi-${key}`).href = product.url;
+            el(`dropi-${key}`).title = product.name;
+        }
+        el('dropi-feedback').textContent = '';
+        dropiCatalogLoaded = true;
+    } catch (error) {
+        el('dropi-feedback').textContent = error.message;
+    }
+}
+
+el('dropi-panel').addEventListener('toggle', () => {
+    if (el('dropi-panel').open) void loadDropiCatalog();
+});
 
 async function saveProfile(automation) {
     if (saving || !selected || !profileData) return;
