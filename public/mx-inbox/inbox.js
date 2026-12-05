@@ -458,9 +458,14 @@ el('send-opening').addEventListener('click', async () => {
         const endpoint = phone === qaPhone ? 'qa-welcome' : 'opening';
         const result = await request(`/chats/${phone}/${endpoint}`, {});
         if (selected === phone) {
-            const suffix = result.accepted === result.total ? ' A sequência foi registrada.' : ' Confira o WhatsApp antes de tentar novamente.';
-            el('feedback').textContent = result.legacy ? 'Esta conversa já recebeu uma tentativa de abertura. Nenhum item foi reenviado.'
-                : `${result.accepted} de ${result.total} itens aceitos pelo dispositivo.${suffix}`;
+            const messages = {
+                running: 'Abertura em andamento. Confira os itens conforme aparecem na conversa.',
+                complete: 'A abertura desta conversa já foi registrada.',
+                interrupted: 'A abertura foi interrompida. Continue pelo atendimento.',
+                stopped: 'A abertura parou antes de terminar. Confira as mensagens na conversa.',
+                legacy: 'Esta conversa já recebeu uma tentativa de abertura. Nenhum item foi reenviado.'
+            };
+            el('feedback').textContent = messages[result.state] || 'Confira a situação da abertura na conversa.';
         }
     } catch (error) {
         if (selected === phone) el('feedback').textContent = error.message;

@@ -1,5 +1,8 @@
+import { setTimeout as delay } from 'node:timers/promises';
+
 export const MX_OFFERS = Object.freeze({ 1: '705.86', 3: '1,588.43', 6: '2,902.48' });
 export const MX_PROOF_KEYS = Object.freeze(['proof', 'proof2', 'proof3', 'proof4']);
+export const MX_WELCOME_GAP_MS = 15_000;
 export const MX_HOW_TO_USE = '📄 Modo de uso — Turkesterone\n\n📦 Sigue la porción y las indicaciones de la etiqueta del frasco que recibiste. No excedas la cantidad indicada.\n\n📲 Si la etiqueta no se lee bien o tienes alguna duda, envíame una foto de la parte posterior del frasco. Si tomas medicamentos o tienes dudas sobre si puedes usarlo, consúltalo con un profesional de salud.';
 
 const field = (text, label) => text.split(/\r?\n/).find((line) => line.startsWith(`${label}:`))?.slice(label.length + 1).trim() || '';
@@ -10,6 +13,11 @@ export function readMxCheckout(text = '') {
     const reference = field(text, 'Referencia');
     if (!/^TKMX-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(reference)) return null;
     return { name: field(text, 'Nombre').slice(0, 160), city: field(text, 'Ciudad o municipio').slice(0, 80), region: field(text, 'Estado').slice(0, 80), reference };
+}
+
+export function isFreshMxCheckout(record, now = Date.now()) {
+    const age = now - record.at;
+    return Number.isFinite(age) && age >= -5_000 && age <= 10_000 && Boolean(readMxCheckout(record.body));
 }
 
 export function buildMxWelcome(name = '', at = Date.now()) {
@@ -23,6 +31,22 @@ export function buildMxWelcome(name = '', at = Date.now()) {
 export function buildMxOffer() {
     const prices = Object.entries(MX_OFFERS).map(([qty, price]) => `• ${qty} ${qty === '1' ? 'frasco' : 'frascos'}: MXN ${price}`);
     return ['Estos son los precios de Turkesterone México:', '', ...prices, '', '¿Cuántos frascos deseas?'].join('\n');
+}
+
+export function mxOpeningReply(message) {
+    const text = message.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+    if (/\b(?:no me interesa|no estoy interesad[oa]|no me (?:contactes|escribas)|deja de (?:escribirme|contactarme)|darme de baja|cancelar)\b/.test(text)) return '';
+    const amount = /^(?:(?:quiero|deseo)\s+)?(1|3|6|un|uno|tres|seis)(?:\s+frascos?)?[.!]?$/.exec(text)?.[1];
+    const quantity = ({ un: 1, uno: 1, tres: 3, seis: 6 })[amount] || Number(amount);
+    if (Object.hasOwn(MX_OFFERS, quantity)) {
+        const unit = quantity === 1 ? 'frasco' : 'frascos';
+        return `La presentación de ${quantity} ${unit} cuesta MXN ${MX_OFFERS[quantity]}. Si deseas seguir, ¿me compartes tu código postal de cinco dígitos?`;
+    }
+    if (/\b(?:precio|precios|cuanto cuesta|cuanto sale|cuanto vale|cual es el costo)\b/.test(text)) return buildMxOffer();
+    if (/\b(?:envio|entrega|entregan|envian|cobertura|a domicilio)\b/.test(text)) {
+        return '¿Me compartes tu código postal de cinco dígitos para revisar las opciones de entrega?';
+    }
+    return 'Gracias por tu mensaje. Una persona de nuestro equipo te ayudará con esta consulta.';
 }
 
 export function nextMxProof(journal, phone, media) {
@@ -97,33 +121,43 @@ export function mxCustomerChanges(input = {}) {
         city: text('city', 80), region: text('region', 80), payment, quantity, status, automation };
 }
 
-export async function runMxWelcome({ journal, record, send, canSend, media, now = Date.now }) {
-    const checkout = readMxCheckout(record.body);
-    const age = now() - record.at;
-    if (!checkout || !Number.isFinite(age) || age > 15 * 60_000 || age < -60_000
-        || !canSend() || mxCustomerProfile(journal, record.phone).automation !== 'auto') return;
-    return deliverMxWelcome({ journal, record, send, media,
-        canSend: () => canSend() && mxCustomerProfile(journal, record.phone).automation === 'auto' });
+export async function runMxWelcome({ authorized, now = Date.now, ...opening }) {
+    const { journal, record, canSend } = opening;
+    const permitted = authorized || (() => mxCustomerProfile(journal, record.phone).automation === 'auto');
+    if (!isFreshMxCheckout(record, now()) || !canSend() || !permitted()) return;
+    return deliverMxWelcome({ ...opening, canSend: () => canSend() && permitted() });
 }
 
-export async function deliverMxWelcome({ journal, record, send, canSend, media }) {
+export async function deliverMxWelcome({ journal, record, send, canSend, media, signal,
+    wait = (ms, abort) => delay(ms, undefined, { signal: abort }) }) {
     const { phone } = record;
     // The previous version already introduced this contact, even if its outcome was uncertain.
-    if (journal.get(`welcome:${phone}:welcome`)) return { legacy: true };
-    const steps = mxWelcomePlan({ journal, record, media });
-    if (!steps.length || !canSend()) return { accepted: 0, total: 4 };
     const openingId = `opening:${phone}`;
-    if (!journal.get(openingId)) {
-        journal.save({ id: openingId, phone, at: record.at, openingProof: steps[1].key });
+    const prior = journal.get(openingId);
+    if (prior || journal.get(`welcome:${phone}:welcome`)) {
+        return prior?.state ? { state: prior.state, accepted: prior.accepted || 0, total: 4 } : { legacy: true };
     }
+    const steps = mxWelcomePlan({ journal, record, media });
+    if (!steps.length || !canSend() || signal?.aborted) return { accepted: 0, total: 4 };
+    const opening = { id: openingId, phone, at: record.at, triggerId: record.id, openingProof: steps[1].key };
+    journal.save({ ...opening, state: 'running' });
     let accepted = 0;
-    for (const step of steps) {
-        if (!canSend()) break;
-        const id = `welcome:${phone}:v9:${step.key}`;
-        const previous = journal.get(id);
-        const outcome = previous || await send(id, step);
-        if (outcome.status !== 'accepted') break;
-        accepted += 1;
+    let state = 'stopped';
+    try {
+        for (const step of steps) {
+            await wait(accepted ? MX_WELCOME_GAP_MS : 0, signal);
+            if (signal?.aborted || !canSend()) break;
+            const id = `welcome:${phone}:v10:${step.key}`;
+            const outcome = await send(id, step);
+            if (outcome.status !== 'accepted') break;
+            accepted += 1;
+        }
+    } catch (error) {
+        if (!signal?.aborted) throw error;
+    } finally {
+        if (accepted === steps.length) state = 'complete';
+        else if (signal?.aborted) state = 'interrupted';
+        journal.save({ ...opening, accepted, state });
     }
-    return { accepted, total: steps.length };
+    return { accepted, total: steps.length, state };
 }

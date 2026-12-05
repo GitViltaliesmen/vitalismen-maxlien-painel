@@ -6,7 +6,7 @@ import pino from 'pino';
 import QRCode from 'qrcode';
 import { Browsers, fetchLatestBaileysVersion, makeWASocket, normalizeMessageContent, useMultiFileAuthState } from '@whiskeysockets/baileys';
 import { archiveMxDevice, createMxInboundCapture, createMxJournal, listMxChats, markMxChatRead, MX_OWNER, MX_QA, MX_QA_LEGACY, mxConnectionAfterClose, mxDeviceOwner, mxPhone } from './mxInbox.js';
-import { buildMxOffer, buildMxWelcome, deliverMxWelcome, MX_HOW_TO_USE, MX_PROOF_KEYS, mxCustomerChanges, mxCustomerProfile, mxWelcomePlan, nextMxProof, readMxCheckout, registerMxManualCustomer, runMxWelcome } from './mxCustomerWorkflow.js';
+import { buildMxOffer, buildMxWelcome, deliverMxWelcome, isFreshMxCheckout, MX_HOW_TO_USE, MX_PROOF_KEYS, mxCustomerChanges, mxCustomerProfile, mxOpeningReply, mxWelcomePlan, nextMxProof, readMxCheckout, registerMxManualCustomer, runMxWelcome } from './mxCustomerWorkflow.js';
 
 const dataDir = process.env.MX_INBOX_STATE_DIR;
 if (!dataDir) throw new Error('MX_INBOX_STATE_DIR ausente');
@@ -17,6 +17,7 @@ const journal = createMxJournal(join(dataDir, 'messages.ndjson'));
 const inbound = createMxInboundCapture(journal, { normalizeContent: normalizeMessageContent, onNewMessage: onMxMessage });
 let auth = await useMultiFileAuthState(authDir);
 const qaOnly = process.env.MX_ALLOW_CUSTOMER_REPLIES !== 'true';
+const autoCheckout = !qaOnly && process.env.MX_AUTO_CHECKOUT_WELCOME === 'true';
 const app = express();
 app.disable('x-powered-by');
 let socket;
@@ -51,6 +52,7 @@ const media = assets.flatMap((asset) => {
 const welcomeReady = [...MX_PROOF_KEYS, 'bottle'].every((key) => media.some((asset) => asset.key === key));
 const available = (client) => Boolean(client && client === socket && connection === 'connected');
 const lastInbound = (phone) => journal.all().findLast((item) => item.phone === phone && item.direction === 'in');
+const openingRuns = new Map();
 
 function profileResponse(phone) {
     const customer = mxCustomerProfile(journal, phone);
@@ -64,19 +66,50 @@ async function sendRecorded(client, address, phone, id, step) {
         direction: 'out', at: Date.now(), status: 'unknown' });
     try {
         const sent = await client.sendMessage(address, step.payload || { text: step.text }, { messageId: randomUUID().replaceAll('-', '').toUpperCase() });
-        if (sent?.key?.id) return journal.save({ ...pending, status: 'accepted', providerId: sent.key.id });
+        if (sent?.key?.id) return journal.save({ ...pending, status: 'accepted', acceptedAt: Date.now(), providerId: sent.key.id });
     } catch {
         // Preserve the uncertain attempt because the provider may have accepted it.
     }
     return pending;
 }
 
-function onMxMessage(record) {
+function startOpening(record, automatic) {
+    const { phone } = record;
+    if (openingRuns.has(phone) || journal.get(`opening:${phone}`) || journal.get(`welcome:${phone}:welcome`)) return false;
     const client = socket;
-    const canSend = () => available(client) && record.phone === MX_QA && welcomeReady;
-    void runMxWelcome({ journal, record, canSend, media,
-        send: (id, step) => sendRecorded(client, record.address, record.phone, id, step)
-    }).catch(() => console.error('MX: falha no atendimento automático de QA'));
+    const controller = new AbortController();
+    const run = { controller, client, triggerId: record.id };
+    const inputs = { journal, record, media, signal: controller.signal,
+        canSend: () => available(client) && welcomeReady,
+        send: (id, step) => sendRecorded(client, record.address, phone, id, step) };
+    const authorized = () => phone === MX_QA ? mxCustomerProfile(journal, phone).automation === 'auto'
+        : autoCheckout && !journal.get(`profile:${phone}`)?.manualEntry;
+    if (automatic && !authorized()) return false;
+    openingRuns.set(phone, run);
+    const task = automatic ? runMxWelcome({ ...inputs, authorized }) : deliverMxWelcome(inputs);
+    void task.catch(() => console.error('MX: falha na abertura do atendimento'))
+        .finally(() => { if (openingRuns.get(phone) === run) openingRuns.delete(phone); });
+    return true;
+}
+
+function onMxMessage(record) {
+    const { phone } = record;
+    const run = openingRuns.get(phone);
+    if (run) {
+        if (run.triggerId !== record.id && !run.controller.signal.aborted && journal.get(`opening:${phone}`)?.state === 'running') {
+            run.controller.abort();
+            const reply = mxOpeningReply(record.body);
+            if (reply && available(run.client)) {
+                const id = `welcome:${phone}:answer:${run.triggerId}`;
+                void sendRecorded(run.client, record.address, phone, id, { text: reply })
+                    .catch(() => console.error('MX: falha ao registrar resposta à interrupção'));
+            }
+        }
+        return;
+    }
+    if (!isFreshMxCheckout(record)) return;
+    if (phone !== MX_QA && (!autoCheckout || journal.all().some((item) => item.phone === phone && item.direction === 'out'))) return;
+    startOpening(record, true);
 }
 
 function setConnection(state, reason) {
@@ -206,7 +239,7 @@ app.use('/api/mx-inbox', express.json({ limit: '10kb' }));
 app.get('/api/mx-inbox/status', async (req, res) => {
     const pairing = qr;
     const image = pairing ? await QRCode.toDataURL(pairing).catch(() => '') : '';
-    res.json({ connection, qaOnly, qr: pairing && qr === pairing ? image : '',
+    res.json({ connection, qaOnly, autoCheckout, qr: pairing && qr === pairing ? image : '',
         media: media.map(({ key, label, text }) => ({ key, label: label || text })) });
 });
 app.get('/api/mx-inbox/postal-codes/:code', (req, res) => {
@@ -288,7 +321,7 @@ app.get('/api/mx-inbox/chats/:phone/opening', (req, res) => {
     const steps = mxWelcomePlan({ journal, record, media }).map(({ key, text, label }) => ({ key, label, text }));
     res.json({ steps, nextProof: nextMxProof(journal, phone, media)?.key || '' });
 });
-async function sendOpening(req, res, qaRequest = false) {
+function sendOpening(req, res, qaRequest = false) {
     const phone = mxPhone(req.params.phone);
     if (!phone || ((qaRequest || qaOnly) && phone !== MX_QA)) {
         return res.status(403).json({ error: 'Envio pelo painel disponível somente para QA nesta etapa.' });
@@ -296,12 +329,14 @@ async function sendOpening(req, res, qaRequest = false) {
     const record = qaRequest ? journal.all().findLast((item) => item.phone === MX_QA && item.direction === 'in' && readMxCheckout(item.body))
         : lastInbound(phone);
     if (!record) return res.status(409).json({ error: 'A abertura completa requer uma mensagem recebida neste WhatsApp.' });
-    const client = socket;
-    const canSend = () => available(client) && welcomeReady;
-    if (!canSend()) return res.status(503).json({ error: 'WhatsApp ou mídias de abertura indisponíveis.' });
-    const result = await deliverMxWelcome({ journal, record, canSend, media,
-        send: (id, step) => sendRecorded(client, record.address, phone, id, step) });
-    res.json(result);
+    if (!available(socket) || !welcomeReady) return res.status(503).json({ error: 'WhatsApp ou mídias de abertura indisponíveis.' });
+    if (openingRuns.has(phone)) return res.json({ state: 'running' });
+    const previous = journal.get(`opening:${phone}`);
+    if (previous || journal.get(`welcome:${phone}:welcome`)) {
+        return res.json({ state: previous?.state === 'running' ? 'stopped' : previous?.state || 'legacy' });
+    }
+    startOpening(record, false);
+    res.status(202).json({ state: 'running' });
 }
 app.post('/api/mx-inbox/chats/:phone/qa-welcome', (req, res) => sendOpening(req, res, true));
 app.post('/api/mx-inbox/chats/:phone/opening', (req, res) => sendOpening(req, res));
@@ -334,6 +369,7 @@ app.post('/api/mx-inbox/chats/:phone', async (req, res) => {
         if (!address) return res.status(422).json({ error: 'O WhatsApp não confirmou esse número mexicano.' });
     }
     if (!available(client)) return res.status(503).json({ error: 'Conecte o WhatsApp mexicano.' });
+    openingRuns.get(phone)?.controller.abort();
     const outcome = await sendRecorded(client, address, phone, id, attachment || { text: body });
     res.status(outcome.status === 'accepted' ? 200 : 202).json(outcome);
 });

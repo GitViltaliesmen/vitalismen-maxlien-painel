@@ -100,8 +100,8 @@ export function createMxInboundCapture(journal, { normalizeContent, now = Date.n
         if (record) {
             if (type === 'append' && record.phone !== MX_QA && !form.test(record.body)) return 'ignored';
             if (journal.get(record.id)) return 'duplicate';
-            journal.save(record);
-            if (type === 'notify') onNewMessage?.(record);
+            const received = journal.save({ ...record, receivedAt: now() });
+            if (type === 'notify') onNewMessage?.(received);
             return record.phone === MX_QA ? 'qa' : 'stored';
         }
         const lid = mxLid(message?.key?.remoteJid);
