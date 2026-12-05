@@ -6,13 +6,13 @@ const qaPhone = '5515998038637';
 const statusLabels = {
     unlinked: 'Aguardando vínculo do WhatsApp México, final 8416.',
     connecting: 'Preparando o vínculo do WhatsApp México…',
-    pairing: 'No WhatsApp Business final 8416, abra Aparelhos conectados e leia este QR.',
+    pairing: 'QR disponível para conectar o WhatsApp México, final 8416.',
     pairing_confirmed: 'QR lido. Confirmando a conexão do final 8416…',
     reconnecting: 'Restabelecendo a sessão do final 8416…',
     resetting: 'Preparando um novo QR para o final 8416…',
     connected: 'WhatsApp México conectado, final 8416.',
-    disconnected: 'WhatsApp México desconectado.',
-    logged_out: 'Vínculo encerrado. Gere um novo QR para conectar o final 8416.',
+    disconnected: 'WhatsApp México desconectado, final 8416.',
+    logged_out: 'WhatsApp México desconectado. O vínculo do final 8416 foi encerrado.',
     link_refused: 'O WhatsApp recusou a conexão. Confira o estado da conta final 8416 no celular.',
     conflict: 'Conflito na sessão mexicana. Confira os aparelhos conectados no celular final 8416.',
     unexpected_number: 'O número vinculado é diferente do final 8416. O atendimento foi bloqueado.'
@@ -45,13 +45,19 @@ const postalField = el('profile').elements.namedItem('postalCode');
 const readCursors = new Map();
 const attachmentFiles = new Set(['intro.ogg', 'proof.jpeg', 'bottle.png']);
 const needsRelink = () => ['logged_out', 'unexpected_number'].includes(connection);
+const offlineStates = new Set(['unlinked', 'disconnected', 'logged_out', 'link_refused', 'conflict', 'unexpected_number']);
 
 el('countryFilter').addEventListener('change', () => { window.location.assign('/qr.html'); });
 window.addEventListener('pageshow', () => { el('countryFilter').value = 'MX'; });
-el('connections').addEventListener('click', () => {
-    connectionsOpen = !connectionsOpen;
+function setConnectionsOpen(open) {
+    connectionsOpen = open;
     el('connections').setAttribute('aria-expanded', String(connectionsOpen));
     el('connection').hidden = !connectionsOpen;
+}
+el('connections').addEventListener('click', () => setConnectionsOpen(!connectionsOpen));
+el('open-connections').addEventListener('click', () => {
+    setConnectionsOpen(true);
+    el('connection-title').focus();
 });
 el('refresh').addEventListener('click', () => void refresh());
 el('add-customer').addEventListener('click', () => {
@@ -99,7 +105,8 @@ async function request(path, body) {
         method: body ? 'POST' : 'GET',
         headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
         body: body ? JSON.stringify(body) : undefined,
-        cache: 'no-store'
+        cache: 'no-store',
+        signal: path === '/status' ? AbortSignal.timeout(6000) : undefined
     });
     if (response.status === 202 && ['/connect', '/relink'].includes(path)) return null;
     const result = await response.json().catch(() => ({}));
@@ -519,12 +526,28 @@ el('send-opening').addEventListener('click', async () => {
     }
 });
 
+function showConnectionStatus(message, tone, showShortcut = false) {
+    const label = el('status');
+    if (label.textContent !== message) label.textContent = message;
+    label.parentElement.dataset.tone = tone;
+    el('open-connections').hidden = !showShortcut;
+}
+
+function showConnectionQr(source) {
+    const image = el('qr');
+    image.hidden = el('qr-instructions').hidden = !source;
+    if (!source) image.removeAttribute('src');
+    else if (image.getAttribute('src') !== source) image.src = source;
+}
+
 async function refresh() {
     if (loading) return;
     const initialSelection = selected;
     loading = true;
+    let statusLoaded = false;
     try {
         const status = await request('/status');
+        statusLoaded = true;
         connection = status.connection;
         qaOnly = status.qaOnly;
         availableMedia = status.media || [];
@@ -535,14 +558,15 @@ async function refresh() {
                 if (time.textContent !== label) time.textContent = label;
             }
         }
-        el('status').textContent = `${statusLabels[connection] || 'Status indisponível.'}${connection === 'connected' && qaOnly ? ' Respostas pelo painel liberadas para QA.' : ''}`;
+        const offline = offlineStates.has(connection);
+        const label = statusLabels[connection] || 'Status do WhatsApp México indisponível.';
+        showConnectionStatus(connection === 'connected' && qaOnly ? `${label} Respostas pelo painel liberadas para QA.` : label,
+            offline ? 'offline' : connection === 'connected' ? 'online' : 'waiting', offline || Boolean(status.qr));
         el('connect').hidden = !needsRelink() && !['unlinked', 'disconnected'].includes(connection);
         el('connect').textContent = needsRelink() ? 'Gerar novo QR para o final 8416' : 'Conectar WhatsApp final 8416';
-        el('qr').hidden = !status.qr;
-        if (status.qr) el('qr').src = status.qr;
-        else el('qr').removeAttribute('src');
+        showConnectionQr(status.qr);
         el('login').hidden = true;
-        el('connection').hidden = !connectionsOpen && connection === 'connected';
+        if (selected) updateComposer();
         chats = await request('/chats');
         renderChats();
         el('inbox').hidden = false;
@@ -560,13 +584,16 @@ async function refresh() {
             }
         }
     } catch (error) {
-        el('status').textContent = error.message;
-        el('login').hidden = ![401, 403].includes(error.status);
-        el('connection').hidden = el('login').hidden;
+        const needsLogin = [401, 403].includes(error.status);
+        if (!statusLoaded || needsLogin) {
+            connection = '';
+            showConnectionStatus(needsLogin ? error.message : 'Não foi possível confirmar o WhatsApp México. Tentando novamente.', 'waiting');
+            if (needsLogin && el('login').hidden) setConnectionsOpen(true);
+            el('login').hidden = !needsLogin;
+            showConnectionQr('');
+            el('connect').hidden = true;
+        }
         el('inbox').hidden = true;
-        el('qr').hidden = true;
-        el('qr').removeAttribute('src');
-        el('connect').hidden = true;
     } finally {
         loading = false;
         if (selected !== initialSelection && selected !== profilePhone) void refresh();

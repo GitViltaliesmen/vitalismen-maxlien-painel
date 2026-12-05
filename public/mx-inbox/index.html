@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex,nofollow">
     <title>Vitalismen | Atendimento México</title>
-    <link rel="stylesheet" href="./inbox.css?v=14">
-    <script defer src="./inbox.js?v=14"></script>
+    <link rel="stylesheet" href="./inbox.css?v=17">
+    <script defer src="./inbox.js?v=17"></script>
     <script defer src="./funnel-library.js?v=14"></script>
     <script defer src="./orders.js?v=15"></script>
 </head>
@@ -21,13 +21,17 @@
         <label class="country-switch">País do atendimento
             <select id="countryFilter"><option value="EC">Equador</option><option value="MX" selected>México</option></select>
         </label>
-        <p id="status" role="status">Consultando o WhatsApp México, final 8416…</p>
+        <div class="connection-status" data-tone="waiting">
+            <p id="status" role="status">Consultando o WhatsApp México, final 8416…</p>
+            <button id="open-connections" type="button" aria-controls="connection" hidden>Abrir Conexões</button>
+        </div>
         <button id="refresh" type="button">Atualizar</button>
     </header>
     <main>
-        <section id="connection" aria-label="Conexão WhatsApp México" hidden>
-            <p>WhatsApp México · final 8416</p>
+        <section id="connection" aria-labelledby="connection-title" hidden>
+            <h2 id="connection-title" tabindex="-1">WhatsApp México · final 8416</h2>
             <button id="connect" type="button" hidden>Conectar WhatsApp final 8416</button>
+            <p id="qr-instructions" hidden>No WhatsApp Business do 8416, abra <strong>Aparelhos conectados</strong> e leia o QR.</p>
             <img id="qr" alt="QR de vínculo exclusivo do WhatsApp México" hidden>
             <div id="connection-feedback" role="status"></div>
             <a href="/qr.html" id="login" hidden>Entrar no painel Vitalismen</a>

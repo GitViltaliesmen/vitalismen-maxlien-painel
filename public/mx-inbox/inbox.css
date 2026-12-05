@@ -18,11 +18,14 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--green); outline
 .panel-header nav, #chat-controls { display: flex; align-items: center; gap: 6px; }
 #chat-controls { flex-wrap: wrap; max-width: 100%; }
 .panel-header nav a { background: #d7f4dc; border-color: #b6e6c3; }
-.country-switch, #status { border-radius: 20px; padding: 5px 10px; border: 1px solid #c7dced; background: #f7fbff; }
+.country-switch, .connection-status { border-radius: 20px; padding: 5px 10px; border: 1px solid #c7dced; background: #f7fbff; }
 .country-switch select { margin-left: 5px; padding: 4px 10px; }
-#status { margin-left: auto; font-size: .78rem; color: #0c4f40; }
+.connection-status { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-left: auto; max-width: 100%; font-size: .84rem; color: #0c4f40; }
+.connection-status[data-tone="offline"] { color: #8b1a1a; background: #fff0ee; border-color: #d58078; font-weight: 650; }
+.connection-status[data-tone="waiting"] { color: #694903; background: #fff8e6; border-color: #e7cd8e; }
+#open-connections { padding: 4px 10px; border-color: currentColor; }
 #connection { padding: 12px 16px; background: #fff; border-bottom: 1px solid var(--line); }
-#connect, #qr, #connection-feedback { margin-top: 8px; }
+#connect, #qr, #qr-instructions, #connection-feedback:not(:empty) { margin-top: 8px; }
 #qr { display: block; width: min(220px, 100%); }
 #inbox { display: grid; grid-template-columns: clamp(248px, 25.8vw, 400px) minmax(0, 1fr); flex: 1; min-height: 0; }
 #inbox.has-customer-panel { grid-template-columns: clamp(248px, 25.8vw, 400px) minmax(0, 1fr) clamp(270px, 18vw, 340px); }
@@ -132,5 +135,5 @@ dialog input, dialog textarea { margin-top: 4px; }
 #template-media { display: grid; gap: 9px; margin-top: 12px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @media (max-width: 1050px) { #inbox { grid-template-columns: minmax(190px, 26%) minmax(0, 1fr); } #inbox.has-customer-panel { grid-template-columns: minmax(190px, 24%) minmax(0, 1fr) minmax(245px, 27%); } }
-@media (max-width: 760px) { body { height: auto; min-height: 100dvh; } #inbox { display: flex; flex-direction: column; } #chats { max-height: 26vh; } .chat-main { min-height: 320px; } #conversation { max-height: 48vh; } .customer-panel, .chat-sidebar { border: 0; } #status { margin-left: 0; } #chat-controls button { white-space: normal; } }
+@media (max-width: 760px) { body { height: auto; min-height: 100dvh; } #inbox { display: flex; flex-direction: column; } #chats { max-height: 26vh; } .chat-main { min-height: 320px; } #conversation { max-height: 48vh; } .customer-panel, .chat-sidebar { border: 0; } .connection-status { margin-left: 0; } #chat-controls button { white-space: normal; } }
 @media (max-width: 760px) { .funnel-library-toggle { font-size: .8rem; } }
