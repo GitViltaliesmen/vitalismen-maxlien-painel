@@ -1412,3 +1412,24 @@ nenhuma alteração realizada no VPS.
   `docs/freeze/ec-buy-later-operational-v162-20260915.json`,
   `scripts/guard-buy-later-operational-v162.mjs` e
   `tests/buy-later-operational-v162.test.mjs`.
+
+## Fila comercial e pendências do WhatsApp EC — 2026-12-05
+
+### Revisão atual de Novos e Marcar como lidas
+
+- O operador aprovou o congelamento da revisão publicada. A cópia íntegra do HTML e da configuração Nginx está em `/var/backups/vitalismen-painel-freeze-20261205.6Q2EFX/`, com `SHA256SUMS`. O manifesto `docs/freeze/ec-panel-triagem-v277-r7-approved-20261205.json` liga a cópia à tag `freeze-ec-painel-triagem-20261205`. A regra de escopo fica em `AGENTS.md`.
+- O HTML público `v277-r7-fila-lidas` está em `/var/www/vitalismen-panel-lidas-v277-r7/qr.html`, com SHA-256 `8a1b9ec27375db60ebbb82a246044af523070e9e0876505105df985a9ddda29b`. A visão **Novos** usa a data do status operacional de atendimento do pedido para excluir entradas antigas anteriores ao fechamento. Uma entrada posterior ainda pode voltar a **Novos** enquanto aguarda resposta.
+- **Marcar como lidas** fica no topo e usa a rota de leitura existente para as conversas comerciais com não lidas. As conversas de Aquecimento e QA ficam fora da ação. O filtro **Não lidas** usa apenas o contador de leitura da API. O backup imediatamente anterior fica em `/var/backups/vitalismen-painel-lidas.QlzSxJ/`. Para rollback, restaurar o vhost desse diretório, executar `nginx -t` e recarregar o Nginx.
+- As 70 verificações direcionadas passaram. O teste Chromium com o arquivo servido em HTTPS confirmou a exclusão de devolvidos antigos, a exibição de um devolvido que escreveu depois do fechamento e a leitura em lote sem remover a espera de resposta em **Novos**. Nenhuma conversa real foi marcada durante os testes.
+
+### Revisão de Novos e Pendentes
+
+- O painel público passou a servir `v277-r7-fila-triagem` de `/var/www/vitalismen-panel-triagem-v277-r7/qr.html`, SHA-256 `ae5bbd8b33aeb8c6402180b75e6e0975a3b2087f0c0ffe0a980fcac987730af1`. **Novos** lista automaticamente conversas aguardando resposta. **Pendentes** usa as marcações explícitas do operador, salvas localmente no navegador. Uma conversa em ambas as condições aparece nos dois atalhos. O filtro **Não lidas** fica em **Filtros**.
+- O backup da revisão imediatamente anterior está em `/var/backups/vitalismen-painel-triagem.8Akdnw/`. O rollback restaura `ec.maxlien.shop.clean.conf.before`, com validação e recarga do Nginx. Passaram 70 verificações direcionadas e o teste Chromium com o HTML servido em HTTPS, incluindo recarga, isolamento por operador e retirada da marcação manual. O health confirmou uma sessão WhatsApp ativa.
+
+### Revisão anterior
+
+- A versão `v277-r7-fila-pendentes` de `/qr.html` está em `/var/www/vitalismen-panel-pendentes-v277-r7/qr.html` no Hostinger. O vhost `/etc/nginx/sites-enabled/ec.maxlien.shop.clean.conf` serve o arquivo pelo bloco exato de `/qr.html`. SHA-256 `b2695c3661e3d9df1d9e08dce7699a4d30a51221e2db56fba14c73ac65e151e8`.
+- A visão **Tudo** reúne as filas comerciais. **Pendentes** compara o horário da entrada com o da resposta, mesmo quando a leitura zera os contadores da API. O menu **Filtros** identifica a fila ativa. Testes e Aquecimento têm acesso separado. A lista exclui grupos, broadcasts e IDs LID sem telefone válido. O nome do operador de uma mensagem de saída pode ser substituído pelo nome comprovado da ficha ou pelo telefone. A origem Turkesterona usa o produto da VSL registrado na ficha.
+- O backup `/var/backups/vitalismen-painel-pendentes.WHUizM/` contém a configuração anterior `ec.maxlien.shop.clean.conf.before` e o HTML anterior. Para voltar, restaurar essa configuração, testar com `nginx -t`, recarregar o Nginx e conferir o cabeçalho `v277-r7-fila-comercial` em HTTPS.
+- O Nginx aprovou a configuração, e origem e HTTPS público serviram o mesmo hash. Passaram 70 testes direcionados, incluindo a simulação da lista no Chromium. O teste de tela passou também com os bytes baixados do HTTPS. O PM2 executava o release `dd69fc8` e o health confirmou uma sessão WhatsApp conectada. A suíte `senior:check` não concluiu no Windows por falta de módulo selado e, no VPS, parou na divergência preexistente de `.github/workflows/ec-panel-quality.yml`. A implantação foi do HTML estático.

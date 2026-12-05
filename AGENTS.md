@@ -217,6 +217,20 @@ Antes de publicar qualquer mudanca no painel, validar que:
 - a lista esquerda continua sem mensagem junto ao numero.
 - `status@broadcast`, chats `@g.us` e IDs `@lid` sem telefone real nao aparecem como clientes.
 
+### Congelamento da triagem do painel EC — 2026-12-05
+
+A revisao aprovada `v277-r7-fila-lidas` esta registrada em
+`docs/freeze/ec-panel-triagem-v277-r7-approved-20261205.json`. A tag
+`freeze-ec-painel-triagem-20261205` fixa o codigo e o teste. Exigir autorizacao
+explicita do operador para mudar a separacao entre **Tudo**, **Novos**,
+**Pendentes** e **Nao lidas**, a prioridade de entradas sem resposta, o retorno
+apos nova mensagem em pedido encerrado ou a acao de leitura.
+
+Antes de publicar uma mudanca nessa area, conferir a revisao e o SHA-256
+atualmente servidos, preservar uma copia da origem e do vhost, e executar
+`node --test tests/panel-chat-attention.test.mjs` com o HTML candidato. Conferir
+o HTTPS publico apos a troca e manter o backup registrado no inventario.
+
 ## Funil Vit Power congelado
 
 O funil inicial Vit Power do Equador esta congelado como processo oficial em `docs/FUNIL_ATENDIMENTO_FECHAMENTO.md`.
