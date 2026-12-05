@@ -123,7 +123,8 @@ function renderMessages(messages, phone) {
         const timestamp = document.createElement('small');
         const date = new Date(message.at).toLocaleString('pt-BR');
         const status = message.status === 'accepted' ? ' · Aceita pelo dispositivo' : message.status === 'unknown' ? ' · Resultado não confirmado. Confira no WhatsApp.' : '';
-        timestamp.textContent = `${date}${status}`;
+        const simulation = message.id.includes(':qa-cadence-v10:') ? ' · Simulação QA' : '';
+        timestamp.textContent = `${date}${status}${simulation}`;
         bubble.append(timestamp);
         return bubble;
     });
@@ -248,7 +249,7 @@ function showProfile(result, phone) {
     el('automation').hidden = phone !== qaPhone || !customer.hasInbound;
     el('automation').textContent = customer.automation === 'auto' ? 'Assumir atendimento' : 'Liberar auto QA';
     el('send-opening').hidden = !customer.hasInbound || (phone === qaPhone && !customer.reference);
-    el('send-opening').textContent = phone === qaPhone ? 'Testar abertura no 8637' : 'Enviar abertura';
+    el('send-opening').textContent = phone === qaPhone ? 'Enviar simulação ao 8637' : 'Enviar abertura';
     el('reply').hidden = !customer.hasRecord;
     updateComposer();
     clearPostalResults();

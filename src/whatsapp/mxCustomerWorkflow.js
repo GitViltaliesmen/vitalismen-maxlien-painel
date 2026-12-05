@@ -55,7 +55,7 @@ export function nextMxProof(journal, phone, media) {
         && proofs.some((proof) => proof && proof.file === row.media));
     const position = proofs.findIndex((proof) => proof && proof.file === last?.media);
     if (position < 0) {
-        const assigned = journal.all().filter((row) => row.openingProof).length;
+        const assigned = journal.all().filter((row) => row.openingProof && !row.qaSimulation).length;
         return proofs[assigned % proofs.length];
     }
     return proofs[(position + 1) % proofs.length];
@@ -128,18 +128,22 @@ export async function runMxWelcome({ authorized, now = Date.now, ...opening }) {
     return deliverMxWelcome({ ...opening, canSend: () => canSend() && permitted() });
 }
 
-export async function deliverMxWelcome({ journal, record, send, canSend, media, signal,
+export function mxOpeningId(phone, qaSimulation = false) {
+    return qaSimulation ? `opening:qa-cadence-v10:${phone}` : `opening:${phone}`;
+}
+
+export async function deliverMxWelcome({ journal, record, send, canSend, media, signal, qaSimulation = false,
     wait = (ms, abort) => delay(ms, undefined, { signal: abort }) }) {
     const { phone } = record;
     // The previous version already introduced this contact, even if its outcome was uncertain.
-    const openingId = `opening:${phone}`;
+    const openingId = mxOpeningId(phone, qaSimulation);
     const prior = journal.get(openingId);
-    if (prior || journal.get(`welcome:${phone}:welcome`)) {
+    if (prior || (!qaSimulation && journal.get(`welcome:${phone}:welcome`))) {
         return prior?.state ? { state: prior.state, accepted: prior.accepted || 0, total: 4 } : { legacy: true };
     }
     const steps = mxWelcomePlan({ journal, record, media });
     if (!steps.length || !canSend() || signal?.aborted) return { accepted: 0, total: 4 };
-    const opening = { id: openingId, phone, at: record.at, triggerId: record.id, openingProof: steps[1].key };
+    const opening = { id: openingId, phone, at: record.at, triggerId: record.id, openingProof: steps[1].key, qaSimulation };
     journal.save({ ...opening, state: 'running' });
     let accepted = 0;
     let state = 'stopped';
@@ -147,7 +151,8 @@ export async function deliverMxWelcome({ journal, record, send, canSend, media, 
         for (const step of steps) {
             await wait(accepted ? MX_WELCOME_GAP_MS : 0, signal);
             if (signal?.aborted || !canSend()) break;
-            const id = `welcome:${phone}:v10:${step.key}`;
+            const cadence = qaSimulation ? 'qa-cadence-v10' : 'v10';
+            const id = `welcome:${phone}:${cadence}:${step.key}`;
             const outcome = await send(id, step);
             if (outcome.status !== 'accepted') break;
             accepted += 1;

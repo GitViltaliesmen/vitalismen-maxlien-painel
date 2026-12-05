@@ -113,6 +113,30 @@ test('envia a saudação sem atraso e espaça os demais itens em 15 segundos', a
     assert.equal(result.state, 'complete');
 });
 
+test('a prova de aprovação usa um registro separado e só executa uma vez no QA', async () => {
+    const journal = journalFactory();
+    const historical = { id: `welcome:${phone}:welcome`, phone, status: 'accepted' };
+    journal.save(historical);
+    const outputs = [];
+    const opening = {
+        journal, record: { id: 'qa-synthetic', phone, body: form, at: Date.now() }, media,
+        authorized: () => true, canSend: () => true, wait: virtualWait,
+        send: async (id, step) => {
+            outputs.push(step.key);
+            assert.match(id, /:qa-cadence-v10:/);
+            return { status: 'accepted' };
+        }
+    };
+    assert.deepEqual(await runMxWelcome(opening), { legacy: true });
+    const qaResult = await runMxWelcome({ ...opening, qaSimulation: true });
+    assert.equal(qaResult.state, 'complete');
+    assert.equal(qaResult.accepted, 4);
+    assert.deepEqual(await runMxWelcome({ ...opening, qaSimulation: true }), qaResult);
+    assert.deepEqual(outputs, ['greeting', 'proof', 'bottle', 'offer']);
+    assert.deepEqual(journal.get(historical.id), historical);
+    assert.equal(journal.get(`opening:${phone}`), undefined);
+});
+
 test('uma pergunta durante a abertura cancela as mídias restantes sem retomar depois', async () => {
     const journal = journalFactory();
     const controller = new AbortController();

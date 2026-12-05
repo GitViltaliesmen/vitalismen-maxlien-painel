@@ -6,7 +6,7 @@ import pino from 'pino';
 import QRCode from 'qrcode';
 import { Browsers, fetchLatestBaileysVersion, makeWASocket, normalizeMessageContent, useMultiFileAuthState } from '@whiskeysockets/baileys';
 import { archiveMxDevice, createMxInboundCapture, createMxJournal, listMxChats, markMxChatRead, MX_OWNER, MX_QA, MX_QA_LEGACY, mxConnectionAfterClose, mxDeviceOwner, mxPhone } from './mxInbox.js';
-import { buildMxOffer, buildMxWelcome, deliverMxWelcome, isFreshMxCheckout, MX_HOW_TO_USE, MX_PROOF_KEYS, mxCustomerChanges, mxCustomerProfile, mxOpeningReply, mxWelcomePlan, nextMxProof, readMxCheckout, registerMxManualCustomer, runMxWelcome } from './mxCustomerWorkflow.js';
+import { buildMxOffer, buildMxWelcome, deliverMxWelcome, isFreshMxCheckout, MX_HOW_TO_USE, MX_PROOF_KEYS, mxCustomerChanges, mxCustomerProfile, mxOpeningId, mxOpeningReply, mxWelcomePlan, nextMxProof, readMxCheckout, registerMxManualCustomer, runMxWelcome } from './mxCustomerWorkflow.js';
 
 const dataDir = process.env.MX_INBOX_STATE_DIR;
 if (!dataDir) throw new Error('MX_INBOX_STATE_DIR ausente');
@@ -73,16 +73,18 @@ async function sendRecorded(client, address, phone, id, step) {
     return pending;
 }
 
-function startOpening(record, automatic) {
+function startOpening(record, automatic, qaSimulation = false) {
     const { phone } = record;
-    if (openingRuns.has(phone) || journal.get(`opening:${phone}`) || journal.get(`welcome:${phone}:welcome`)) return false;
+    if (qaSimulation && phone !== MX_QA) return false;
+    const openingId = mxOpeningId(phone, qaSimulation);
+    if (openingRuns.has(phone) || journal.get(openingId) || (!qaSimulation && journal.get(`welcome:${phone}:welcome`))) return false;
     const client = socket;
     const controller = new AbortController();
-    const run = { controller, client, triggerId: record.id };
-    const inputs = { journal, record, media, signal: controller.signal,
+    const run = { controller, client, triggerId: record.id, openingId };
+    const inputs = { journal, record, media, signal: controller.signal, qaSimulation,
         canSend: () => available(client) && welcomeReady,
         send: (id, step) => sendRecorded(client, record.address, phone, id, step) };
-    const authorized = () => phone === MX_QA ? mxCustomerProfile(journal, phone).automation === 'auto'
+    const authorized = () => phone === MX_QA ? qaSimulation || mxCustomerProfile(journal, phone).automation === 'auto'
         : autoCheckout && !journal.get(`profile:${phone}`)?.manualEntry;
     if (automatic && !authorized()) return false;
     openingRuns.set(phone, run);
@@ -96,7 +98,7 @@ function onMxMessage(record) {
     const { phone } = record;
     const run = openingRuns.get(phone);
     if (run) {
-        if (run.triggerId !== record.id && !run.controller.signal.aborted && journal.get(`opening:${phone}`)?.state === 'running') {
+        if (run.triggerId !== record.id && !run.controller.signal.aborted && journal.get(run.openingId)?.state === 'running') {
             run.controller.abort();
             const reply = mxOpeningReply(record.body);
             if (reply && available(run.client)) {
@@ -331,11 +333,17 @@ function sendOpening(req, res, qaRequest = false) {
     if (!record) return res.status(409).json({ error: 'A abertura completa requer uma mensagem recebida neste WhatsApp.' });
     if (!available(socket) || !welcomeReady) return res.status(503).json({ error: 'WhatsApp ou mídias de abertura indisponíveis.' });
     if (openingRuns.has(phone)) return res.json({ state: 'running' });
-    const previous = journal.get(`opening:${phone}`);
-    if (previous || journal.get(`welcome:${phone}:welcome`)) {
+    const previous = journal.get(mxOpeningId(phone, qaRequest));
+    if (previous || (!qaRequest && journal.get(`welcome:${phone}:welcome`))) {
         return res.json({ state: previous?.state === 'running' ? 'stopped' : previous?.state || 'legacy' });
     }
-    startOpening(record, false);
+    if (qaRequest) {
+        const sampled = {
+            ...record, id: `qa-cadence-v10:${randomUUID()}`, at: Date.now(),
+            body: record.body.replace(readMxCheckout(record.body).reference, `TKMX-${randomUUID()}`)
+        };
+        startOpening(sampled, true, true);
+    } else startOpening(record, false);
     res.status(202).json({ state: 'running' });
 }
 app.post('/api/mx-inbox/chats/:phone/qa-welcome', (req, res) => sendOpening(req, res, true));
