@@ -9,6 +9,7 @@ import { archiveMxDevice, createMxInboundCapture, createMxJournal, listMxChats, 
 import { buildMxOffer, buildMxWelcome, deliverMxWelcome, isFreshMxCheckout, MX_HOW_TO_USE, MX_PROOF_KEYS, MX_WELCOME_GAP_MS, mxCustomerChanges, mxCustomerProfile, mxOpeningId, mxOpeningReply, mxWelcomePlan, nextMxProof, readMxCheckout, registerMxManualCustomer, runMxWelcome } from './mxCustomerWorkflow.js';
 import { MX_LIBRARY_TEXTS, runMxFunnelSelection, selectMxFunnelItems } from './mxManualFunnel.js';
 import { listMxDropiOrders, prepareMxDropiOrder } from './mxDropiOrder.js';
+import { sendMxDropiOrder } from './mxDropiDispatch.js';
 
 const dataDir = process.env.MX_INBOX_STATE_DIR;
 if (!dataDir) throw new Error('MX_INBOX_STATE_DIR ausente');
@@ -32,6 +33,8 @@ const blockedStates = new Set(['logged_out', 'link_refused', 'conflict', 'unexpe
 const postalCatalog = JSON.parse(readFileSync(new URL('./postal-catalog.json', import.meta.url), 'utf8'));
 const ecFunnelReference = JSON.parse(readFileSync(new URL('./mxFunnelEcReference.json', import.meta.url), 'utf8'));
 const dropiProducts = JSON.parse(readFileSync(new URL('./dropi-products.json', import.meta.url), 'utf8'));
+const dropiCredential = process.env.CREDENTIALS_DIRECTORY && join(process.env.CREDENTIALS_DIRECTORY, 'dropi-mx-key');
+const dropiKey = dropiCredential && existsSync(dropiCredential) ? readFileSync(dropiCredential, 'utf8').trim() : '';
 const mediaDurations = { intro: 58.181, proofAudio: 29.522, proofVideo: 97.952 };
 const proofCaption = 'Le compartimos un testimonio general de clientes de este sector. El producto utilizado no está identificado en este relato.';
 const assets = [
@@ -317,10 +320,15 @@ app.post('/api/mx-inbox/customers', (req, res) => {
     res.status(result.created ? 201 : 200).json(result);
 });
 app.get('/api/mx-inbox/orders', (req, res) => res.json(listMxDropiOrders(journal)));
+app.get('/api/mx-inbox/orders/dropi-status', (req, res) => res.json({ configured: Boolean(dropiKey) }));
+app.post('/api/mx-inbox/orders/:reference/send-dropi', async (req, res) => {
+    const result = await sendMxDropiOrder({ journal, reference: req.params.reference, key: dropiKey });
+    res.status(result.status || 200).json(result);
+});
 app.post('/api/mx-inbox/orders/simulate', (req, res) => {
-    const sample = { country: 'MX', hasRecord: true, name: 'Cliente Simulado', phone: '525500000000', email: '',
-        postalCode: '06000', colonia: 'Centro (Área 1)', city: 'Cuauhtémoc', region: 'Ciudad de México',
-        address: 'Calle Simulada 100', quantity: '3', payment: 'cod' };
+    const location = postalCatalog['64000']?.find(({ city, region }) => city === 'Monterrey' && region === 'Nuevo León');
+    const sample = { ...location, country: 'MX', hasRecord: true, name: 'Cliente Simulado', phone: '528100000000', email: '',
+        postalCode: '64000', address: 'Calle de Simulación 100', quantity: '1', payment: 'cod' };
     const { order, error } = prepareMxDropiOrder(sample, postalCatalog, dropiProducts, req.body?.reserve === true);
     if (error) return res.status(422).json({ error });
     res.json({ order, state: 'simulated' });
@@ -331,6 +339,12 @@ app.post('/api/mx-inbox/orders/:phone', (req, res) => {
     if (error) return res.status(422).json({ error });
     const id = `mx-order:${phone}`;
     const prior = journal.get(id);
+    if (prior?.dropi && prior.dropi.state !== 'accepted') {
+        return res.status(409).json({ error: 'Confira o último envio deste pedido na Dropi antes de preparar outro.' });
+    }
+    if (prior?.dropi?.state === 'accepted') {
+        return res.status(409).json({ error: 'Já existe um pedido enviado para este cliente. Confira a referência na fila.' });
+    }
     const reference = prior?.reference || `MX-${randomUUID()}`;
     journal.save({ id, phone, reference, mxOrder: order, at: Date.now() });
     res.json({ ...order, reference, state: 'prepared' });

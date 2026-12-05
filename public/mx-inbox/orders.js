@@ -2,6 +2,7 @@
 
 let mxOrders = [];
 let mxOrderDemo;
+let mxDropiConfigured = false;
 
 function mxOrderText(order) {
     return [
@@ -28,9 +29,28 @@ function renderMxOrders() {
         const info = document.createElement('small');
         info.textContent = `+${order.phone} · ${order.city}, ${order.region} · CP ${order.postalCode} · ${order.quantity} frascos · Dropi ${order.productId}`;
         const state = document.createElement('small');
-        state.textContent = order.reference || 'Simulação · dados fictícios';
+        state.textContent = order.dropiId ? `${order.reference} · Dropi #${order.dropiId}`
+            : order.reference && order.state !== 'prepared' ? `${order.reference} · Consulte este envio na Dropi`
+                : order.reference || 'Simulação · dados fictícios';
         card.append(title, info, state);
         if (order.reference) {
+            const send = document.createElement('button');
+            send.type = 'button';
+            send.textContent = 'Enviar à Dropi México';
+            send.disabled = !mxDropiConfigured || order.state !== 'prepared' || order.quantity !== 1;
+            if (!mxDropiConfigured) send.title = 'Aguardando a chave de integração da Dropi México.';
+            if (order.quantity !== 1) send.title = 'Envio direto em validação para a oferta de 1 frasco.';
+            send.addEventListener('click', async () => {
+                send.disabled = true;
+                try {
+                    const result = await request(`/orders/${encodeURIComponent(order.reference)}/send-dropi`, {});
+                    await showMxOrders();
+                    el('orders-status').textContent = `Pedido recebido pela Dropi México, nº ${result.id}.`;
+                } catch (error) {
+                    await showMxOrders();
+                    el('orders-status').textContent = error.message;
+                }
+            });
             const copy = document.createElement('button');
             copy.type = 'button';
             copy.textContent = 'Copiar dados do pedido';
@@ -47,7 +67,7 @@ function renderMxOrders() {
             dropi.target = '_blank';
             dropi.rel = 'noopener noreferrer';
             dropi.textContent = 'Abrir produto na Dropi México';
-            card.append(copy, dropi);
+            card.append(send, copy, dropi);
         } else {
             const details = document.createElement('pre');
             details.textContent = mxOrderText(order);
@@ -62,8 +82,10 @@ async function showMxOrders() {
     if (!el('mx-orders').open) el('mx-orders').showModal();
     el('orders-status').textContent = 'Consultando pedidos do México…';
     try {
-        mxOrders = await request('/orders');
-        el('orders-status').textContent = mxOrders.length ? 'Pedidos preparados para registrar na Dropi México.' : '';
+        const [orders, dropi] = await Promise.all([request('/orders'), request('/orders/dropi-status')]);
+        mxOrders = orders;
+        mxDropiConfigured = dropi.configured;
+        el('orders-status').textContent = !mxDropiConfigured ? 'Envio direto aguardando a integração da Dropi México.' : '';
         renderMxOrders();
     } catch (error) {
         el('orders-status').textContent = error.message;

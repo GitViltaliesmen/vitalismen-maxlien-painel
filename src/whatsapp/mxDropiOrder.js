@@ -26,6 +26,6 @@ export function prepareMxDropiOrder(customer, postalCatalog, products, reserve =
 
 export function listMxDropiOrders(journal) {
     return journal.all().filter((row) => row.mxOrder?.country === 'MX' && /^52\d{10}$/.test(row.phone))
-        .map((row) => ({ ...row.mxOrder, reference: row.reference, state: 'prepared' }))
+        .map((row) => ({ ...row.mxOrder, reference: row.reference, state: row.dropi?.state || 'prepared', dropiId: row.dropi?.id }))
         .reverse();
 }
