@@ -4,6 +4,8 @@ const LINKED_DEVICE_SURFACES = new Set([
     'baileys_dispatcher_inbound',
     'agent_router_inbound',
     'outbound_guard_text',
+    'turkesterone_outbound_guard_audio',
+    'turkesterone_outbound_guard_image',
     'manual_outbound_guard_audio',
     'manual_outbound_guard_image',
     'manual_outbound_guard_video',

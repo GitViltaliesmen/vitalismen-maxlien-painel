@@ -1,5 +1,6 @@
 import { integrationPolicyV254, integrationScopeV254, integrationExternalAllowedV254 } from './orderIntegrationScopeV254Service.js';
 import { queuedPurchaseResponseV254 } from './metaPurchaseDeliveryV254Service.js';
+import { isTurkesteroneMetaOrder, turkesteroneMetaPurchaseDestination } from './turkesteroneMetaPurchaseService.js';
 import { sendTexMeasurementPurchaseV243 } from './texUltraMeasurementV243Service.js';
 import { scopedPurchaseReceiptV237 } from './vitPowerMeasurementV213Application.js';
 import {isGiraOrder} from './gira21x/contract.mjs';
@@ -76,6 +77,7 @@ const getConfigForCountry = (country, env = process.env) => {
 };
 
 export const getMetaConfigForOrder = (order = {}, env = process.env) => {
+    if (isTurkesteroneMetaOrder(order)) return turkesteroneMetaPurchaseDestination(order, env);
     if (order?.tracking?.measurementVersion === 243 && order.tracking.attributionSource === 'tex_verified_first_touch_v243' && order.tracking.productKey === 'tex_ultra_ec') {
         return { pixelId: '1100892582698669', browserPixelId: '1100892582698669', accessToken: null, route: 'plusmen_tex_v243_private_relay' };
     }
@@ -536,7 +538,7 @@ export const buildPurchaseEventPayloadForOrder = (order, options = {}) => {
     };
 
     const implicitTestEventCode = process.env.META_TEST_EVENT_CODE_EC || process.env.META_TEST_EVENT_CODE || '';
-    const testEventCode = protocoloGOrder
+    const testEventCode = protocoloGOrder || isTurkesteroneMetaOrder(order)
         ? ''
         : String(options.testEventCode || implicitTestEventCode).trim();
     if (testEventCode) payload.test_event_code = testEventCode;
@@ -548,21 +550,27 @@ export const sendPurchaseEventForOrder = async (order, options = {}) => {
     if(isGiraOrder(order))return {ok:true,skipped:true,reason:"GIRA21X_OWNS_PURCHASE"};
     if (integrationPolicyV254() && order?.country === 'EC' && !order.integration && !integrationScopeV254()) return queuedPurchaseResponseV254(order);
     if (integrationScopeV254() && (integrationScopeV254().kind !== 'purchase' || integrationScopeV254().orderId !== order?.orderId || order?.country !== 'EC')) throw Error('purchase_scope_identity_mismatch');
-    if (integrationScopeV254() && order?.tracking?.measurementVersion === 243 && order.tracking?.attributionSource === 'tex_verified_first_touch_v243') {
+    const turkesteronePurchase = isTurkesteroneMetaOrder(order);
+    if (turkesteronePurchase && !integrationExternalAllowedV254('meta_purchase')) {
+        return { ok: false, blocked: true, reason: 'turkesterone_purchase_scope_required' };
+    }
+    if (!turkesteronePurchase && integrationScopeV254() && order?.tracking?.measurementVersion === 243 && order.tracking?.attributionSource === 'tex_verified_first_touch_v243') {
         const prepared = await sendTexMeasurementPurchaseV243(order, { ...options, dryRun: true });
         if (!prepared?.ok) return prepared;
         await options.deliveryV254.beforeDispatch({ payload: prepared.proof, eventId: prepared.eventId, datasetId: prepared.datasetId });
         try { return { ...await sendTexMeasurementPurchaseV243(order, options), dispatched: true }; }
         catch (error) { return { ok: false, dispatched: true, error: error.code || error.message }; }
     }
-    const texReceiptV243 = await sendTexMeasurementPurchaseV243(order, options);
+    const texReceiptV243 = turkesteronePurchase ? null : await sendTexMeasurementPurchaseV243(order, options);
     if (texReceiptV243) return texReceiptV243;
     const canaryBlock = integrationExternalAllowedV254('meta_purchase') ? null : canaryV75BlockedResult('meta_purchase', options.env || process.env);
     if (canaryBlock) return canaryBlock;
-    const scopedReceipt = await scopedPurchaseReceiptV237(order);
+    const scopedReceipt = turkesteronePurchase ? null : await scopedPurchaseReceiptV237(order);
     if (scopedReceipt) return integrationScopeV254() && !scopedReceipt.ok ? { ...scopedReceipt, retryablePreflight: true } : scopedReceipt;
-    const v148Binding = await bindPurchaseAttributionV148(order, options.v148BindingOptions);
-    if (!v148Binding.ok) return { ok: false, blocked: true, error: v148Binding.reason };
+    if (!turkesteronePurchase) {
+        const v148Binding = await bindPurchaseAttributionV148(order, options.v148BindingOptions);
+        if (!v148Binding.ok) return { ok: false, blocked: true, error: v148Binding.reason };
+    }
     const attributionEnricher = options.attributionEnricher || enrichOrderWithMetaAttribution;
     const attribution = await attributionEnricher(order, options.attributionOptions || {}).catch((error) => ({
         ok: false,

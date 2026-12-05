@@ -89,6 +89,7 @@ import {
     resolveEcuadorProductInfo,
     validateExplicitEcuadorProductSelection
 } from '../services/ecuadorProductService.js';
+import { canReauthorizeTurkesteroneDropi, resolveTurkesteroneDropiWarehouses } from '../services/turkesteroneDropiSupplyService.js';
 import {
     logisticsCommunicationPolicy,
     publicLogisticsStateV29
@@ -886,6 +887,7 @@ const replaceDropiProductSelectionMarker = (current = '', marker = '') => {
 };
 
 const dropiProductEnabled = (product = {}) => {
+    if (product.key === ECUADOR_PRODUCTS.turkesterone.key) return Boolean(resolveTurkesteroneDropiWarehouses());
     if (product.key === ECUADOR_PRODUCTS.vitPower.key) return true;
     if (product.key === ECUADOR_PRODUCTS.nitrix.key) {
         return String(process.env.DROPPI_EC_NITRIX_PRODUCT_ENABLED || '').toLowerCase() === 'true'
@@ -1235,6 +1237,10 @@ const buildDropiSubmitStatus = ({ order, shipment, orderId }) => {
     }
 
     if(integrationPolicyV254()&&order?.dropiDispatchV252?.version===254&&order.dropiDispatchV252.reason==='awaiting_customer_data_v254')return {ok:false,status:'awaiting_data',processing:false,manualSendRequired:false,orderId:targetOrderId,reason:'saved_delivery_data_required',message:'Compra confirmada; complete os dados de entrega na ficha para envio automatico.'};
+    if (canReauthorizeTurkesteroneDropi(order, shipment)) {
+        return { ok: false, success: false, status: 'authorization_required', authorizationRequired: true,
+            orderId: targetOrderId, message: 'Fornecedor de Turkesterone habilitado. Autorize o pedido antes do envio.' };
+    }
     if (integrationPolicyV254() && shipment?.raw?.fulfillmentRecoveryV254) {
         const r = shipment.raw.fulfillmentRecoveryV254;
         return { ok:false, success:false, status:r.state, processing:['awaiting_session','retry_wait','dispatch_claimed','verifying_confirmation'].includes(r.state), manualSendRequired:false, recoveryState:r.state,
@@ -2820,7 +2826,8 @@ router.post('/droppi/ec/orders/:orderId/authorize-submit', adminOnly, async (req
             'dropi_submit_authorized',
             'dropi_submit_authorization_revoked'
         ]);
-        if (shipment.review?.manualOnly && !productOnlyReviewStatuses.has(String(shipment.review.reviewStatus || ''))) {
+        const recoveringTurkesteronePreflight = canReauthorizeTurkesteroneDropi(order, shipment);
+        if (shipment.review?.manualOnly && !recoveringTurkesteronePreflight && !productOnlyReviewStatuses.has(String(shipment.review.reviewStatus || ''))) {
             return res.status(409).json({
                 success: false,
                 manualSendRequired: true,
@@ -2857,6 +2864,15 @@ router.post('/droppi/ec/orders/:orderId/authorize-submit', adminOnly, async (req
             ? [req.body?.note || '', duplicateGuard.message || 'Recompra liberada manualmente'].filter(Boolean).join(' | ')
             : req.body?.note || '';
         shipment.review.manualOnly = false;
+        if (recoveringTurkesteronePreflight) {
+            shipment.raw.turkesteroneDropiPreflightBeforeAuthorization = shipment.raw.fulfillmentRecoveryV254;
+            delete shipment.raw.fulfillmentRecoveryV254;
+            shipment.markModified('raw');
+            shipment.review.reviewReason = '';
+            shipment.review.reviewStatus = 'dropi_submit_authorized';
+            shipment.automation.browserCheckpoint = '';
+            shipment.automation.browserLastError = '';
+        }
         if (
             !shipment.review.reviewStatus
             || shipment.review.reviewStatus === 'pending_review'

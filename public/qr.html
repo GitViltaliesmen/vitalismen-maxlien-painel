@@ -8344,12 +8344,14 @@
                                 <option value="tex_ultra_ec">Tex Ultra Ecuador</option>
                                 <option value="nitrix_ec">Nitrix Oxide Ecuador</option>
                                 <option value="vit_power_ec">Vit Power Ecuador</option>
+                                <option value="turkesterone_ec">Turkesterone Ecuador</option>
                             </select>
                         </label>
                         <div class="customer-product-quick-grid" aria-label="Trocar produto desta negociacao">
                             <button class="customer-product-quick" data-customer-product-key="tex_ultra_ec" type="button" disabled>Tex Ultra</button>
                             <button class="customer-product-quick" data-customer-product-key="nitrix_ec" type="button" disabled>Nitrix Oxide</button>
                             <button class="customer-product-quick" data-customer-product-key="vit_power_ec" type="button" disabled>Vit Power</button>
+                            <button class="customer-product-quick" data-customer-product-key="turkesterone_ec" type="button" disabled>Turkesterone</button>
                         </div>
                         <div id="customerProductOriginHint" class="customer-product-origin-hint">A VSL define o produto de origem. Troque aqui somente se a negociacao atual for de outro produto.</div>
                         <div class="form-grid three">
@@ -10763,7 +10765,13 @@
         ];
         const customerPricePresetsByCountry = {
             EC: customerPricePresetsEc,
-            EC_TEX_ULTRA: customerPricePresetsEc
+            EC_TEX_ULTRA: customerPricePresetsEc,
+            EC_TURKESTERONE: [
+                ['1', '35.99', 'USD 35.99', '1 frasco'],
+                ['2', '70.00', 'USD 70.00', '2 frascos'],
+                ['3', '80.99', 'USD 80.99', '3 frascos'],
+                ['6', '147.99', 'USD 147.99', '6 frascos']
+            ]
         };
         const setSelectOptions = (select, options = []) => {
             if (!select) return;
@@ -10798,7 +10806,11 @@
             if (el('customerTotalLabel')) el('customerTotalLabel').textContent = 'Valor USD';
             if (el('customerTotalInput')) el('customerTotalInput').placeholder = '39.99';
             const productKey = String(el('customerProductInput')?.value || '').toLowerCase();
-            const presets = customerPricePresetsByCountry[productKey === 'tex_ultra_ec' ? 'EC_TEX_ULTRA' : 'EC'];
+            const presets = customerPricePresetsByCountry[
+                productKey === 'tex_ultra_ec' ? 'EC_TEX_ULTRA'
+                    : productKey === 'turkesterone_ec' ? 'EC_TURKESTERONE'
+                        : 'EC'
+            ];
             document.querySelectorAll('[data-price-preset]').forEach((button, index) => {
                 const preset = presets[index];
                 button.hidden = !preset;
@@ -11693,6 +11705,7 @@
             nitrix_ec: 'Nitrix EC',
             vit_power_ec: 'Vit Power EC',
             tex_ultra_ec: 'Tex Ultra EC',
+            turkesterone_ec: 'Turkesterone EC',
             fallback: 'Geral'
         }[agent] || 'Não definido / revisar');
 
@@ -11711,11 +11724,17 @@
                 key: 'tex_ultra_ec',
                 name: 'Tex Ultra Ecuador',
                 media: '/media/sales/ec/tex_ultra.png'
+            },
+            turkesterone_ec: {
+                key: 'turkesterone_ec',
+                name: 'Turkesterone Ecuador',
+                media: '/media/sales/ec/turkesterone.png'
             }
         };
         const normalizeCustomerProductKey = (value = '', fallback = '') => {
             const raw = String(value || '').trim().toLowerCase();
             if (raw === 'tex_ultra_ec' || /tex[\s_-]*ultra|texultra/.test(raw)) return 'tex_ultra_ec';
+            if (raw === 'turkesterone_ec' || /turkesterone|turkesterona/.test(raw)) return 'turkesterone_ec';
             if (raw === 'vit_power_ec' || /vit[\s_-]*power/.test(raw)) return 'vit_power_ec';
             if (raw === 'nitrix_ec' || raw === 'nx_ec' || /nitrix|nitric|oxido\s+nitric|nitrico|oxide/.test(raw)) return 'nitrix_ec';
             return EC_PRODUCT_CATALOG[fallback] ? fallback : '';
@@ -11763,9 +11782,11 @@
             if (tags.includes('TEX_ULTRA_EC')) return 'tex_ultra_ec';
             if (tags.includes('NITRIX_EC')) return 'nitrix_ec';
             if (tags.includes('VIT_POWER_EC')) return 'vit_power_ec';
+            if (tags.includes('TURKESTERONE_EC')) return 'turkesterone_ec';
             const path = String(chat.vslPath || '').trim().toLowerCase();
             if (path.startsWith('/n')) return 'tex_ultra_ec';
             if (path.startsWith('/m')) return 'vit_power_ec';
+            if (path.startsWith('/turkesterona-ec')) return 'turkesterone_ec';
             return '';
         };
         const renderCustomerProductSelection = (chat = state.selectedChat) => {
@@ -16218,16 +16239,20 @@
             const selectedProductKey = activeFunnelProductKey();
             const isNitrix = selectedProductKey === 'nitrix_ec';
             const isTexUltra = selectedProductKey === 'tex_ultra_ec';
+            const isTurkesterone = selectedProductKey === 'turkesterone_ec';
             const productMedia = isTexUltra
                 ? { label: 'Frasco Tex Ultra', value: '/media/sales/ec/tex_ultra.png' }
                 : isNitrix
                     ? { label: 'Frasco Nitrix', value: '/media/sales/ec/nitrix_bottle.png' }
-                    : { label: 'Frasco Vit Power', value: '/media/sales/ec/vit_power.jpeg' };
-            const alternateProductMedia = isTexUltra
+                    : isTurkesterone
+                        ? { label: 'Frasco Turkesterone', value: '/media/sales/ec/turkesterone.png' }
+                        : { label: 'Frasco Vit Power', value: '/media/sales/ec/vit_power.jpeg' };
+            const alternateProductMedia = isTexUltra || isTurkesterone
                 ? null
                 : isNitrix
                 ? { code: 'M07', type: 'media', typeLabel: 'midia', label: 'Frasco Vit Power', detail: footerFileName('/media/sales/ec/vit_power.jpeg'), value: '/media/sales/ec/vit_power.jpeg' }
                 : { code: 'M07', type: 'media', typeLabel: 'midia', label: 'Frasco Nitrix', detail: footerFileName('/media/sales/ec/nitrix_bottle.png'), value: '/media/sales/ec/nitrix_bottle.png' };
+            if (isTurkesterone) return [{ code: 'M01', type: 'media', typeLabel: 'midia', label: productMedia.label, detail: footerFileName(productMedia.value), value: productMedia.value }];
             return [
                 { code: 'M01', type: 'media', typeLabel: 'midia', label: productMedia.label, detail: footerFileName(productMedia.value), value: productMedia.value },
                 { code: 'M02', type: 'media', typeLabel: 'midia', label: 'Prova 1', detail: footerFileName('/media/sales/shared/social_01.jpeg'), value: '/media/sales/shared/social_01.jpeg' },
@@ -16320,7 +16345,7 @@
         const customFunnelBlockProductKey = (block = {}) => {
             const explicit = String(block.productKey || '').trim().toLowerCase();
             if (explicit === 'all') return 'all';
-            if (['tex_ultra_ec', 'nitrix_ec', 'vit_power_ec'].includes(explicit)) return explicit;
+            if (['tex_ultra_ec', 'nitrix_ec', 'vit_power_ec', 'turkesterone_ec'].includes(explicit)) return explicit;
             if (knownVitPowerCustomBlockValues.has(String(block.value || ''))) return 'vit_power_ec';
             const haystack = [
                 block.label,
@@ -16330,6 +16355,7 @@
             ].filter(Boolean).join(' ').toLowerCase();
             if (/tex[\s_-]*ultra|tex_ultra/.test(haystack)) return 'tex_ultra_ec';
             if (/nitrix|nitric|oxide/.test(haystack)) return 'nitrix_ec';
+            if (/turkesterone|turkesterona/.test(haystack)) return 'turkesterone_ec';
             if (/vit[\s_-]*power|funciona_vit_power|como_se_toma_vit_power/.test(haystack)) return 'vit_power_ec';
             return 'all';
         };
@@ -17093,7 +17119,7 @@
 
         const footerFunnelBlocks = () => {
             const selectedProductKey = activeFunnelProductKey();
-            const defaultBlocks = selectedProductKey === 'nitrix_ec' ? [{
+            const defaultBlocks = selectedProductKey === 'turkesterone_ec' ? [] : selectedProductKey === 'nitrix_ec' ? [{
                     code: 'B01',
                     type: 'block',
                     typeLabel: 'bloco',

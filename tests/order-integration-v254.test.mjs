@@ -1,11 +1,29 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { preparePurchaseIntentV254, purchaseLedgerIdV254, purchaseOutcomeV254, deliverPurchaseV254 } from '../src/services/metaPurchaseDeliveryV254Service.js';
 import { withIntegrationScopeV254, integrationMongoAllowedV254, integrationExternalAllowedV254 } from '../src/services/orderIntegrationScopeV254Service.js';
+import { TURKESTERONE_META_DATASET_ID, turkesteroneMetaPurchaseDestination, verifiedTurkesteronePurchaseOrigin } from '../src/services/turkesteroneMetaPurchaseService.js';
 globalThis.__VITALISMEN_EC_ORDER_INTEGRATION_V254 = Object.freeze({ kind: 'EC_ORDER_INTEGRATION_V254', isCurrent: () => true, activatedAt: () => '2026-11-19T00:00:00Z' });
 const now = new Date('2026-11-19T12:00:00Z');
 const order = (id = 'EC-TEST-V254') => ({ _id: '0123456789abcdef01234567', orderId: id, country: 'EC', status: 'confirmed', confirmedAt: now,
     customer: { phone: '+593990000254' }, package: { quantity: 1 }, total: 35.99, currency: 'USD', tracking: { productKey: 'tex_ultra_ec' } });
+
+test('origem Turkesterone aceita a mesma referência e clique com prova de inbound anterior à venda', () => {
+    const ref = 'TKEC-c97b47b6-d1b6-43bf-acd8-ff922276af28';
+    const sale = { ...order(), tracking: { productKey: 'turkesterone_ec', external_id: ref, fbclid: 'fixture-click' } };
+    const phone = '593990000254';
+    const visit = { country: 'EC', productKey: 'turkesterone_ec', visitorId: ref, visitorKey: `EC:turkesterone:${ref}`,
+        customerPhone: phone, attributionClaimPhoneHash: createHash('sha256').update(phone).digest('hex'),
+        attributionClaimSource: 'turkesterone_reference_exact_message', attributionClaimMessageHash: 'a'.repeat(64),
+        lastClickAt: new Date(+now - 8000), attributionClaimInboundAt: new Date(+now - 7000),
+        attributionClaimedAt: new Date(+now - 4000), tracking: { utm_source: 'meta', fbclid: 'fixture-click' } };
+    assert.equal(verifiedTurkesteronePurchaseOrigin(sale, visit)?.status, 'verified');
+    assert.equal(verifiedTurkesteronePurchaseOrigin(sale, { ...visit, tracking: { utm_source: 'meta', fbclid: 'other' } }), null);
+    assert.equal(verifiedTurkesteronePurchaseOrigin(sale, { ...visit, attributionClaimedAt: new Date(+now + 10) }), null);
+    assert.equal(verifiedTurkesteronePurchaseOrigin(sale, { ...visit, customerPhone: '593990000255' }), null);
+    assert.equal(verifiedTurkesteronePurchaseOrigin(sale, { ...visit, visitorKey: 'visit-other' }), null);
+});
 function fixture() {
     const docs = new Map(), changes = [];
     const assign = (target, values) => { for (const [key, value] of Object.entries(values || {})) target[key] = value; };
@@ -78,3 +96,44 @@ test('unknown product identifiers are ineligible and all three official products
 test('manual Purchase never submits the operator IP or user agent as customer browser context',async t=>{let buildPurchaseEventPayloadForOrder;try{({buildPurchaseEventPayloadForOrder}=await import('../src/services/metaConversionsService.js'));}catch(e){if(e.code==='ERR_MODULE_NOT_FOUND'&&process.platform==='win32')return t.skip('Full dependency test executes on isolated Linux release');throw e;}const o=order();o.source='manual';o.customer.name='Carlos Perez';o.tracking={...o.tracking,ip:'203.0.113.254',userAgent:'Operator fixture browser'};const r=buildPurchaseEventPayloadForOrder(o,{eventTime:now});assert.equal(r.ok,true);assert.equal(r.payload.data[0].user_data.client_ip_address,undefined);assert.equal(r.payload.data[0].user_data.client_user_agent,undefined);const verified={...o,tracking:{...o.tracking,clientContextSource:'client_browser_direct'}};const v=buildPurchaseEventPayloadForOrder(verified,{eventTime:now});assert.equal(v.ok,true);assert.equal(v.payload.data[0].user_data.client_ip_address,'203.0.113.254');assert.equal(v.payload.data[0].user_data.client_user_agent,'Operator fixture browser');});
 
 test('one unresolved purchase destination does not starve an independent valid purchase',async t=>{let processPurchaseBatchV254;try{({processPurchaseBatchV254}=await import('../src/services/orderIntegrationWorkerV254Service.js'));}catch(e){if(e.code==='ERR_MODULE_NOT_FOUND'&&process.platform==='win32')return t.skip('Full dependency test executes on isolated Linux release');throw e;}const sent=[],errors=[];await processPurchaseBatchV254({orders:[{orderId:'EC-BAD'},{orderId:'EC-VALID'},{orderId:'EC-NEXT'}],destination:async o=>{if(o.orderId==='EC-BAD')throw Error('owned_destination_not_ready');return{pixelId:'unchanged'};},deliver:async(o,d)=>{sent.push(o.orderId);assert.equal(d.pixelId,'unchanged');return{state:'accepted'};},onError:async(o,e)=>errors.push([o.orderId,e.message])});assert.deepEqual(sent,['EC-VALID']);assert.deepEqual(errors,[['EC-BAD','owned_destination_not_ready']]);});
+
+test('Turkesterone fecha Purchase somente após a ativação com preço e dataset dedicados', async (t) => {
+    const confirmed = order('EC-TEST-TURKESTERONE');
+    confirmed.tracking.productKey = 'turkesterone_ec';
+    const env = {
+        META_ACCESS_TOKEN_EC_TURKESTERONE: 'fixture-token',
+        META_TURKESTERONE_PURCHASE_ACTIVE_AT: '2026-11-19T11:59:59.999Z'
+    };
+    for (const [name, value] of Object.entries(env)) {
+        const previous = process.env[name];
+        process.env[name] = value;
+        t.after(() => {
+            if (previous === undefined) delete process.env[name];
+            else process.env[name] = previous;
+        });
+    }
+    const withoutDedicatedToken = { META_ACCESS_TOKEN_EC: 'different-dataset-token' };
+    assert.equal(turkesteroneMetaPurchaseDestination(confirmed, withoutDedicatedToken).pixelId, null);
+    for (const patch of [{ total: 39.99 }, { confirmedAt: '2026-11-19T11:59:59.998Z' }, { country: 'MX' }]) {
+        assert.equal(turkesteroneMetaPurchaseDestination({ ...confirmed, ...patch }, env).pixelId, null);
+        assert.equal(preparePurchaseIntentV254({ ...confirmed, ...patch }, { transition: true, now }), false);
+    }
+    assert.equal(preparePurchaseIntentV254({ ...confirmed, customer: { phone: '5515998038637' } }, { transition: true, now }), false);
+    assert.equal(preparePurchaseIntentV254(confirmed, { transition: true, now }), true);
+    const destination = turkesteroneMetaPurchaseDestination(confirmed, env);
+    assert.equal(destination.pixelId, TURKESTERONE_META_DATASET_ID);
+    const f = fixture();
+    let calls = 0;
+    const sender = async (target, options) => {
+        calls++;
+        await options.deliveryV254.beforeDispatch({
+            payload: { data: [{ event_name: 'Purchase', event_id: target.orderId }] },
+            eventId: target.orderId, datasetId: destination.pixelId
+        });
+        return { ok: true, eventId: target.orderId, datasetId: destination.pixelId, response: { events_received: 1 } };
+    };
+    const args = { ...f, order: confirmed, destination, now, sender };
+    await Promise.all([deliverPurchaseV254(args), deliverPurchaseV254(args)]);
+    assert.equal(calls, 1);
+    assert.equal(f.docs.get(purchaseLedgerIdV254(confirmed.orderId)).state, 'accepted');
+});
