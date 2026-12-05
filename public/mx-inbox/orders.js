@@ -42,6 +42,11 @@ function renderMxOrders() {
             const reviewSummary = document.createElement('summary');
             reviewSummary.textContent = 'Conferir dados do pedido';
             review.append(reviewSummary, details);
+            if (order.browserFallbackTotal) {
+                const note = document.createElement('small');
+                note.textContent = `Se a Dropi exigir peso inteiro, cobrança aprovada para este pedido: MXN ${order.browserFallbackTotal}.`;
+                review.append(note);
+            }
             if (order.state === 'prepared') {
                 const edit = document.createElement('button');
                 edit.type = 'button';

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chromium } from 'playwright';
 import { mxDropiBrowserReceipt, mxDropiTotp, prepareMxDropiBrowserForm } from '../src/whatsapp/mxDropiBrowser.js';
-import { sendMxDropiOrder } from '../src/whatsapp/mxDropiDispatch.js';
+import { mxDropiApprovedBrowserFallback, sendMxDropiOrder } from '../src/whatsapp/mxDropiDispatch.js';
 
 const order = { country: 'MX', payment: 'cod', name: 'Cliente Fictício', phone: '528100000000', address: 'Calle de Prueba 100',
     postalCode: '64000', colonia: 'La Finca', city: 'Monterrey', region: 'Nuevo León', productId: 32712, quantity: 1, total: '705.86' };
@@ -31,7 +31,7 @@ test('só prepara o formulário para confirmar se valor, quantidade e frete fore
             <div data-cy="order-create-summary-collect">$ 705.86</div>
             <button data-cy="order-create-footer-create-field" onclick="document.body.dataset.sent='true'">Enviar al cliente</button>
           </section>`);
-        const confirm = await prepareMxDropiBrowserForm(page, order);
+        const { button: confirm } = await prepareMxDropiBrowserForm(page, order);
         assert.equal(await confirm.isEnabled(), true);
         assert.equal(await page.locator('.card-logistic.active').innerText(), 'Quality-post $ 189');
         assert.equal(await page.locator('[data-cy="client-postal-code"]').inputValue(), '64000');
@@ -41,6 +41,8 @@ test('só prepara o formulário para confirmar se valor, quantidade e frete fore
             input.onblur = () => input.setAttribute('aria-valuenow', input.value.replace(/\D/g, ''));
         });
         await assert.rejects(prepareMxDropiBrowserForm(page, order), /não manteve o valor aprovado/);
+        await page.locator('[data-cy="order-create-summary-collect"]').evaluate((element) => { element.textContent = '$ 705'; });
+        assert.equal((await prepareMxDropiBrowserForm(page, order, 705)).charge, 705);
         assert.equal(await page.locator('body').getAttribute('data-sent'), null);
     } finally {
         await browser.close();
@@ -81,4 +83,10 @@ test('pedido pelo navegador só é registrado após o clique e não repete tenta
     assert.equal((await send(missingReceipt)).status, 422);
     assert.equal(clicks, 1);
     assert.equal(prepares, 1);
+});
+
+test('autoriza o peso inteiro somente para a referência e o SKU aprovados', () => {
+    assert.equal(mxDropiApprovedBrowserFallback(order, 'MX-alvo', 'MX-alvo'), 705);
+    assert.equal(mxDropiApprovedBrowserFallback(order, 'MX-outro', 'MX-alvo'), undefined);
+    assert.equal(mxDropiApprovedBrowserFallback({ ...order, productId: 53306 }, 'MX-alvo', 'MX-alvo'), undefined);
 });

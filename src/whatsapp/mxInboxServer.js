@@ -9,7 +9,7 @@ import { archiveMxDevice, createMxInboundCapture, createMxJournal, listMxChats, 
 import { buildMxOffer, buildMxWelcome, deliverMxWelcome, isFreshMxCheckout, MX_HOW_TO_USE, MX_PROOF_KEYS, MX_WELCOME_GAP_MS, mxCustomerChanges, mxCustomerProfile, mxOpeningId, mxOpeningReply, mxWelcomePlan, nextMxProof, readMxCheckout, registerMxManualCustomer, runMxWelcome } from './mxCustomerWorkflow.js';
 import { MX_LIBRARY_TEXTS, runMxFunnelSelection, selectMxFunnelItems } from './mxManualFunnel.js';
 import { approveMxDropiOrder, listMxDropiOrders, mxDropiOrderMatchesProfile, prepareMxDropiOrder, simulateMxDropiOrder } from './mxDropiOrder.js';
-import { sendMxDropiOrder } from './mxDropiDispatch.js';
+import { mxDropiApprovedBrowserFallback, sendMxDropiOrder } from './mxDropiDispatch.js';
 import { createMxDropiBrowser } from './mxDropiBrowser.js';
 
 const dataDir = process.env.MX_INBOX_STATE_DIR;
@@ -39,6 +39,7 @@ const dropiCredential = process.env.CREDENTIALS_DIRECTORY && join(process.env.CR
 const dropiKey = dropiCredential && existsSync(dropiCredential) ? readFileSync(dropiCredential, 'utf8').trim() : '';
 const dropiBrowser = createMxDropiBrowser({ directory: dataDir, credentialDirectory: process.env.CREDENTIALS_DIRECTORY,
     executablePath: process.env.MX_DROPI_BROWSER_EXECUTABLE, products: dropiProducts });
+const authorizedDropiBrowserReference = process.env.MX_DROPI_APPROVED_INTEGER_REFERENCE;
 const mediaDurations = { intro: 58.181, proofAudio: 29.522, proofVideo: 97.952 };
 const proofCaption = 'Le compartimos un testimonio general de clientes de este sector. El producto utilizado no está identificado en este relato.';
 const assets = [
@@ -331,7 +332,9 @@ app.post('/api/mx-inbox/customers', (req, res) => {
     if (!result) return res.status(400).json({ error: 'Informe um nome, um celular mexicano válido e, se houver, uma referência TKEC válida.' });
     res.status(result.created ? 201 : 200).json(result);
 });
-app.get('/api/mx-inbox/orders', (req, res) => res.json(listMxDropiOrders(journal)));
+app.get('/api/mx-inbox/orders', (req, res) => res.json(listMxDropiOrders(journal).map((order) => ({ ...order,
+    browserFallbackTotal: mxDropiApprovedBrowserFallback(order, order.reference, authorizedDropiBrowserReference)
+}))));
 app.get('/api/mx-inbox/orders/dropi-status', (req, res) => res.json({
     configured: Boolean(dropiBrowser?.hasSession() || dropiKey), browserAvailable: Boolean(dropiBrowser)
 }));
@@ -348,7 +351,8 @@ app.post('/api/mx-inbox/orders/:reference/approve', (req, res) => {
 });
 app.post('/api/mx-inbox/orders/:reference/send-dropi', async (req, res) => {
     const result = await sendMxDropiOrder({ journal, reference: req.params.reference, preparedAt: req.body?.preparedAt,
-        key: dropiKey, browser: dropiBrowser?.hasSession() ? dropiBrowser : null, matchesProfile: matchesMxOrderProfile });
+        key: dropiKey, browser: dropiBrowser?.hasSession() ? dropiBrowser : null,
+        authorizedReference: authorizedDropiBrowserReference, matchesProfile: matchesMxOrderProfile });
     res.status(result.status || 200).json(result);
 });
 app.post('/api/mx-inbox/orders/simulate', (req, res) => {

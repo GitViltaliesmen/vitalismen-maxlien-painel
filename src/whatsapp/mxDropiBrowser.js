@@ -89,7 +89,7 @@ function parseCarrierPrice(text) {
     return amount && /^[\d]+(?:[.,]\d{1,2})?$/.test(amount) ? Number(amount.replace(',', '.')) : Infinity;
 }
 
-export async function prepareMxDropiBrowserForm(page, order) {
+export async function prepareMxDropiBrowserForm(page, order, fallbackTotal) {
     const action = page.getByRole('button', { name: 'Enviar al cliente', exact: true }).first();
     await action.click();
     const form = page.locator('.dropi-dialog').filter({ has: page.getByRole('heading', { name: 'Crear Orden', exact: true }) });
@@ -108,10 +108,17 @@ export async function prepareMxDropiBrowserForm(page, order) {
     await selectDestination(page, form, 'Estado', order.region);
     await selectDestination(page, form, 'Municipalidad o delegación', order.city);
     const price = cy(form, `order-create-products-row-price-${order.productId}`).locator('input');
-    await price.selectText();
-    await price.pressSequentially(String(order.total));
-    await price.press('Tab');
-    if (Number(await price.getAttribute('aria-valuenow')) !== Number(order.total)) fail('price');
+    const fillCharge = async (amount) => {
+        await price.selectText();
+        await price.pressSequentially(String(amount));
+        await price.press('Tab');
+        return Number(await price.getAttribute('aria-valuenow')) === amount;
+    };
+    let charge = Number(order.total);
+    if (!await fillCharge(charge)) {
+        if (!fallbackTotal || !await fillCharge(fallbackTotal)) fail('price');
+        charge = fallbackTotal;
+    }
     const quantity = cy(form, `order-create-products-row-quantity-${order.productId}`).locator('input');
     if (Number(await quantity.getAttribute('aria-valuenow')) !== order.quantity) fail('form');
     const cod = form.getByText('Contra Entrega', { exact: true });
@@ -121,15 +128,15 @@ export async function prepareMxDropiBrowserForm(page, order) {
     const options = await cards.allTextContents();
     const prices = options.map(parseCarrierPrice);
     const rate = Math.min(...prices);
-    if (!Number.isFinite(rate) || rate >= Number(order.total)) fail('shipping');
+    if (!Number.isFinite(rate) || rate >= charge) fail('shipping');
     const carrier = cards.nth(prices.indexOf(rate));
     await carrier.click();
     if (!await carrier.evaluate((element) => element.classList.contains('active'))) fail('shipping');
     const total = (await cy(form, 'order-create-summary-collect').innerText()).replace(/[^\d.,]/g, '');
-    if (Number(total.replace(',', '.')) !== Number(order.total)) fail('price');
+    if (Number(total.replace(',', '.')) !== charge) fail('price');
     const button = cy(form, 'order-create-footer-create-field');
     if (!await button.isEnabled()) fail('form');
-    return button;
+    return { button, charge };
 }
 
 function isOrderResponse(response) {
@@ -157,7 +164,7 @@ export function createMxDropiBrowser({ directory, credentialDirectory, executabl
     };
     if (!(credentials.email && credentials.password) && !existsSync(file)) return null;
     let active = false;
-    const run = async (order, beforeSubmit) => {
+    const run = async (order, beforeSubmit, fallbackTotal) => {
         if (active) return { status: 409, error: 'A Dropi México já está processando outro pedido.' };
         const product = order ? Object.values(products).find(({ id, url }) => id === order.productId && url === order.productUrl)
             : products.preferred;
@@ -193,8 +200,8 @@ export function createMxDropiBrowser({ directory, credentialDirectory, executabl
             await productButton.waitFor({ timeout });
             await saveSession(context, file);
             if (!order) return { connected: true };
-            const button = await prepareMxDropiBrowserForm(page, order);
-            const rejected = beforeSubmit();
+            const { button, charge } = await prepareMxDropiBrowserForm(page, order, fallbackTotal);
+            const rejected = beforeSubmit(charge);
             if (rejected) return rejected;
             const receipt = page.waitForResponse(isOrderResponse, { timeout }).catch(() => null);
             await button.click({ timeout });
