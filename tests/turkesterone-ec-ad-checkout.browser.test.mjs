@@ -13,12 +13,12 @@ const [entryScript, measurementScript] = await Promise.all(
     ['lead-entry.js', 'checkout-measurement.js'].map(name => readFile(new URL(name, fixture), 'utf8'))
 );
 
-async function openCheckout(browser, { blockPixel = false } = {}) {
+async function openCheckout(browser, { blockPixel = false, popupBlocked = false, holdSdk = null } = {}) {
     const page = await browser.newPage();
     const deliveries = { sdk: 0, prelead: [] };
-    await page.addInitScript(() => {
-        window.open = () => ({ location: { replace(url) { window.whatsAppDraft = url; } } });
-    });
+    await page.addInitScript(blocked => {
+        window.open = () => blocked ? null : ({ location: { replace(url) { window.whatsAppDraft = url; } } });
+    }, popupBlocked);
     await page.route('**/*', async route => {
         const url = new URL(route.request().url());
         if (url.href === pageUrl) return route.fulfill({ contentType: 'text/html', body: html });
@@ -27,8 +27,16 @@ async function openCheckout(browser, { blockPixel = false } = {}) {
         if (url.hostname === 'connect.facebook.net') {
             deliveries.sdk += 1;
             if (blockPixel) return route.abort('blockedbyclient');
-            return route.fulfill({ contentType: 'application/javascript', body: 'window.pixelFixtureLoaded = true;' });
+            if (holdSdk) await holdSdk;
+            return route.fulfill({ contentType: 'application/javascript', body: `
+                window.pixelFixtureLoaded = true;
+                if (window.fbq.queue.some(([command]) => command === 'trackSingle')) {
+                    fetch('/qa-pixel-dispatch', { keepalive: true }).catch(() => {});
+                }
+            ` });
         }
+        if (url.pathname === '/qa-pixel-dispatch') return route.fulfill({ body: '' });
+        if (url.hostname === 'wa.me') return route.fulfill({ body: 'WhatsApp fixture' });
         if (url.pathname === '/api/whatsapp/vsl-entry') {
             deliveries.prelead.push(route.request().postDataJSON());
             return route.fulfill({ json: { accepted: true, productKey: 'turkesterone_ec', panelLead: { prelead: true } } });
@@ -118,6 +126,46 @@ test('sem consentimento ou após revogação, cadastrar e continuar para WhatsAp
             await page.close();
         }
     } finally {
+        await browser.close();
+    }
+});
+
+test('com popup bloqueado, a mesma aba espera o SDK consentido sem perder o destino', async () => {
+    const browser = await chromium.launch();
+    let releaseSdk;
+    const holdSdk = new Promise(resolve => { releaseSdk = resolve; });
+    try {
+        const { page } = await openCheckout(browser, { popupBlocked: true, holdSdk });
+        await page.locator('#checkout-measurement-consent').check();
+        const seen = [];
+        page.on('request', request => {
+            const url = request.url();
+            if (url.includes('/qa-pixel-dispatch')) seen.push('pixel');
+            if (url.startsWith('https://wa.me/')) seen.push('whatsapp');
+        });
+        await page.getByRole('button', { name: 'Continuar por WhatsApp' }).click();
+        assert.equal(page.url(), pageUrl);
+        assert.deepEqual(seen, []);
+        releaseSdk();
+        await page.waitForURL(url => url.hostname === 'wa.me');
+        assert.deepEqual(seen, ['pixel', 'whatsapp']);
+    } finally {
+        releaseSdk();
+        await browser.close();
+    }
+});
+
+test('a mesma aba abre o WhatsApp mesmo quando o SDK consentido nunca responde', async () => {
+    const browser = await chromium.launch();
+    let releaseSdk;
+    const holdSdk = new Promise(resolve => { releaseSdk = resolve; });
+    try {
+        const { page } = await openCheckout(browser, { popupBlocked: true, holdSdk });
+        await page.locator('#checkout-measurement-consent').check();
+        await page.getByRole('button', { name: 'Continuar por WhatsApp' }).click();
+        await page.waitForURL(url => url.hostname === 'wa.me', { timeout: 2500 });
+    } finally {
+        releaseSdk();
         await browser.close();
     }
 });

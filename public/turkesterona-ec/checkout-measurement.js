@@ -3,6 +3,7 @@ const consent = document.querySelector('#checkout-measurement-consent');
 const form = document.querySelector('#lead-form');
 let pixel;
 let sent = false;
+let sdkLoading;
 
 function getPixel() {
     if (pixel) return window.fbq === pixel ? pixel : undefined;
@@ -24,11 +25,30 @@ function getPixel() {
     const sdk = document.createElement('script');
     sdk.async = true;
     sdk.src = 'https://connect.facebook.net/en_US/fbevents.js';
+    sdkLoading = new Promise(resolve => {
+        const settled = () => {
+            sdkLoading = undefined;
+            resolve();
+        };
+        sdk.addEventListener('load', settled, { once: true });
+        sdk.addEventListener('error', settled, { once: true });
+    });
     document.head.append(sdk);
     return pixel;
 }
 
 if (consent && form) {
+    form.addEventListener('turkesterone:checkout-same-tab', event => {
+        if (!consent.checked || !sent || !sdkLoading || typeof event.detail !== 'function') return;
+        // A navegação imediata descartaria a fila do SDK enquanto ele carrega.
+        event.preventDefault();
+        let timeout;
+        const deadline = new Promise(resolve => { timeout = window.setTimeout(resolve, 650); });
+        void Promise.race([sdkLoading, deadline]).then(() => {
+            window.clearTimeout(timeout);
+            event.detail();
+        });
+    });
     consent.addEventListener('change', () => {
         if (consent.checked) {
             const existing = pixel;

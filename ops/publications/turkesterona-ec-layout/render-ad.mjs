@@ -11,7 +11,7 @@ function insertBefore(html, marker, insertion) {
     return html.replace(marker, insertion + marker);
 }
 
-const measurementHead = `  <script type="module" src="./checkout-measurement.js?v=1"></script>
+const measurementHead = `  <script type="module" src="./checkout-measurement.js?v=2"></script>
   <style>
     #checkout-measurement-option { display: flex; gap: 8px; align-items: flex-start; }
     #checkout-measurement-option input { flex: 0 0 16px; width: 16px; min-height: 16px; margin: 2px 0 0; }
@@ -27,4 +27,15 @@ const notifyCheckout = `        form.dispatchEvent(new CustomEvent('turkesterone
 let html = insertBefore(source, '</head>', preview + measurementHead);
 html = insertBefore(html, '      <button type="submit" disabled>', consent);
 html = insertBefore(html, '        const registration = persistEntry(payload);', notifyCheckout);
+const navigation = 'openTurkesteroneWhatsAppDraft({ url, windowApi: window });';
+if (html.split(navigation).length !== 2) throw new Error('Navegação do checkout ausente ou duplicada.');
+html = html.replace(navigation, `openTurkesteroneWhatsAppDraft({ url, windowApi: {
+          open: (...args) => window.open(...args),
+          location: { assign(target) {
+            const navigate = () => window.location.assign(target);
+            if (form.dispatchEvent(new CustomEvent('turkesterone:checkout-same-tab', {
+              cancelable: true, detail: navigate
+            }))) navigate();
+          } }
+        } });`);
 process.stdout.write(html);
