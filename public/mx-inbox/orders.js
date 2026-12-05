@@ -4,6 +4,10 @@ let mxOrders = [];
 let mxOrderDemo;
 let mxDropiConfigured = false;
 const mxBottleQuantity = (quantity) => `${quantity} ${quantity === 1 ? 'frasco' : 'frascos'}`;
+const mxSaleLabels = {
+    queued: 'Venda confirmada · Meta na fila', accepted: 'Venda confirmada · Meta recebeu',
+    unattributed: 'Venda confirmada · sem clique de anúncio autorizado', rejected: 'Venda confirmada · Meta recusou o evento'
+};
 
 function mxOrderText(order) {
     return [
@@ -35,6 +39,11 @@ function renderMxOrders() {
                 : order.reference ? `${order.reference} · ${order.approved ? 'Aprovado' : 'Aguardando aprovação'}`
                     : 'Simulação · dados fictícios';
         card.append(title, info, state);
+        if (order.metaSale) {
+            const sale = document.createElement('small');
+            sale.textContent = `${mxSaleLabels[order.metaSale.state]} · MXN ${order.metaSale.value.toFixed(2)}`;
+            card.append(sale);
+        }
         const details = document.createElement('pre');
         details.textContent = mxOrderText(order);
         if (order.reference) {
@@ -76,6 +85,33 @@ function renderMxOrders() {
                     });
                     review.append(approve);
                 }
+            }
+            if (order.approved && !order.metaSale) {
+                const confirmForm = document.createElement('form');
+                const label = document.createElement('label');
+                label.textContent = 'Valor confirmado com o cliente ';
+                const amounts = document.createElement('select');
+                const options = [Number(String(order.total).replaceAll(',', '')), order.browserFallbackTotal].filter(Number.isFinite);
+                amounts.append(...options.map((value) => new Option(`MXN ${value.toFixed(2)}`, String(value))));
+                label.append(amounts);
+                const confirm = document.createElement('button');
+                confirm.type = 'submit';
+                confirm.textContent = 'Confirmar venda real';
+                confirmForm.append(label, confirm);
+                confirmForm.addEventListener('submit', async (event) => {
+                    event.preventDefault();
+                    confirm.disabled = true;
+                    try {
+                        const result = await request(`/orders/${encodeURIComponent(order.reference)}/confirm-sale`,
+                            { preparedAt: order.preparedAt, value: Number(amounts.value) });
+                        await showMxOrders();
+                        el('orders-status').textContent = mxSaleLabels[result.state];
+                    } catch (error) {
+                        el('orders-status').textContent = error.message;
+                        confirm.disabled = false;
+                    }
+                });
+                review.append(confirmForm);
             }
             card.append(review);
             const send = document.createElement('button');

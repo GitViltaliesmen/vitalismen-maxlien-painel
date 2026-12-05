@@ -8,7 +8,7 @@ export function mxDropiApprovedBrowserFallback(order, reference, authorizedRefer
         && order.quantity === 1 && order.total === '705.86') return 705;
 }
 
-export async function sendMxDropiOrder({ journal, reference, preparedAt, key, browser, authorizedReference, matchesProfile, fetcher = fetch }) {
+export async function sendMxDropiOrder({ journal, reference, preparedAt, key, browser, authorizedReference, readConfirmedValue, matchesProfile, fetcher = fetch }) {
     const find = () => findMxDropiOrder(journal, reference);
     const row = find();
     if (!row) return { status: 404, error: 'Pedido mexicano não localizado.' };
@@ -29,6 +29,10 @@ export async function sendMxDropiOrder({ journal, reference, preparedAt, key, br
         const current = find();
         if (current !== row || current.dropi) return blocked;
         if (!matchesProfile(current)) return changed;
+        const confirmedValue = readConfirmedValue?.();
+        if (confirmedValue !== undefined && (charge ?? Number(order.total)) !== confirmedValue) {
+            return { status: 409, error: 'O valor de envio não corresponde ao valor confirmado na venda.' };
+        }
         attempt = journal.save({ ...row, dropi: { state: 'pending', ...(charge && { charge }) } });
     };
     const recordResult = (id) => {
@@ -66,7 +70,7 @@ export async function sendMxDropiOrder({ journal, reference, preparedAt, key, br
         return { status: 422, error: 'Município e estado precisam corresponder a uma única cidade na Dropi México.' };
     }
 
-    const rejected = beforeSubmit();
+    const rejected = beforeSubmit(Number(order.total));
     if (rejected) return rejected;
     try {
         const response = await request('/orders/myorders', { method: 'POST', body: JSON.stringify({

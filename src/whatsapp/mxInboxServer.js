@@ -11,6 +11,7 @@ import { MX_LIBRARY_TEXTS, runMxFunnelSelection, selectMxFunnelItems } from './m
 import { approveMxDropiOrder, listMxDropiOrders, mxDropiOrderMatchesProfile, prepareMxDropiOrder, simulateMxDropiOrder } from './mxDropiOrder.js';
 import { mxDropiApprovedBrowserFallback, sendMxDropiOrder } from './mxDropiDispatch.js';
 import { createMxDropiBrowser } from './mxDropiBrowser.js';
+import { confirmMxMetaSale, createMxMetaSender, recordMxMetaCheckout } from './mxMetaConversions.js';
 
 const dataDir = process.env.MX_INBOX_STATE_DIR;
 if (!dataDir) throw new Error('MX_INBOX_STATE_DIR ausente');
@@ -18,6 +19,7 @@ const authDir = join(dataDir, 'device');
 const blockFile = join(authDir, 'pairing-blocked');
 mkdirSync(authDir, { recursive: true, mode: 0o700 });
 const journal = createMxJournal(join(dataDir, 'messages.ndjson'));
+const metaJournal = createMxJournal(join(dataDir, 'meta-events.ndjson'));
 const inbound = createMxInboundCapture(journal, { normalizeContent: normalizeMessageContent, onNewMessage: onMxMessage });
 let auth = await useMultiFileAuthState(authDir);
 const qaOnly = process.env.MX_ALLOW_CUSTOMER_REPLIES !== 'true';
@@ -40,6 +42,10 @@ const dropiKey = dropiCredential && existsSync(dropiCredential) ? readFileSync(d
 const dropiBrowser = createMxDropiBrowser({ directory: dataDir, credentialDirectory: process.env.CREDENTIALS_DIRECTORY,
     executablePath: process.env.MX_DROPI_BROWSER_EXECUTABLE, products: dropiProducts });
 const authorizedDropiBrowserReference = process.env.MX_DROPI_APPROVED_INTEGER_REFERENCE;
+const metaCredential = process.env.CREDENTIALS_DIRECTORY && join(process.env.CREDENTIALS_DIRECTORY, 'meta-capi-mx-token');
+const metaToken = metaCredential && existsSync(metaCredential) ? readFileSync(metaCredential, 'utf8').trim() : '';
+const deliverMeta = createMxMetaSender({ journal: metaJournal, token: metaToken });
+setInterval(() => void deliverMeta().catch(() => console.error('MX: falha na fila Meta')), 20000).unref();
 const mediaDurations = { intro: 58.181, proofAudio: 29.522, proofVideo: 97.952 };
 const proofCaption = 'Le compartimos un testimonio general de clientes de este sector. El producto utilizado no está identificado en este relato.';
 const assets = [
@@ -251,6 +257,21 @@ async function connect() {
     });
 }
 
+let measurementMinute = 0;
+let measurementRequests = 0;
+app.post('/api/mx-inbox/checkout-measurement', express.json({ limit: '2kb' }), (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    if (req.get('origin') !== 'https://plusmen.shop') return res.status(403).end();
+    const minute = Math.floor(Date.now() / 60000);
+    if (minute !== measurementMinute) { measurementMinute = minute; measurementRequests = 0; }
+    if (measurementRequests >= 180) return res.status(429).end();
+    measurementRequests += 1;
+    const record = recordMxMetaCheckout(metaJournal, req.body);
+    if (!record) return res.status(422).end();
+    res.status(202).end();
+    void deliverMeta().catch(() => console.error('MX: falha na fila Meta'));
+});
+
 app.use('/api/mx-inbox', async (req, res, next) => {
     res.set('Cache-Control', 'no-store');
     const authorization = req.get('authorization') || '';
@@ -332,9 +353,13 @@ app.post('/api/mx-inbox/customers', (req, res) => {
     if (!result) return res.status(400).json({ error: 'Informe um nome, um celular mexicano válido e, se houver, uma referência TKEC válida.' });
     res.status(result.created ? 201 : 200).json(result);
 });
-app.get('/api/mx-inbox/orders', (req, res) => res.json(listMxDropiOrders(journal).map((order) => ({ ...order,
-    browserFallbackTotal: mxDropiApprovedBrowserFallback(order, order.reference, authorizedDropiBrowserReference)
-}))));
+app.get('/api/mx-inbox/orders', (req, res) => res.json(listMxDropiOrders(journal).map((order) => {
+    const sale = metaJournal.get(`mx-meta:Purchase:${order.reference}`);
+    return { ...order,
+        browserFallbackTotal: mxDropiApprovedBrowserFallback(order, order.reference, authorizedDropiBrowserReference),
+        metaSale: sale && { state: sale.state, value: sale.value }
+    };
+})));
 app.get('/api/mx-inbox/orders/dropi-status', (req, res) => res.json({
     configured: Boolean(dropiBrowser?.hasSession() || dropiKey), browserAvailable: Boolean(dropiBrowser)
 }));
@@ -344,6 +369,13 @@ app.post('/api/mx-inbox/orders/dropi-connect', async (req, res) => {
     res.status(result.status || 200).json(result);
 });
 const matchesMxOrderProfile = (row) => mxDropiOrderMatchesProfile(row, journal, postalCatalog, dropiProducts);
+app.post('/api/mx-inbox/orders/:reference/confirm-sale', (req, res) => {
+    const result = confirmMxMetaSale({ orders: journal, events: metaJournal, reference: req.params.reference,
+        preparedAt: req.body?.preparedAt, value: req.body?.value, matchesProfile: matchesMxOrderProfile,
+        getFallback: (order, reference) => mxDropiApprovedBrowserFallback(order, reference, authorizedDropiBrowserReference) });
+    res.status(result.status || 200).json(result);
+    if (result.state === 'queued') void deliverMeta().catch(() => console.error('MX: falha na fila Meta'));
+});
 app.post('/api/mx-inbox/orders/:reference/approve', (req, res) => {
     const result = approveMxDropiOrder({ journal, reference: req.params.reference, preparedAt: req.body?.preparedAt,
         matchesProfile: matchesMxOrderProfile });
@@ -352,6 +384,7 @@ app.post('/api/mx-inbox/orders/:reference/approve', (req, res) => {
 app.post('/api/mx-inbox/orders/:reference/send-dropi', async (req, res) => {
     const result = await sendMxDropiOrder({ journal, reference: req.params.reference, preparedAt: req.body?.preparedAt,
         key: dropiKey, browser: dropiBrowser?.hasSession() ? dropiBrowser : null,
+        readConfirmedValue: () => metaJournal.get(`mx-meta:Purchase:${req.params.reference}`)?.value,
         authorizedReference: authorizedDropiBrowserReference, matchesProfile: matchesMxOrderProfile });
     res.status(result.status || 200).json(result);
 });
@@ -366,6 +399,11 @@ app.post('/api/mx-inbox/orders/:phone', (req, res) => {
     if (error) return res.status(422).json({ error });
     const id = `mx-order:${phone}`;
     const prior = journal.get(id);
+    const confirmed = prior && metaJournal.get(`mx-meta:Purchase:${prior.reference}`);
+    if (confirmed && (prior.mxOrder.total !== order.total
+        || prior.mxOrder.productId !== order.productId || prior.mxOrder.quantity !== order.quantity)) {
+        return res.status(409).json({ error: 'Este pedido já tem venda confirmada com outro produto, quantidade ou valor.' });
+    }
     if (prior?.dropi && prior.dropi.state !== 'accepted') {
         return res.status(409).json({ error: 'Confira o último envio deste pedido na Dropi antes de preparar outro.' });
     }

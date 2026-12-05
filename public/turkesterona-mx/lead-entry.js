@@ -7,12 +7,20 @@ const player = document.querySelector('#vid-6b11b741e9f9000bd87b4d01');
 const playerSection = document.querySelector('#vsl');
 const form = document.querySelector('#lead-form');
 const showOffer = document.querySelector('#show-lead-form');
+const measure = document.querySelector('#ad-measurement');
+const measureButton = document.querySelector('#allow-measurement');
+const fbclid = new URLSearchParams(location.search).get('fbclid');
+const landedAt = Date.now();
+let openedAt;
+let reference;
 
 const showForm = () => {
   if (!form.hidden) return;
   playerSection.remove();
   showOffer.hidden = true;
   form.hidden = false;
+  openedAt = Date.now();
+  if (measure && /^[A-Za-z0-9_-]{10,512}$/.test(fbclid || '')) measure.hidden = false;
   document.querySelector('#lead-title').focus();
 };
 
@@ -23,7 +31,20 @@ player.addEventListener('player:ready', () => {
   player.onTime?.(offerAtSeconds, () => { if (form.hidden) showOffer.hidden = false; }, { once: true });
 }, { once: true });
 
-let reference;
+measureButton?.addEventListener('click', async () => {
+  measureButton.disabled = true;
+  try {
+    reference ||= `TKMX-${crypto.randomUUID()}`;
+    const response = await fetch('./measurement', { method: 'POST', keepalive: true,
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reference, openedAt, landedAt, fbclid, consent: true }) });
+    if (!response.ok) throw new Error('No se pudo registrar');
+    measureButton.textContent = 'Medición permitida';
+  } catch {
+    measureButton.disabled = false;
+    measureButton.textContent = 'Reintentar medición';
+  }
+});
+
 form.addEventListener('submit', (event) => {
   event.preventDefault();
   const data = new FormData(form);
