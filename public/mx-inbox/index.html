@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex,nofollow">
     <title>Vitalismen | Atendimento México</title>
-    <link rel="stylesheet" href="./inbox.css?v=9">
-    <script defer src="./inbox.js?v=12"></script>
+    <link rel="stylesheet" href="./inbox.css?v=13">
+    <script defer src="./inbox.js?v=13"></script>
 </head>
 <body>
     <header class="panel-header">
@@ -50,9 +50,8 @@
                 <form id="reply" hidden>
                     <details id="quick-actions">
                         <summary>Funil</summary>
-                        <div>
+                        <div class="funnel-actions" role="group" aria-label="Atalhos do funil">
                             <button type="button" id="preview-opening">Ver sequência</button>
-                            <button type="button" id="send-opening" hidden>Enviar abertura</button>
                             <button type="button" id="welcome">Boas-vindas</button>
                             <button type="button" id="offer">Preços</button>
                             <button type="button" id="next-proof">Próximo testemunho</button>
@@ -65,6 +64,19 @@
                     <textarea id="text" rows="2" placeholder="Digite a resposta ao cliente" maxlength="4000" required></textarea>
                     <button id="send" class="primary" type="submit">Enviar</button>
                 </form>
+                <section id="funnel-quick" aria-labelledby="funnel-quick-title">
+                    <strong id="funnel-quick-title">Funil rápido</strong>
+                    <p id="opening-empty">Selecione um cliente.</p>
+                    <div id="opening-block" hidden>
+                        <ol aria-label="Minutagem aproximada da abertura">
+                            <li>Saudação <span>Agora</span></li>
+                            <li>Prova social <span data-opening-delay="1"></span></li>
+                            <li>Frasco <span data-opening-delay="2"></span></li>
+                            <li>Preços <span data-opening-delay="3"></span></li>
+                        </ol>
+                        <button id="send-opening" class="primary" type="button">Enviar abertura completa</button>
+                    </div>
+                </section>
                 <p id="feedback" role="status"></p>
             </article>
             <aside id="customer-panel" class="customer-panel" hidden>

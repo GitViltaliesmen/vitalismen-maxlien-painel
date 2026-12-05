@@ -209,6 +209,9 @@ function openChat(phone, name, initials = name.slice(0, 2).toUpperCase()) {
     el('dropi-panel').open = false;
     el('dropi-use-reserve').open = false;
     el('quick-actions').open = false;
+    el('opening-block').hidden = true;
+    el('opening-empty').hidden = false;
+    el('opening-empty').textContent = 'Carregando ficha…';
     setProfileOpen(true);
     el('profile-empty').hidden = false;
     el('text').value = '';
@@ -277,8 +280,11 @@ function showProfile(result, phone) {
     el('profile-origin').textContent = customer.sourceReference ? `Origen registrado · ${customer.sourceReference}` : 'Cadastro manual';
     el('automation').hidden = phone !== qaPhone || !customer.hasInbound;
     el('automation').textContent = customer.automation === 'auto' ? 'Assumir atendimento' : 'Liberar auto QA';
-    el('send-opening').hidden = !customer.hasInbound || (phone === qaPhone && !customer.reference);
-    el('send-opening').textContent = phone === qaPhone ? 'Enviar simulação ao 8637' : 'Enviar abertura';
+    const canOpen = phone === qaPhone ? Boolean(customer.reference) : customer.hasInbound || customer.manualEntry;
+    el('opening-block').hidden = !canOpen;
+    el('opening-empty').hidden = canOpen;
+    el('opening-empty').textContent = 'Aguardando uma conversa elegível.';
+    el('send-opening').textContent = phone === qaPhone ? 'Simulação 8637' : 'Enviar abertura completa';
     el('reply').hidden = !customer.hasRecord;
     updateComposer();
     clearPostalResults();
@@ -489,7 +495,7 @@ el('send-opening').addEventListener('click', async () => {
         const result = await request(`/chats/${phone}/${endpoint}`, {});
         if (selected === phone) {
             const messages = {
-                running: 'Abertura em andamento. Confira os itens conforme aparecem na conversa.',
+                running: 'Abertura iniciada. Os itens aparecem na conversa conforme saem.',
                 complete: 'A abertura desta conversa já foi registrada.',
                 interrupted: 'A abertura foi interrompida. Continue pelo atendimento.',
                 stopped: 'A abertura parou antes de terminar. Confira as mensagens na conversa.',
@@ -516,6 +522,12 @@ async function refresh() {
         qaOnly = status.qaOnly;
         availableMedia = status.media || [];
         privateProofFiles = new Set(status.privateProofFiles || []);
+        if (Number.isFinite(status.welcomeGapSeconds)) {
+            for (const time of document.querySelectorAll('[data-opening-delay]')) {
+                const label = `~${Number(time.dataset.openingDelay) * status.welcomeGapSeconds} s`;
+                if (time.textContent !== label) time.textContent = label;
+            }
+        }
         el('status').textContent = `${statusLabels[connection] || 'Status indisponível.'}${connection === 'connected' && qaOnly ? ' Respostas pelo painel liberadas para QA.' : ''}`;
         el('connect').hidden = !needsRelink() && !['unlinked', 'disconnected'].includes(connection);
         el('connect').textContent = needsRelink() ? 'Gerar novo QR para o final 8416' : 'Conectar WhatsApp final 8416';

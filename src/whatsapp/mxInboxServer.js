@@ -6,7 +6,7 @@ import pino from 'pino';
 import QRCode from 'qrcode';
 import { Browsers, fetchLatestBaileysVersion, makeWASocket, normalizeMessageContent, useMultiFileAuthState } from '@whiskeysockets/baileys';
 import { archiveMxDevice, createMxInboundCapture, createMxJournal, listMxChats, markMxChatRead, MX_OWNER, MX_QA, MX_QA_LEGACY, mxConnectionAfterClose, mxDeviceOwner, mxPhone } from './mxInbox.js';
-import { buildMxOffer, buildMxWelcome, deliverMxWelcome, isFreshMxCheckout, MX_HOW_TO_USE, MX_PROOF_KEYS, mxCustomerChanges, mxCustomerProfile, mxOpeningId, mxOpeningReply, mxWelcomePlan, nextMxProof, readMxCheckout, registerMxManualCustomer, runMxWelcome } from './mxCustomerWorkflow.js';
+import { buildMxOffer, buildMxWelcome, deliverMxWelcome, isFreshMxCheckout, MX_HOW_TO_USE, MX_PROOF_KEYS, MX_WELCOME_GAP_MS, mxCustomerChanges, mxCustomerProfile, mxOpeningId, mxOpeningReply, mxWelcomePlan, nextMxProof, readMxCheckout, registerMxManualCustomer, runMxWelcome } from './mxCustomerWorkflow.js';
 
 const dataDir = process.env.MX_INBOX_STATE_DIR;
 if (!dataDir) throw new Error('MX_INBOX_STATE_DIR ausente');
@@ -56,6 +56,11 @@ const welcomeReady = [...MX_PROOF_KEYS, 'bottle'].every((key) => media.some((ass
 const available = (client) => Boolean(client && client === socket && connection === 'connected');
 const lastInbound = (phone) => journal.all().findLast((item) => item.phone === phone && item.direction === 'in');
 const openingRuns = new Map();
+
+async function lookupManualAddress(client, phone) {
+    const peers = await client.onWhatsApp(phone, `521${phone.slice(2)}`);
+    return peers?.find(({ exists, jid }) => exists && mxDeviceOwner(jid) && mxPhone(jid) === phone)?.jid;
+}
 
 function profileResponse(phone) {
     const customer = mxCustomerProfile(journal, phone);
@@ -246,7 +251,7 @@ app.get('/api/mx-inbox/status', async (req, res) => {
     const image = pairing ? await QRCode.toDataURL(pairing).catch(() => '') : '';
     res.json({ connection, qaOnly, autoCheckout, qr: pairing && qr === pairing ? image : '',
         media: media.map(({ key, label, text }) => ({ key, label: label || text })),
-        privateProofFiles: [...privateProofs.keys()] });
+        privateProofFiles: [...privateProofs.keys()], welcomeGapSeconds: MX_WELCOME_GAP_MS / 1000 });
 });
 app.get('/api/mx-inbox/proof-images/:file', (req, res) => {
     const image = privateProofs.get(req.params.file);
@@ -332,27 +337,44 @@ app.get('/api/mx-inbox/chats/:phone/opening', (req, res) => {
     const steps = mxWelcomePlan({ journal, record, media }).map(({ key, text, label }) => ({ key, label, text }));
     res.json({ steps, nextProof: nextMxProof(journal, phone, media)?.key || '' });
 });
-function sendOpening(req, res, qaRequest = false) {
+async function sendOpening(req, res, qaRequest = false) {
     const phone = mxPhone(req.params.phone);
     if (!phone || ((qaRequest || qaOnly) && phone !== MX_QA)) {
         return res.status(403).json({ error: 'Envio pelo painel disponível somente para QA nesta etapa.' });
     }
-    const record = qaRequest ? journal.all().findLast((item) => item.phone === MX_QA && item.direction === 'in' && readMxCheckout(item.body))
+    let record = qaRequest ? journal.all().findLast((item) => item.phone === MX_QA && item.direction === 'in' && readMxCheckout(item.body))
         : lastInbound(phone);
-    if (!record) return res.status(409).json({ error: 'A abertura completa requer uma mensagem recebida neste WhatsApp.' });
-    if (!available(socket) || !welcomeReady) return res.status(503).json({ error: 'WhatsApp ou mídias de abertura indisponíveis.' });
+    if (!record && (qaRequest || !mxCustomerProfile(journal, phone).manualEntry)) {
+        return res.status(409).json({ error: 'A abertura requer uma conversa recebida ou um cliente mexicano cadastrado.' });
+    }
+    const client = socket;
+    if (!available(client) || !welcomeReady) return res.status(503).json({ error: 'WhatsApp ou mídias de abertura indisponíveis.' });
     if (openingRuns.has(phone)) return res.json({ state: 'running' });
     const previous = journal.get(mxOpeningId(phone, qaRequest));
     if (previous || (!qaRequest && journal.get(`welcome:${phone}:welcome`))) {
         return res.json({ state: previous?.state === 'running' ? 'stopped' : previous?.state || 'legacy' });
     }
+    if (!record) {
+        let address;
+        try {
+            address = await lookupManualAddress(client, phone);
+        } catch {
+            return res.status(503).json({ error: 'A consulta do destinatário no WhatsApp está indisponível.' });
+        }
+        if (!available(client)) return res.status(503).json({ error: 'Conecte o WhatsApp mexicano.' });
+        record = lastInbound(phone);
+        if (!record && !address) return res.status(422).json({ error: 'O WhatsApp não confirmou esse número mexicano.' });
+        record ||= { id: `manual-opening:${randomUUID()}`, phone, address, at: Date.now() };
+    }
+    let started;
     if (qaRequest) {
         const sampled = {
             ...record, id: `qa-cadence-v10:${randomUUID()}`, at: Date.now(),
             body: record.body.replace(readMxCheckout(record.body).reference, `TKMX-${randomUUID()}`)
         };
-        startOpening(sampled, true, true);
-    } else startOpening(record, false);
+        started = startOpening(sampled, true, true);
+    } else started = startOpening(record, false);
+    if (!started) return res.json({ state: openingRuns.has(phone) ? 'running' : 'legacy' });
     res.status(202).json({ state: 'running' });
 }
 app.post('/api/mx-inbox/chats/:phone/qa-welcome', (req, res) => sendOpening(req, res, true));
@@ -378,8 +400,7 @@ app.post('/api/mx-inbox/chats/:phone', async (req, res) => {
     let address = inbound?.address;
     if (!address) {
         try {
-            const peers = await client.onWhatsApp(phone, `521${phone.slice(2)}`);
-            address = peers?.find(({ exists, jid }) => exists && mxDeviceOwner(jid) && mxPhone(jid) === phone)?.jid;
+            address = await lookupManualAddress(client, phone);
         } catch {
             return res.status(503).json({ error: 'A consulta do destinatário no WhatsApp está indisponível.' });
         }
