@@ -3,8 +3,10 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const origin = 'https://app.dropi.mx';
+const authOrigin = 'https://api-v2.dropi.mx/bff/auth/core';
 const timeout = 9000;
 const clean = (value) => String(value || '').trim().normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+const account = (value) => String(value || '').trim().toLowerCase();
 const statePath = (directory) => join(directory, 'dropi-mx-browser.json');
 const authPage = ({ pathname }) => /^\/auth\//.test(pathname);
 const cy = (parent, key) => parent.locator(`[data-cy="${key}"]`);
@@ -12,6 +14,7 @@ const cy = (parent, key) => parent.locator(`[data-cy="${key}"]`);
 const feedback = {
     auth: 'A sessão da Dropi México precisa de login válido.',
     otp: 'A Dropi México solicitou verificação. Confira a configuração do autenticador.',
+    emailOtp: 'A Dropi México solicitou um código por e-mail para autorizar este dispositivo.',
     destination: 'A Dropi não encontrou o estado ou município informado.',
     phone: 'Confira o telefone mexicano antes de enviar.',
     price: 'O formulário da Dropi não manteve o valor aprovado. Confira o total antes de enviar.',
@@ -52,16 +55,61 @@ function saveSession(context, file) {
     });
 }
 
+export function validateMxDropiLogin(result, email, now = Date.now()) {
+    if (result?.is_successful !== true) return null;
+    const login = result.data;
+    const identity = login?.objects;
+    if (!account(email) || !identity?.id || ![identity.email, identity.username].some((value) => account(value) === account(email))) return null;
+    try {
+        const parts = login.token.split('.');
+        if (parts.length !== 3) return null;
+        const claims = JSON.parse(Buffer.from(parts[1], 'base64url'));
+        if (claims.token_type !== 'DROPI' || claims.aud !== 'DROPI' || !(Number(claims.exp) * 1000 > now)) return null;
+        return { ...login, isSuccess: true };
+    } catch { return null; }
+}
+
+async function completeMxDropiLogin(page, before, credentials) {
+    if (!before?.ok() || new URL(page.url()).origin !== origin) fail('auth');
+    const details = await before.json();
+    if (details.is_successful !== true) fail('auth');
+    if (details.data?.login_otp) fail('emailOtp');
+    const request = before.request();
+    const payload = request.postDataJSON();
+    if (account(payload?.email) !== account(credentials.email) || payload?.password !== credentials.password) fail('auth');
+    const captcha = await request.headerValue('x-captcha-token');
+    const result = await page.evaluate(async ({ endpoint, body, captchaHeader }) => {
+        const response = await fetch(endpoint, { method: 'POST', redirect: 'error',
+            headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...(captchaHeader && { 'x-captcha-token': captchaHeader }) },
+            body: JSON.stringify(body), signal: AbortSignal.timeout(7000) });
+        return response.ok ? response.json() : null;
+    }, { endpoint: `${authOrigin}/login`, body: { ...payload, otp: credentials.totpSecret ? mxDropiTotp(credentials.totpSecret) : null }, captchaHeader: captcha });
+    const session = validateMxDropiLogin(result, credentials.email);
+    if (!session) fail('auth');
+    await page.evaluate((value) => {
+        const set = (key, data) => localStorage.setItem(key, JSON.stringify(data));
+        set('DROPI_token', value.token);
+        set('DROPI_LoginResult', value);
+        set('DROPI_configurations', value.configurations || []);
+        set('DROPI_plans', value.plans || []);
+        set('DROPI_distribution_companies', value.distribution_companies || []);
+        set('email_verified', Boolean(value.objects.email_account_verified));
+    }, session);
+}
+
 async function mxBrowserLogin(page, credentials) {
     if (!authPage(new URL(page.url()))) return;
     if (new URL(page.url()).origin !== origin || !credentials.email || !credentials.password) fail('auth');
     await page.locator('input[type=email], input[name=email], input[formcontrolname=email]').first().fill(credentials.email);
     await page.locator('input[type=password]').fill(credentials.password);
+    const preflight = page.waitForResponse((response) => response.url() === `${authOrigin}/beforeLoginUnknownDevice`
+        && response.request().method() === 'POST', { timeout }).catch(() => null);
     await page.getByRole('button', { name: /^(Ingresar|Entrar|Iniciar sesi[oó]n|Login|Sign in|Log in)$/i }).first().click();
     const otp = page.locator('input[autocomplete=one-time-code], input[name=code], input[formcontrolname=code], input[inputmode=numeric]').filter({ visible: true });
     const signedIn = () => page.waitForURL((url) => url.origin === origin && url.pathname.startsWith('/dashboard/'), { timeout });
-    await Promise.any([signedIn(), otp.first().waitFor({ timeout })]).catch(() => fail('auth'));
+    await Promise.any([signedIn(), otp.first().waitFor({ timeout })]).catch(() => undefined);
     if (!authPage(new URL(page.url()))) return;
+    if (!await otp.count()) return completeMxDropiLogin(page, await preflight, credentials);
     if (!credentials.totpSecret) fail('otp');
     const code = mxDropiTotp(credentials.totpSecret);
     if (await otp.count() === 6) {

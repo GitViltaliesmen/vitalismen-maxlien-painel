@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chromium } from 'playwright';
-import { mxDropiBrowserReceipt, mxDropiTotp, prepareMxDropiBrowserForm } from '../src/whatsapp/mxDropiBrowser.js';
+import { mxDropiBrowserReceipt, mxDropiTotp, prepareMxDropiBrowserForm, validateMxDropiLogin } from '../src/whatsapp/mxDropiBrowser.js';
 import { mxDropiApprovedBrowserFallback, sendMxDropiOrder } from '../src/whatsapp/mxDropiDispatch.js';
 
 const order = { country: 'MX', payment: 'cod', name: 'Cliente Fictício', phone: '528100000000', address: 'Calle de Prueba 100',
@@ -55,6 +55,18 @@ test('autenticador usa TOTP padrão e recibo exige um ID de pedido inequívoco',
     assert.equal(mxDropiBrowserReceipt({ order_id: 42, order: { id: 43 } }), null);
     assert.equal(mxDropiBrowserReceipt({ order_id: 42, isSuccess: false }), null);
     assert.equal(mxDropiBrowserReceipt({ id: 32712 }), null);
+});
+
+test('sessão só aceita autenticação concluída e na conta mexicana configurada', () => {
+    const now = 1000000;
+    const email = 'conta-de-teste@example.test';
+    const token = (claims) => `fixture.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.fixture`;
+    const claims = { exp: 2000, aud: 'DROPI', token_type: 'DROPI' };
+    const result = { is_successful: true, data: { token: token(claims), objects: { id: 1, email } } };
+    assert.equal(validateMxDropiLogin(result, email, now)?.token, result.data.token);
+    assert.equal(validateMxDropiLogin(result, 'outra@example.test', now), null);
+    assert.equal(validateMxDropiLogin(result, email, 3000000), null);
+    assert.equal(validateMxDropiLogin({ ...result, data: { ...result.data, token: token({ ...claims, token_type: '2FA' }) } }, email, now), null);
 });
 
 test('pedido pelo navegador só é registrado após o clique e não repete tentativa sem recibo', async () => {
