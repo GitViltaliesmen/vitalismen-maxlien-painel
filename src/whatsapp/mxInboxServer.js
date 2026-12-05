@@ -28,6 +28,7 @@ let connection = existsSync(blockFile) ? readFileSync(blockFile, 'utf8') : 'unli
 let qr = '';
 let retry;
 let retryCount = 0;
+let lastBadSessionRetryAt = -Infinity;
 let savedCredentials = Promise.resolve();
 const blockedStates = new Set(['logged_out', 'link_refused', 'conflict', 'unexpected_number']);
 const postalCatalog = JSON.parse(readFileSync(new URL('./postal-catalog.json', import.meta.url), 'utf8'));
@@ -205,13 +206,21 @@ async function connect() {
         if (update.connection === 'close') {
             qr = '';
             socket = undefined;
-            const reason = update.lastDisconnect?.error?.output?.statusCode;
-            const next = mxConnectionAfterClose(reason, pairedOwner());
+            const failure = update.lastDisconnect?.error;
+            const reason = failure?.output?.statusCode;
+            const now = performance.now();
+            const next = mxConnectionAfterClose(reason, pairedOwner(), now - lastBadSessionRetryAt);
             const canReconnect = next === 'reconnecting' && retryCount < 3;
+            if (reason === 500) {
+                const source = /^Stream Errored\b/.test(failure?.message || '') ? 'stream' : 'connection';
+                console.info('MX session error 500', source, canReconnect ? 'retry_scheduled' : 'retry_stopped');
+            }
             setConnection(next === 'reconnecting' && !canReconnect ? 'disconnected' : next, reason);
             if (canReconnect) {
                 retryCount += 1;
-                retry = setTimeout(() => void connect(), 3000 * retryCount);
+                if (reason === 500) lastBadSessionRetryAt = now;
+                const delay = reason === 500 ? 10_000 : 3000 * retryCount;
+                retry = setTimeout(() => void connect(), delay);
             }
         }
     });

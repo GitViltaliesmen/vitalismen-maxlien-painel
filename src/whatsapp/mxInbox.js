@@ -10,11 +10,16 @@ export function mxDeviceOwner(jid) {
     return /^([0-9]+)(?::[0-9]+)?@s\.whatsapp\.net$/.exec(jid || '')?.[1] || '';
 }
 
-export function mxConnectionAfterClose(reason, owner) {
-    if (reason === 401 || reason === 500) return 'logged_out';
+const badSessionRetryIntervalMs = 15 * 60 * 1000;
+
+export function mxConnectionAfterClose(reason, owner, elapsedSinceBadSessionRetryMs = Infinity) {
+    if (reason === 401) return 'logged_out';
     if (reason === 403 || reason === 411) return 'link_refused';
     if (reason === 440) return 'conflict';
-    if ([408, 428, 503, 515].includes(reason) && owner === MX_OWNER) return 'reconnecting';
+    if (owner !== MX_OWNER) return 'disconnected';
+    // Baileys also uses 500 when the stream does not identify a reason.
+    if (reason === 500 && elapsedSinceBadSessionRetryMs >= badSessionRetryIntervalMs) return 'reconnecting';
+    if ([408, 428, 503, 515].includes(reason)) return 'reconnecting';
     return 'disconnected';
 }
 

@@ -22,6 +22,18 @@ test('retoma o vínculo após o QR quando a identidade é 8416, sem depender de 
     assert.equal(mxConnectionAfterClose(403, owner), 'link_refused');
 });
 
+test('tenta recuperar o código 500 sem registrar logout nem repetir em sequência', () => {
+    const cooldown = 15 * 60 * 1000;
+    assert.equal(mxConnectionAfterClose(500, MX_OWNER), 'reconnecting');
+    assert.equal(mxConnectionAfterClose(500, MX_OWNER, 0), 'disconnected');
+    assert.equal(mxConnectionAfterClose(500, MX_OWNER, cooldown - 1), 'disconnected');
+    assert.equal(mxConnectionAfterClose(500, MX_OWNER, cooldown), 'reconnecting');
+    assert.equal(mxConnectionAfterClose(500, ''), 'disconnected');
+    assert.equal(mxConnectionAfterClose(408, MX_OWNER, 0), 'reconnecting');
+    assert.equal(mxConnectionAfterClose(401, MX_OWNER, cooldown), 'logged_out');
+    assert.equal(mxConnectionAfterClose(440, MX_OWNER, cooldown), 'conflict');
+});
+
 test('arquiva apenas o estado do aparelho MX e mantém o histórico', (t) => {
     const folder = mkdtempSync(join(tmpdir(), 'mx-relink-test-'));
     t.after(() => rmSync(folder, { recursive: true, force: true }));
