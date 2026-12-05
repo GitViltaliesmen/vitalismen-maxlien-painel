@@ -25,3 +25,16 @@
 - Na conta LATAM GIRAUP Dólar (`1118807690580190`) do portfólio Manuela Santos 1, a tabela de 26 campanhas apresentou `PLUSMEN | Turkesterona EC | Vendas | 40+`. Nenhuma campanha identificada como Turkesterone México apareceu na tabela examinada.
 - O seletor autenticado do Gerenciador de Eventos nessa conta ofereceu `PLUSMEN | TURKESTERONA EC` (`3807976662674915`) e `MANUELA_SANTOS_LATAM_EC` (`28298613626504767`). Essas fontes não comprovam configuração para o México. O formulário para `PLUSMEN | TURKESTERONA MX` foi preenchido com a categoria **Saúde e bem-estar - outro**. O botão **Criar** exige aceite dos Termos das Ferramentas Comerciais da Meta, pendente de autorização específica.
 - Revisar quais eventos e parâmetros o dataset permite antes de integrar. Usar somente o conjunto mexicano aprovado, limitar os dados a campos permitidos e verificar a recepção com **Eventos de teste**. Nenhum anúncio ou orçamento foi alterado nessa conferência.
+
+### Contas designadas por país no portfólio Manuela Santos 1
+
+| País | Conta de anúncios | ID |
+| --- | --- | --- |
+| México | LATAM \| GIRAUP \| MX \| USD | 1118807690580190 |
+| Equador | GIRA21X \| ECUADOR \| DIGITAL \| USD | 1068995969491085 |
+| Colômbia | LATAM \| COLOMBIA \| USD \| VENTAS | 1088255310505694 |
+
+- O nome da conta MX foi alterado e conferido nas configurações e no Gerenciador de Anúncios. As outras duas contas já estavam identificadas pelo país. Os nomes são identificação operacional e não alteram segmentação, histórico ou moeda.
+- A campanha `PLUSMEN | Turkesterona EC | Vendas | 40+` constava como desativada na conta MX. A exportação de configuração selecionada gerou só o cabeçalho e a Meta informou que anúncios com vários textos, idiomas ou descrições de link não podiam ser exportados. A conta Equador, com 3 campanhas desativadas, não tinha a campanha Turkesterona EC.
+- Entre os ativos conectados, `PLUSMEN | TURKESTERONA EC` estava apenas na conta MX. `MANUELA_SANTOS_LATAM_EC` estava nas contas MX e Equador. A adição da conta Equador ao dataset específico da oferta foi preparada, aguardando autorização para conceder acesso. A remoção dos vínculos antigos depende da verificação do destino e das referências das campanhas e dos rascunhos.
+- O dataset colombiano que recebe eventos (`1100892582698669`) tem somente a conta Colômbia como ativo conectado. A segunda fonte homônima (`1809061474143958`) não mostra eventos nem ativos conectados. Nenhuma das duas foi alterada. Nesta etapa não se publicou nem se ativou campanha.
