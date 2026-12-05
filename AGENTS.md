@@ -23,6 +23,7 @@ Na rota pública da Turkesterona, o smartphone inicia apenas com o player. Aos 3
 
 - Preservar um endereço por oferta. Nos destinos de anúncio `/turkesterona-ec/anuncio/` e `/turkesterona-mx/`, o celular monta a VSL do VTurb. Computador e tablet exibem a apresentação informativa do mesmo produto e país, com botão de consulta pelo WhatsApp. A oferta, a prévia e o destino devem identificar o mesmo produto em qualquer dispositivo.
 - Carregar o player e os recursos VTurb exclusivamente no perfil de celular. Usar o tamanho da tela e o tipo de interação do dispositivo como regra de layout, sem critérios de origem, plataforma, cabeçalho de robô ou revisão do anúncio. O player fica inerte nos outros perfis.
+- Tratar recargas e visitas repetidas por computador ou tablet como acessos normais à página informativa. Manter o CTA acessível nesses dispositivos, inclusive em redes onde celular e computador compartilham IP.
 - Ao trocar o embed, preservar os segundos aprovados do CTA (37:00 EC e 36:00 MX), o número de WhatsApp de cada país, o formulário e a medição opcional na rota de anúncio. Antes e depois de publicar, testar celular, tablet e computador, inclusive o clique no CTA informativo. Exigir ausência de requisições ao VTurb fora do perfil de celular.
 
 ## Regra maxima EC Maxlien — Tex Ultra / Nitrix / Vit Power
