@@ -3,6 +3,7 @@
 let mxOrders = [];
 let mxOrderDemo;
 let mxDropiConfigured = false;
+const mxBottleQuantity = (quantity) => `${quantity} ${quantity === 1 ? 'frasco' : 'frascos'}`;
 
 function mxOrderText(order) {
     return [
@@ -11,7 +12,7 @@ function mxOrderText(order) {
         order.email && `Correo: ${order.email}`,
         `Dirección: ${order.address}`, `Colonia: ${order.colonia}`,
         `Código postal: ${order.postalCode}`, `Municipio: ${order.city}`, `Estado: ${order.region}`,
-        `Turkesterone · ${order.quantity} frascos · SKU ${order.sku}`,
+        `Turkesterone · ${mxBottleQuantity(order.quantity)} · SKU ${order.sku}`,
         `Producto: ${order.productUrl}`,
         `Pago al recibir: MXN ${order.total}`
     ].filter(Boolean).join('\n');
@@ -27,7 +28,7 @@ function renderMxOrders() {
         const title = document.createElement('strong');
         title.textContent = `${order.name} · MXN ${order.total}`;
         const info = document.createElement('small');
-        info.textContent = `+${order.phone} · ${order.city}, ${order.region} · CP ${order.postalCode} · ${order.quantity} frascos · Dropi ${order.productId}`;
+        info.textContent = `+${order.phone} · ${order.city}, ${order.region} · CP ${order.postalCode} · ${mxBottleQuantity(order.quantity)} · Dropi ${order.productId}`;
         const state = document.createElement('small');
         state.textContent = order.dropiId ? `${order.reference} · Dropi #${order.dropiId}`
             : order.reference && order.state !== 'prepared' ? `${order.reference} · Consulte este envio na Dropi`
