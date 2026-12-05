@@ -68,13 +68,20 @@ export async function runMxWelcome({ journal, record, send, canSend, media, now 
     const age = now() - record.at;
     if (!checkout || !Number.isFinite(age) || age > 15 * 60_000 || age < -60_000
         || !canSend() || mxCustomerProfile(journal, record.phone).automation !== 'auto') return;
-    const name = mxCustomerProfile(journal, record.phone).name;
-    const steps = [{ key: 'welcome', text: buildMxWelcome(name) }, ...media];
+    return deliverMxWelcome({ journal, phone: record.phone, send, media,
+        canSend: () => canSend() && mxCustomerProfile(journal, record.phone).automation === 'auto' });
+}
+
+export async function deliverMxWelcome({ journal, phone, send, canSend, media }) {
+    const steps = [{ key: 'welcome', text: buildMxWelcome(mxCustomerProfile(journal, phone).name) }, ...media];
+    let accepted = 0;
     for (const step of steps) {
-        if (!canSend() || mxCustomerProfile(journal, record.phone).automation !== 'auto') return;
-        const id = `welcome:${record.phone}:${step.key}`;
+        if (!canSend()) break;
+        const id = `welcome:${phone}:${step.key}`;
         const previous = journal.get(id);
-        if (previous?.status === 'accepted') continue;
-        if (previous || (await send(id, step)).status !== 'accepted') return;
+        const outcome = previous || await send(id, step);
+        if (outcome.status !== 'accepted') break;
+        accepted += 1;
     }
+    return { accepted, total: steps.length };
 }

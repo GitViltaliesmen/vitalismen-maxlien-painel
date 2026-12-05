@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex,nofollow">
     <title>Vitalismen | Atendimento México</title>
-    <link rel="stylesheet" href="./inbox.css">
-    <script defer src="./inbox.js"></script>
+    <link rel="stylesheet" href="./inbox.css?v=8">
+    <script defer src="./inbox.js?v=8"></script>
 </head>
 <body>
     <header class="panel-header">
@@ -49,12 +49,14 @@
                                 <button type="button" id="welcome">Boas-vindas</button>
                                 <button type="button" id="usage">Modo de uso</button>
                                 <button type="button" id="media">Mídias</button>
+                                <button type="button" id="qa-welcome" hidden>Testar abertura no 8637</button>
                                 <button type="button" id="automation" hidden>Liberar auto QA</button>
                             </div>
                         </details>
                     </div>
                 </div>
                 <div id="conversation" aria-label="Mensagens"><p class="empty">Nenhuma conversa selecionada.</p></div>
+                <div id="attachment" hidden><span id="attachment-label"></span><button id="remove-attachment" type="button">Remover</button></div>
                 <form id="reply" hidden>
                     <label class="sr-only" for="text">Resposta</label>
                     <textarea id="text" rows="2" placeholder="Digite a resposta ao cliente" maxlength="4000" required></textarea>
@@ -78,11 +80,13 @@
                     </fieldset>
                     <fieldset><legend>Dirección de entrega</legend>
                         <div class="field-grid">
-                            <label>Código postal<input name="postalCode" type="text" inputmode="numeric" autocomplete="postal-code" maxlength="5" pattern="[0-9]{5}" placeholder="Ej. 06000"></label>
+                            <label>Código postal<input name="postalCode" type="text" inputmode="numeric" autocomplete="postal-code" maxlength="5" pattern="[0-9]{5}" placeholder="Ej. 06000" aria-describedby="postal-status"></label>
                             <label>Colonia<input name="colonia" maxlength="100"></label>
                             <label>Municipio o alcaldía<input name="city" maxlength="80" autocomplete="address-level2"></label>
                             <label>Estado<input name="region" maxlength="80" autocomplete="address-level1"></label>
                         </div>
+                        <label id="postal-options" hidden>Colonia del catálogo<select id="postal-matches"></select></label>
+                        <p id="postal-status" role="status"></p>
                         <label>Dirección completa<textarea name="address" rows="2" maxlength="240" autocomplete="street-address" placeholder="Calle, número y complemento"></textarea></label>
                     </fieldset>
                     <fieldset><legend>Forma de pago</legend>
@@ -129,11 +133,7 @@
     <dialog id="template-dialog" aria-labelledby="template-title">
         <h2 id="template-title"></h2>
         <textarea id="template-preview" rows="8" readonly aria-label="Texto em espanhol" hidden></textarea>
-        <div id="template-media" hidden>
-            <a href="./assets/intro.ogg" target="_blank" rel="noopener noreferrer">Áudio de apresentação</a>
-            <a href="./assets/proof.jpeg" target="_blank" rel="noopener noreferrer">Prova social</a>
-            <a href="./assets/bottle.png" target="_blank" rel="noopener noreferrer">Foto do produto Turkesterone</a>
-        </div>
+        <div id="template-media" hidden></div>
         <form class="dialog-actions" method="dialog"><button>Fechar</button></form>
     </dialog>
 </body>

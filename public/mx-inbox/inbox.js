@@ -32,6 +32,14 @@ let connectionsOpen = false;
 let dropiCatalogLoaded = false;
 let selectedMessages = [];
 let reading = false;
+let availableMedia = [];
+let attachment;
+let testingWelcome = false;
+let postalTimer;
+let postalMatches = [];
+let postalApplied = new Map();
+let postalLookup = 0;
+const postalField = el('profile').elements.namedItem('postalCode');
 const readCursors = new Map();
 const attachmentFiles = new Set(['intro.ogg', 'proof.jpeg', 'bottle.png']);
 const needsRelink = () => ['logged_out', 'unexpected_number'].includes(connection);
@@ -174,6 +182,9 @@ function openChat(phone, name, initials = name.slice(0, 2).toUpperCase()) {
     el('quick-actions').open = false;
     el('profile-empty').hidden = false;
     el('text').value = '';
+    setAttachment();
+    clearPostalResults();
+    postalApplied.clear();
     el('feedback').textContent = '';
     el('profile-feedback').textContent = '';
     renderChats();
@@ -236,7 +247,78 @@ function showProfile(result, phone) {
     el('profile-origin').textContent = customer.sourceReference ? `Origen registrado · ${customer.sourceReference}` : 'Cadastro manual';
     el('automation').hidden = phone !== qaPhone || !customer.hasInbound;
     el('automation').textContent = customer.automation === 'auto' ? 'Assumir atendimento' : 'Liberar auto QA';
+    el('qa-welcome').hidden = phone !== qaPhone || !customer.reference;
+    el('reply').hidden = !customer.hasRecord;
+    updateComposer();
+    clearPostalResults();
+    postalApplied.clear();
 }
+
+function clearPostalResults() {
+    clearTimeout(postalTimer);
+    postalLookup += 1;
+    postalMatches = [];
+    el('postal-options').hidden = true;
+    el('postal-matches').replaceChildren();
+    el('postal-status').textContent = '';
+}
+
+function fillPostal({ colonia, city, region }) {
+    const fields = el('profile').elements;
+    for (const [key, value] of Object.entries({ colonia, city, region })) {
+        if (!value) continue;
+        fields.namedItem(key).value = value;
+        postalApplied.set(key, value);
+    }
+}
+
+postalField.addEventListener('input', () => {
+    for (const [key, value] of postalApplied) {
+        const input = el('profile').elements.namedItem(key);
+        if (input.value === value) input.value = '';
+    }
+    postalApplied.clear();
+    clearPostalResults();
+    const code = postalField.value;
+    const phone = selected;
+    if (!/^\d{5}$/.test(code)) return;
+    el('postal-status').textContent = 'Consultando código postal…';
+    const lookup = postalLookup;
+    const current = () => selected === phone && postalField.value === code && lookup === postalLookup;
+    postalTimer = setTimeout(async () => {
+        try {
+            const matches = await request(`/postal-codes/${code}`);
+            if (!current()) return;
+            if (!matches.length) {
+                el('postal-status').textContent = 'Código postal no encontrado. Confirma el código o captura la dirección.';
+                return;
+            }
+            if (matches.length === 1) {
+                fillPostal(matches[0]);
+                el('postal-status').textContent = 'Código postal encontrado. Confirma la calle y el número.';
+                return;
+            }
+            postalMatches = matches;
+            const [first] = matches;
+            const common = Object.fromEntries(['city', 'region'].map((field) => [
+                field, matches.every((match) => match[field] === first[field]) ? first[field] : ''
+            ]));
+            fillPostal(common);
+            const picker = el('postal-matches');
+            picker.add(new Option('Selecciona la colonia', ''));
+            matches.forEach((match, i) => picker.add(new Option(`${match.colonia} · ${match.city}`, String(i))));
+            el('postal-options').hidden = false;
+            el('postal-status').textContent = 'Selecciona la colonia y confirma la calle y el número.';
+        } catch (error) {
+            if (current()) el('postal-status').textContent = error.message;
+        }
+    }, 250);
+});
+
+el('postal-matches').addEventListener('change', (event) => {
+    const match = postalMatches[event.currentTarget.value];
+    if (match) fillPostal(match);
+});
 
 async function loadDropiCatalog() {
     if (dropiCatalogLoaded) return;
@@ -295,6 +377,7 @@ for (const template of ['welcome', 'usage']) {
         el('quick-actions').open = false;
         const draft = profileData?.[template] || '';
         if (!el('reply').hidden) {
+            setAttachment();
             el('text').value = draft;
             el('text').focus();
         } else {
@@ -306,12 +389,57 @@ for (const template of ['welcome', 'usage']) {
         }
     });
 }
+function updateComposer() {
+    const enabled = connection === 'connected' && (!qaOnly || selected === qaPhone);
+    el('send').disabled = sending || !enabled;
+    el('text').placeholder = enabled ? 'Digite a resposta ao cliente'
+        : connection !== 'connected' ? 'WhatsApp desconectado. Você pode rascunhar a resposta.' : 'Envio disponível somente para QA.';
+}
+
+function setAttachment(item) {
+    attachment = item;
+    el('attachment').hidden = !item;
+    el('attachment-label').textContent = item?.label || '';
+    el('text').disabled = Boolean(item);
+    el('text').required = !item;
+}
+
+el('remove-attachment').addEventListener('click', () => setAttachment());
 el('media').addEventListener('click', () => {
     el('quick-actions').open = false;
     el('template-title').textContent = 'Mídias do funil Turkesterone';
     el('template-preview').hidden = true;
     el('template-media').hidden = false;
+    el('template-media').replaceChildren(...availableMedia.map((item) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = item.label;
+        button.addEventListener('click', () => {
+            setAttachment(item);
+            el('template-dialog').close();
+        });
+        return button;
+    }));
     el('template-dialog').showModal();
+});
+el('qa-welcome').addEventListener('click', async () => {
+    if (testingWelcome || selected !== qaPhone) return;
+    testingWelcome = true;
+    el('qa-welcome').disabled = true;
+    el('quick-actions').open = false;
+    try {
+        const result = await request(`/chats/${qaPhone}/qa-welcome`, {});
+        if (selected === qaPhone) {
+            const suffix = result.accepted === result.total ? ' Repetir o teste não reenvia os itens.' : ' Confira o WhatsApp antes de tentar novamente.';
+            el('feedback').textContent = `${result.accepted} de ${result.total} itens aceitos pelo dispositivo.${suffix}`;
+        }
+    } catch (error) {
+        if (selected === qaPhone) el('feedback').textContent = error.message;
+    } finally {
+        testingWelcome = false;
+        el('qa-welcome').disabled = false;
+        void refresh();
+    }
 });
 
 async function refresh() {
@@ -321,6 +449,7 @@ async function refresh() {
         const status = await request('/status');
         connection = status.connection;
         qaOnly = status.qaOnly;
+        availableMedia = status.media || [];
         el('status').textContent = `${statusLabels[connection] || 'Status indisponível.'}${connection === 'connected' && qaOnly ? ' Respostas pelo painel liberadas para QA.' : ''}`;
         el('connect').hidden = !needsRelink() && !['unlinked', 'disconnected'].includes(connection);
         el('connect').textContent = needsRelink() ? 'Gerar novo QR para o final 8416' : 'Conectar WhatsApp final 8416';
@@ -338,10 +467,10 @@ async function refresh() {
             renderMessages(messages, phone);
             if (selected === phone) {
                 const received = messages.some((item) => item.direction === 'in');
-                el('reply').hidden = !received || connection !== 'connected' || (qaOnly && phone !== qaPhone);
                 if (profilePhone !== phone || (received && !profileData?.customer.hasInbound)) {
                     showProfile(await request(`/chats/${phone}/profile`), phone);
                 }
+                updateComposer();
                 void markDisplayedRead();
             }
         }
@@ -369,21 +498,23 @@ el('connect').addEventListener('click', async () => {
 
 el('reply').addEventListener('submit', async (event) => {
     event.preventDefault();
-    if (sending || !selected) return;
+    if (sending || !selected || el('send').disabled) return;
     const phone = selected;
     sending = true;
     el('send').disabled = true;
     try {
-        const result = await request(`/chats/${phone}`, { text: el('text').value, requestId: crypto.randomUUID() });
+        const content = attachment ? { mediaKey: attachment.key } : { text: el('text').value };
+        const result = await request(`/chats/${phone}`, { ...content, requestId: crypto.randomUUID() });
         if (selected === phone) {
             el('feedback').textContent = result.status === 'accepted' ? 'Resposta aceita pelo dispositivo.' : 'Resultado incerto. Verifique no WhatsApp antes de tentar novamente.';
-            el('text').value = '';
+            if (attachment) setAttachment();
+            else el('text').value = '';
         }
     } catch (error) {
-        el('feedback').textContent = error.status ? error.message : 'Confirme no WhatsApp se a mensagem saiu antes de tentar novamente.';
+        if (selected === phone) el('feedback').textContent = error.status ? error.message : 'Confirme no WhatsApp se a mensagem saiu antes de tentar novamente.';
     } finally {
         sending = false;
-        el('send').disabled = false;
+        updateComposer();
         void refresh();
     }
 });

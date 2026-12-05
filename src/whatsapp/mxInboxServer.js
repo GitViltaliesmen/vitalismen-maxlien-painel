@@ -6,7 +6,7 @@ import pino from 'pino';
 import QRCode from 'qrcode';
 import { Browsers, fetchLatestBaileysVersion, makeWASocket, normalizeMessageContent, useMultiFileAuthState } from '@whiskeysockets/baileys';
 import { archiveMxDevice, createMxInboundCapture, createMxJournal, listMxChats, markMxChatRead, MX_OWNER, MX_QA, MX_QA_LEGACY, mxConnectionAfterClose, mxDeviceOwner, mxPhone } from './mxInbox.js';
-import { buildMxWelcome, MX_HOW_TO_USE, mxCustomerChanges, mxCustomerProfile, registerMxManualCustomer, runMxWelcome } from './mxCustomerWorkflow.js';
+import { buildMxWelcome, deliverMxWelcome, MX_HOW_TO_USE, mxCustomerChanges, mxCustomerProfile, readMxCheckout, registerMxManualCustomer, runMxWelcome } from './mxCustomerWorkflow.js';
 
 const dataDir = process.env.MX_INBOX_STATE_DIR;
 if (!dataDir) throw new Error('MX_INBOX_STATE_DIR ausente');
@@ -26,19 +26,30 @@ let retry;
 let retryCount = 0;
 let savedCredentials = Promise.resolve();
 const blockedStates = new Set(['logged_out', 'link_refused', 'conflict', 'unexpected_number']);
+const postalCatalog = JSON.parse(readFileSync(new URL('./postal-catalog.json', import.meta.url), 'utf8'));
+const proofCaption = 'Le compartimos un testimonio general de clientes de este sector. El producto utilizado no está identificado en este relato.';
 const assets = [
     { key: 'intro', file: 'intro.ogg', sha: '6fa23dcc51bd537f50d290a242274e463b29915217567cc56d2401b0b71b74b4', text: 'Audio de presentación' },
-    { key: 'proof', file: 'proof.jpeg', sha: '8c5ad2f65fcdba74c65492505f1b6718e960674c17c0ac826314a8ffc8ffa0d8', text: 'Le compartimos un testimonio general de clientes de este sector. El producto utilizado no está identificado en este relato.' },
-    { key: 'bottle', file: 'bottle.png', sha: 'e0446b5ff5618268090015271ff80e3ae71bafb1b9da1928c1b25810ba8721d0', text: 'Este es el frasco de Turkesterone México.' }
+    { key: 'proof', file: 'proof.jpeg', sha: '8c5ad2f65fcdba74c65492505f1b6718e960674c17c0ac826314a8ffc8ffa0d8', text: proofCaption, label: 'Testemunho geral 1' },
+    { key: 'bottle', file: 'bottle.png', sha: 'e0446b5ff5618268090015271ff80e3ae71bafb1b9da1928c1b25810ba8721d0', text: 'Este es el frasco de Turkesterone México.', label: 'Foto do frasco' },
+    { key: 'proof2', file: 'social_02.jpeg', sha: '1b3bde5a4b964388d481173a33e521d3585c39d210d3243e240afa3d3076c198', text: proofCaption, label: 'Testemunho geral 2' },
+    { key: 'proof3', file: 'social_03.jpeg', sha: '536415c729c071ad44fe5940875725c494b082fbbce35be635d061f078293fd8', text: proofCaption, label: 'Testemunho geral 3' },
+    { key: 'proof4', file: 'social_04.jpeg', sha: '0abf8c63a178137cbb880d6301bd37922e6fa64a301aba7cf20a367b60ceb788', text: proofCaption, label: 'Testemunho geral 4' },
+    { key: 'proofAudio', file: 'DEPOIMENTO_AUDIO_PRODUTO.ogg', sha: '1c274f0272f0012533d0fe52ee81bff041fed1634051d5ae2c85ddb66e432885', text: 'Audio de testimonio general', label: 'Áudio de testemunho geral' },
+    { key: 'proofVideo', file: 'prova_social_video_boquet.mp4', sha: '5e880dfefeb1694112f18eb84ee9e2f349b0c22a76a046e70cb8061986ac2fce', text: proofCaption, label: 'Vídeo de testemunho geral' }
 ];
 const media = assets.flatMap((asset) => {
     try {
         const bytes = readFileSync(new URL(`./assets/${asset.file}`, import.meta.url));
         if (createHash('sha256').update(bytes).digest('hex') !== asset.sha) return [];
-        const payload = asset.key === 'intro' ? { audio: bytes, mimetype: 'audio/ogg; codecs=opus', ptt: true } : { image: bytes, caption: asset.text };
+        let payload = { image: bytes, caption: asset.text };
+        if (asset.file.endsWith('.ogg')) payload = { audio: bytes, mimetype: 'audio/ogg; codecs=opus', ptt: true };
+        if (asset.file.endsWith('.mp4')) payload = { video: bytes, caption: asset.text, viewOnce: true };
         return [{ ...asset, payload }];
     } catch { return []; }
 });
+const welcomeMedia = media.filter(({ key }) => ['intro', 'proof', 'bottle'].includes(key));
+const available = (client) => Boolean(client && client === socket && connection === 'connected');
 
 async function sendRecorded(client, address, phone, id, step) {
     const existing = journal.get(id);
@@ -56,9 +67,8 @@ async function sendRecorded(client, address, phone, id, step) {
 
 function onMxMessage(record) {
     const client = socket;
-    const canSend = () => Boolean(client && socket === client && connection === 'connected'
-        && record.phone === MX_QA && media.length === assets.length);
-    void runMxWelcome({ journal, record, canSend, media,
+    const canSend = () => available(client) && record.phone === MX_QA && welcomeMedia.length === 3;
+    void runMxWelcome({ journal, record, canSend, media: welcomeMedia,
         send: (id, step) => sendRecorded(client, record.address, record.phone, id, step)
     }).catch(() => console.error('MX: falha no atendimento automático de QA'));
 }
@@ -190,7 +200,13 @@ app.use('/api/mx-inbox', express.json({ limit: '10kb' }));
 app.get('/api/mx-inbox/status', async (req, res) => {
     const pairing = qr;
     const image = pairing ? await QRCode.toDataURL(pairing).catch(() => '') : '';
-    res.json({ connection, qaOnly, qr: pairing && qr === pairing ? image : '' });
+    res.json({ connection, qaOnly, qr: pairing && qr === pairing ? image : '',
+        media: media.map(({ key, label, text }) => ({ key, label: label || text })) });
+});
+app.get('/api/mx-inbox/postal-codes/:code', (req, res) => {
+    const { code } = req.params;
+    if (!/^\d{5}$/.test(code)) return res.status(400).json({ error: 'Informe cinco dígitos.' });
+    res.json(postalCatalog[code] || []);
 });
 app.post('/api/mx-inbox/connect', (req, res) => {
     if (blockedStates.has(connection)) {
@@ -253,28 +269,54 @@ app.post('/api/mx-inbox/chats/:phone/profile', (req, res) => {
     if (!current?.hasRecord) return res.status(404).json({ error: 'Ficha não localizada.' });
     const profile = mxCustomerChanges(req.body);
     if (!profile) return res.status(400).json({ error: 'Confira o código postal (cinco dígitos), o e-mail e os campos da ficha.' });
-    if (profile.automation === 'auto' && (phone !== MX_QA || !current.hasInbound || media.length !== assets.length)) {
+    if (profile.automation === 'auto' && (phone !== MX_QA || !current.hasInbound || welcomeMedia.length !== 3)) {
         return res.status(403).json({ error: 'O robô de abertura está liberado apenas no QA com as mídias verificadas.' });
     }
     const prior = journal.get(`profile:${phone}`);
     journal.save({ ...prior, id: `profile:${phone}`, phone, profile, at: prior?.at || Date.now() });
     res.json({ customer: mxCustomerProfile(journal, phone), welcome: buildMxWelcome(profile.name), usage: MX_HOW_TO_USE });
 });
+app.post('/api/mx-inbox/chats/:phone/qa-welcome', async (req, res) => {
+    if (mxPhone(req.params.phone) !== MX_QA) return res.status(403).json({ error: 'Teste disponível somente para o final 8637.' });
+    const received = journal.all().findLast((item) => item.phone === MX_QA && item.direction === 'in' && readMxCheckout(item.body));
+    if (!received) return res.status(409).json({ error: 'Envie primeiro o formulário mexicano pelo telefone de QA.' });
+    const client = socket;
+    const canSend = () => available(client) && welcomeMedia.length === 3;
+    if (!canSend()) return res.status(503).json({ error: 'WhatsApp ou mídias de abertura indisponíveis.' });
+    const result = await deliverMxWelcome({ journal, phone: MX_QA, canSend, media: welcomeMedia,
+        send: (id, step) => sendRecorded(client, received.address, MX_QA, id, step) });
+    res.json(result);
+});
 app.post('/api/mx-inbox/chats/:phone', async (req, res) => {
     const phone = mxPhone(req.params.phone);
     if (!phone || (qaOnly && phone !== MX_QA)) return res.status(403).json({ error: 'Envio pelo painel disponível somente para QA nesta etapa.' });
-    const inbound = journal.all().filter((item) => item.phone === phone && item.direction === 'in').at(-1);
-    if (!inbound) return res.status(404).json({ error: 'Conversa sem entrada verificada.' });
+    const inbound = journal.all().findLast((item) => item.phone === phone && item.direction === 'in');
+    if (!inbound && !mxCustomerProfile(journal, phone).manualEntry) return res.status(404).json({ error: 'Ficha não localizada.' });
     const body = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
+    const mediaKey = req.body?.mediaKey;
+    const attachment = media.find(({ key }) => key === mediaKey);
     const requestId = String(req.body?.requestId || '');
-    if (body.length < 1 || body.length > 4000 || !/^[0-9a-f-]{36}$/.test(requestId)) {
+    if ((mediaKey && !attachment) || (attachment ? Boolean(body) : !body)
+        || body.length > 4000 || !/^[0-9a-f-]{36}$/.test(requestId)) {
         return res.status(400).json({ error: 'Mensagem ou identificador inválido.' });
     }
     const id = `out:${phone}:${requestId}`;
     const existing = journal.get(id);
     if (existing) return res.json(existing);
-    if (connection !== 'connected' || !socket) return res.status(503).json({ error: 'Conecte o WhatsApp mexicano.' });
-    const outcome = await sendRecorded(socket, inbound.address, phone, id, { text: body });
+    const client = socket;
+    if (!available(client)) return res.status(503).json({ error: 'Conecte o WhatsApp mexicano.' });
+    let address = inbound?.address;
+    if (!address) {
+        try {
+            const peers = await client.onWhatsApp(phone, `521${phone.slice(2)}`);
+            address = peers?.find(({ exists, jid }) => exists && mxDeviceOwner(jid) && mxPhone(jid) === phone)?.jid;
+        } catch {
+            return res.status(503).json({ error: 'A consulta do destinatário no WhatsApp está indisponível.' });
+        }
+        if (!address) return res.status(422).json({ error: 'O WhatsApp não confirmou esse número mexicano.' });
+    }
+    if (!available(client)) return res.status(503).json({ error: 'Conecte o WhatsApp mexicano.' });
+    const outcome = await sendRecorded(client, address, phone, id, attachment || { text: body });
     res.status(outcome.status === 'accepted' ? 200 : 202).json(outcome);
 });
 
