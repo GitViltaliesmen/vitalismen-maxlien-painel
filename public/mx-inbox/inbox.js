@@ -23,10 +23,30 @@ let connection = '';
 let qaOnly = true;
 let loading = false;
 let sending = false;
+let chats = [];
+let activeFilter = 'all';
+let profilePhone = '';
+let profileData;
+let saving = false;
+let lastMessageSignature = '';
+let connectionsOpen = false;
+const attachmentFiles = new Set(['intro.ogg', 'proof.jpeg', 'bottle.png']);
 const needsRelink = () => ['logged_out', 'unexpected_number'].includes(connection);
 
 el('countryFilter').addEventListener('change', () => { window.location.assign('/qr.html'); });
 window.addEventListener('pageshow', () => { el('countryFilter').value = 'MX'; });
+el('connections').addEventListener('click', () => {
+    connectionsOpen = !connectionsOpen;
+    el('connections').setAttribute('aria-expanded', String(connectionsOpen));
+    el('connection').hidden = !connectionsOpen;
+});
+el('refresh').addEventListener('click', () => void refresh());
+el('search').addEventListener('input', renderChats);
+document.querySelectorAll('[data-filter]').forEach((button) => button.addEventListener('click', () => {
+    activeFilter = button.dataset.filter;
+    document.querySelectorAll('[data-filter]').forEach((item) => item.setAttribute('aria-pressed', String(item === button)));
+    renderChats();
+}));
 
 async function request(path, body) {
     const token = localStorage.getItem('vitalismen_admin_token') || '';
@@ -45,13 +65,24 @@ async function request(path, body) {
 
 function renderMessages(messages, phone) {
     if (selected !== phone) return;
+    const signature = JSON.stringify(messages.map(({ id, status }) => [id, status]));
+    if (lastSelected === phone && signature === lastMessageSignature) return;
     const target = el('conversation');
     const scrollToEnd = lastSelected !== phone || target.scrollHeight - target.scrollTop - target.clientHeight < 48;
     lastSelected = phone;
+    lastMessageSignature = signature;
     const items = messages.map((message) => {
         const bubble = document.createElement('div');
         bubble.className = message.direction === 'out' ? 'bubble out' : 'bubble';
         bubble.textContent = message.body;
+        if (attachmentFiles.has(message.media) && message.status === 'accepted') {
+            const audio = message.media === 'intro.ogg';
+            const media = document.createElement(audio ? 'audio' : 'img');
+            media.src = `./assets/${message.media}`;
+            if (audio) { media.controls = true; media.preload = 'none'; }
+            else media.alt = message.body;
+            bubble.append(media);
+        }
         const timestamp = document.createElement('small');
         const date = new Date(message.at).toLocaleString('pt-BR');
         const status = message.status === 'accepted' ? ' · Aceita pelo dispositivo' : message.status === 'unknown' ? ' · Resultado não confirmado. Confira no WhatsApp.' : '';
@@ -61,6 +92,106 @@ function renderMessages(messages, phone) {
     });
     target.replaceChildren(...items);
     if (scrollToEnd) target.scrollTop = target.scrollHeight;
+}
+
+function renderChats() {
+    const filter = el('search').value.trim().toLowerCase();
+    el('chat-count').textContent = `${chats.length} conversas`;
+    const visible = chats.filter((chat) => chat.qa || ((!filter || `${chat.name} ${chat.phone}`.toLowerCase().includes(filter))
+        && (activeFilter === 'all' || (activeFilter === 'new' && chat.inboundAt > chat.replyAt)
+            || (activeFilter === 'pending' && chat.status === 'pendente'))));
+    el('chats').replaceChildren(...visible.map((chat) => {
+        const name = chat.name || `+${chat.phone}`;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.setAttribute('aria-current', String(selected === chat.phone));
+        const avatar = document.createElement('span');
+        avatar.className = 'avatar';
+        avatar.setAttribute('aria-hidden', 'true');
+        avatar.textContent = chat.qa ? 'QA' : name.slice(0, 2).toUpperCase();
+        const summary = document.createElement('span');
+        summary.className = 'chat-summary';
+        const title = document.createElement('strong');
+        title.textContent = name;
+        const label = document.createElement('small');
+        const detail = chat.inboundAt > chat.replyAt ? ' · Sem resposta'
+            : chat.qa && !chat.inboundAt ? ' · Aguardando primeira mensagem de teste' : '';
+        label.textContent = `+${chat.phone}${detail}`;
+        summary.append(title, label);
+        button.append(avatar, summary);
+        button.addEventListener('click', () => {
+            if (selected === chat.phone) return;
+            selected = chat.phone;
+            profilePhone = '';
+            profileData = undefined;
+            lastMessageSignature = '';
+            el('chat-title').textContent = name;
+            el('contact-avatar').textContent = avatar.textContent;
+            el('conversation').replaceChildren();
+            for (const id of ['reply', 'profile', 'chat-controls']) el(id).hidden = true;
+            el('profile-empty').hidden = false;
+            for (const id of ['text', 'feedback', 'profile-feedback']) {
+                if (id === 'text') el(id).value = '';
+                else el(id).textContent = '';
+            }
+            renderChats();
+            void refresh();
+        });
+        return button;
+    }));
+}
+
+function showProfile(result, phone) {
+    if (selected !== phone) return;
+    const { customer } = result;
+    profileData = result;
+    profilePhone = phone;
+    for (const key of ['name', 'email', 'postalCode', 'colonia', 'address', 'city', 'region', 'quantity', 'status', 'payment']) {
+        el('profile').elements.namedItem(key).value = customer[key] || '';
+    }
+    el('profile-phone').value = `+${customer.phone}`;
+    el('profile-phone-title').textContent = phone === qaPhone ? 'Número de teste autorizado' : 'Número de celular (+52)';
+    el('profile').hidden = !customer.hasInbound;
+    el('profile-empty').hidden = customer.hasInbound;
+    el('automation').hidden = phone !== qaPhone;
+    el('automation').textContent = customer.automation === 'auto' ? 'Assumir atendimento' : 'Liberar auto QA';
+}
+
+async function saveProfile(automation) {
+    if (saving || !selected || !profileData) return;
+    const phone = selected;
+    saving = true;
+    const submit = el('profile').querySelector('button[type=submit]');
+    submit.disabled = true;
+    el('automation').disabled = true;
+    try {
+        const values = Object.fromEntries(new FormData(el('profile')));
+        const result = await request(`/chats/${phone}/profile`, { ...values, automation });
+        if (selected !== phone) return;
+        showProfile(result, phone);
+        el('profile-feedback').textContent = automation === 'auto' ? 'Ficha salva. Robô armado para nova entrada do checkout de QA.' : 'Ficha salva. Atendimento manual.';
+        void refresh();
+    } catch (error) {
+        if (selected === phone) el('profile-feedback').textContent = error.message;
+    } finally {
+        saving = false;
+        submit.disabled = false;
+        el('automation').disabled = false;
+    }
+}
+
+el('profile').addEventListener('submit', (event) => {
+    event.preventDefault();
+    void saveProfile(profileData?.customer.automation || 'manual');
+});
+el('automation').addEventListener('click', () => {
+    if (el('profile').reportValidity()) void saveProfile(profileData?.customer.automation === 'auto' ? 'manual' : 'auto');
+});
+for (const template of ['welcome', 'usage']) {
+    el(template).addEventListener('click', () => {
+        el('text').value = profileData?.[template] || '';
+        el('text').focus();
+    });
 }
 
 async function refresh() {
@@ -77,30 +208,9 @@ async function refresh() {
         if (status.qr) el('qr').src = status.qr;
         else el('qr').removeAttribute('src');
         el('login').hidden = true;
-        const chats = await request('/chats');
-        const buttons = chats.map((chat) => {
-            const button = document.createElement('button');
-            button.type = 'button';
-            button.setAttribute('aria-current', String(selected === chat.phone));
-            button.textContent = chat.name || `+${chat.phone}`;
-            const label = document.createElement('small');
-            const detail = chat.inboundAt > chat.replyAt ? ' · Aguardando resposta registrada no painel'
-                : chat.qa && !chat.inboundAt ? ' · Aguardando primeira mensagem de teste' : '';
-            label.textContent = `+${chat.phone}${detail}`;
-            button.append(label);
-            button.addEventListener('click', () => {
-                selected = chat.phone;
-                el('chat-title').textContent = button.firstChild.textContent;
-                el('conversation').replaceChildren();
-                el('reply').hidden = true;
-                el('text').value = '';
-                el('feedback').textContent = '';
-                void refresh();
-            });
-            return button;
-        });
-        el('chats').replaceChildren(...buttons);
-        if (!buttons.length) el('chats').textContent = 'As novas entradas aparecem aqui após conectar o WhatsApp.';
+        el('connection').hidden = !connectionsOpen && connection === 'connected';
+        chats = await request('/chats');
+        renderChats();
         el('inbox').hidden = false;
         const phone = selected;
         if (phone) {
@@ -109,11 +219,16 @@ async function refresh() {
             if (selected === phone) {
                 const received = messages.some((item) => item.direction === 'in');
                 el('reply').hidden = !received || connection !== 'connected' || (qaOnly && phone !== qaPhone);
+                el('chat-controls').hidden = el('reply').hidden;
+                if (profilePhone !== phone || (received && !profileData?.customer.hasInbound)) {
+                    showProfile(await request(`/chats/${phone}/profile`), phone);
+                }
             }
         }
     } catch (error) {
         el('status').textContent = error.message;
         el('login').hidden = ![401, 403].includes(error.status);
+        el('connection').hidden = el('login').hidden;
         el('inbox').hidden = true;
         el('qr').hidden = true;
         el('qr').removeAttribute('src');

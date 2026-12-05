@@ -1,0 +1,62 @@
+export const MX_OFFERS = Object.freeze({ 1: '705.86', 3: '1,588.43', 6: '2,902.48' });
+export const MX_HOW_TO_USE = '📄 Modo de uso — Turkesterone\n\n📦 Sigue la porción y las indicaciones de la etiqueta del frasco que recibiste. No excedas la cantidad indicada.\n\n📲 Si la etiqueta no se lee bien o tienes alguna duda, envíame una foto de la parte posterior del frasco. Si tomas medicamentos o tienes dudas sobre si puedes usarlo, consúltalo con un profesional de salud.';
+
+const field = (text, label) => text.split(/\r?\n/).find((line) => line.startsWith(`${label}:`))?.slice(label.length + 1).trim() || '';
+
+export function readMxCheckout(text = '') {
+    if (!text.startsWith('Hola, quiero conocer la oferta de Turkesterone México.')) return null;
+    const reference = field(text, 'Referencia');
+    if (!/^TKMX-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(reference)) return null;
+    return { name: field(text, 'Nombre').slice(0, 160), city: field(text, 'Ciudad o municipio').slice(0, 80), region: field(text, 'Estado').slice(0, 80), reference };
+}
+
+export function buildMxWelcome(name = '') {
+    const first = name.trim().split(/\s+/, 1)[0];
+    const hello = /^[\p{L}\p{M}][\p{L}\p{M}'’-]{1,39}$/u.test(first || '') ? `Hola, ${first}.` : 'Hola.';
+    const prices = Object.entries(MX_OFFERS).map(([qty, price]) => `• ${qty} ${qty === '1' ? 'frasco' : 'frascos'}: MXN ${price}`);
+    return [`${hello} Te saluda Ana López, del equipo de la Dra. María Fernandes. Estoy aquí para ayudarte.`, '', 'Estos son los precios de Turkesterone México:', ...prices, '', '¿Cuántos frascos deseas?'].join('\n');
+}
+
+export function mxCustomerProfile(journal, phone) {
+    const rows = journal.all().filter((item) => item.phone === phone && item.direction === 'in');
+    const saved = journal.get(`profile:${phone}`);
+    const checkout = rows.map((item) => readMxCheckout(item.body)).findLast(Boolean);
+    return {
+        country: 'MX', phone, hasInbound: rows.length > 0,
+        name: checkout?.name || rows.at(-1)?.name || '', city: checkout?.city || '', region: checkout?.region || '',
+        email: '', postalCode: '', address: '', colonia: '', payment: '', quantity: '', status: 'novo', automation: 'manual',
+        ...saved?.profile,
+        reference: checkout?.reference || ''
+    };
+}
+
+export function mxCustomerChanges(input = {}) {
+    const text = (key, max) => typeof input[key] === 'string' ? input[key].trim().slice(0, max) : '';
+    const postalCode = text('postalCode', 30);
+    const email = text('email', 254);
+    const payment = text('payment', 20);
+    const quantity = text('quantity', 6);
+    const status = text('status', 20);
+    const automation = text('automation', 20);
+    if ((postalCode && !/^\d{5}$/.test(postalCode)) || (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+        || !['', 'card', 'cod'].includes(payment) || (quantity && !Object.hasOwn(MX_OFFERS, quantity))
+        || !['novo', 'atendimento', 'pendente', 'concluido'].includes(status) || !['manual', 'auto'].includes(automation)) return null;
+    return { name: text('name', 160), email, postalCode, colonia: text('colonia', 100), address: text('address', 240),
+        city: text('city', 80), region: text('region', 80), payment, quantity, status, automation };
+}
+
+export async function runMxWelcome({ journal, record, send, canSend, media, now = Date.now }) {
+    const checkout = readMxCheckout(record.body);
+    const age = now() - record.at;
+    if (!checkout || !Number.isFinite(age) || age > 15 * 60_000 || age < -60_000
+        || !canSend() || mxCustomerProfile(journal, record.phone).automation !== 'auto') return;
+    const name = mxCustomerProfile(journal, record.phone).name;
+    const steps = [{ key: 'welcome', text: buildMxWelcome(name) }, ...media];
+    for (const step of steps) {
+        if (!canSend() || mxCustomerProfile(journal, record.phone).automation !== 'auto') return;
+        const id = `welcome:${record.phone}:${step.key}`;
+        const previous = journal.get(id);
+        if (previous?.status === 'accepted') continue;
+        if (previous || (await send(id, step)).status !== 'accepted') return;
+    }
+}

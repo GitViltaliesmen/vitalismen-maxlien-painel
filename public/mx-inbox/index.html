@@ -5,62 +5,91 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex,nofollow">
     <title>Vitalismen | Atendimento México</title>
-    <style>
-        :root { font: 16px system-ui, sans-serif; color: #17322c; background: #f0f5f3; }
-        body { margin: 0; }
-        header, main { max-width: 1100px; margin: auto; padding: 16px; }
-        header { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; border-bottom: 1px solid #c7d8d2; }
-        h1, h2 { margin: 0; font-size: 1.15rem; }
-        select, button, textarea { font: inherit; color: inherit; border: 1px solid #7eaaa0; border-radius: 8px; background: #fff; padding: 8px 12px; }
-        button { cursor: pointer; }
-        button[disabled] { opacity: .5; cursor: default; }
-        a { color: #006044; }
-        #connection { padding: 14px; border: 1px solid #c7d8d2; border-radius: 10px; margin-bottom: 14px; background: white; }
-        #connection p { margin: 0 0 10px; }
-        #qr { display: block; width: min(230px, 100%); margin-top: 12px; }
-        #qr[hidden] { display: none; }
-        #inbox { display: grid; grid-template-columns: minmax(230px, 1fr) minmax(0, 3fr); border: 1px solid #c7d8d2; border-radius: 10px; background: white; }
-        #inbox[hidden] { display: none; }
-        aside, article { padding: 12px; }
-        aside { border-right: 1px solid #c7d8d2; }
-        #chats button { width: 100%; text-align: left; margin-top: 8px; }
-        #chats button[aria-current="true"] { background: #d7f2e8; }
-        #conversation { display: flex; flex-direction: column; gap: 8px; max-height: 52vh; overflow: auto; margin: 14px 0; }
-        .bubble { white-space: pre-wrap; overflow-wrap: anywhere; align-self: flex-start; width: fit-content; max-width: 85%; padding: 8px 10px; border-radius: 8px; background: #eef3f2; }
-        .out { background: #d7f2e8; align-self: flex-end; }
-        small { display: block; margin-top: 4px; }
-        textarea { box-sizing: border-box; width: 100%; }
-        @media (max-width: 620px) { #inbox { grid-template-columns: 1fr; } aside { border-right: 0; border-bottom: 1px solid #c7d8d2; } #chats { max-height: 24vh; overflow: auto; } }
-    </style>
+    <link rel="stylesheet" href="./inbox.css">
     <script defer src="./inbox.js"></script>
 </head>
 <body>
-    <header>
-        <h1>Painel Integrado Vitalismen</h1>
-        <label>País do atendimento
+    <header class="panel-header">
+        <div class="brand"><span aria-hidden="true">VA</span><h1>Painel Integrado<br>Vitalismen</h1></div>
+        <nav aria-label="Painel">
+            <a href="./" aria-current="page">Atendimento</a>
+            <button id="connections" type="button" aria-expanded="false" aria-controls="connection">Conexões</button>
+        </nav>
+        <label class="country-switch">País do atendimento
             <select id="countryFilter"><option value="EC">Equador</option><option value="MX" selected>México</option></select>
         </label>
+        <p id="status" role="status">Consultando o WhatsApp México, final 8416…</p>
+        <button id="refresh" type="button">Atualizar</button>
     </header>
     <main>
-        <section id="connection" aria-label="Conexão WhatsApp México">
-            <p id="status" role="status">Consultando o WhatsApp México, final 8416…</p>
+        <section id="connection" aria-label="Conexão WhatsApp México" hidden>
+            <p>WhatsApp México · final 8416</p>
             <button id="connect" type="button" hidden>Conectar WhatsApp final 8416</button>
             <img id="qr" alt="QR de vínculo exclusivo do WhatsApp México" hidden>
             <div id="connection-feedback" role="status"></div>
             <a href="/qr.html" id="login" hidden>Entrar no painel Vitalismen</a>
         </section>
         <section id="inbox" aria-label="Atendimento México" hidden>
-            <aside><h2>Conversas do México</h2><div id="chats"></div></aside>
-            <article>
-                <h2 id="chat-title">Selecione uma conversa</h2>
-                <div id="conversation" aria-label="Mensagens"></div>
+            <aside class="chat-sidebar">
+                <div class="sidebar-heading"><h2>WhatsApp</h2><span id="chat-count"></span></div>
+                <div class="filters" aria-label="Filtrar conversas">
+                    <button type="button" data-filter="all" aria-pressed="true">Tudo</button>
+                    <button type="button" data-filter="new" aria-pressed="false">Novos</button>
+                    <button type="button" data-filter="pending" aria-pressed="false">Pendentes</button>
+                </div>
+                <input id="search" type="search" placeholder="Buscar nome ou número" aria-label="Buscar nome ou número">
+                <div id="chats"></div>
+            </aside>
+            <article class="chat-main">
+                <div class="chat-header">
+                    <div class="identity"><span id="contact-avatar" class="avatar" aria-hidden="true"></span><h2 id="chat-title">Selecione um cliente</h2></div>
+                    <div id="chat-controls" hidden>
+                        <button type="button" id="welcome">Boas-vindas</button>
+                        <button type="button" id="usage">Modo de uso</button>
+                        <button type="button" id="automation" hidden>Liberar auto QA</button>
+                    </div>
+                </div>
+                <div id="conversation" aria-label="Mensagens"><p class="empty">Nenhuma conversa selecionada.</p></div>
                 <form id="reply" hidden>
-                    <label for="text">Resposta</label>
-                    <textarea id="text" rows="3" maxlength="4000" required></textarea>
-                    <button id="send" type="submit">Enviar resposta</button>
+                    <label class="sr-only" for="text">Resposta</label>
+                    <textarea id="text" rows="2" placeholder="Digite a resposta ao cliente" maxlength="4000" required></textarea>
+                    <button id="send" class="primary" type="submit">Enviar</button>
                 </form>
                 <p id="feedback" role="status"></p>
             </article>
+            <aside class="customer-panel">
+                <div class="sidebar-heading"><h2>Ficha do cliente</h2></div>
+                <p id="profile-empty">Selecione um cliente para preencher a ficha.</p>
+                <form id="profile" hidden>
+                    <div class="profile-status">
+                        <label>Status <select name="status"><option value="novo">Novo</option><option value="atendimento">Em atendimento</option><option value="pendente">Pendente</option><option value="concluido">Concluído</option></select></label>
+                        <button type="submit" class="primary">Salvar ficha</button>
+                    </div>
+                    <fieldset><legend>Dados de contato</legend>
+                        <label>Nombre completo<input name="name" autocomplete="name" maxlength="160"></label>
+                        <label><span id="profile-phone-title">Número de celular (+52)</span><input id="profile-phone" type="tel" readonly></label>
+                        <label>Correo electrónico<input name="email" type="email" maxlength="254" autocomplete="email"></label>
+                    </fieldset>
+                    <fieldset><legend>Dirección de entrega</legend>
+                        <div class="field-grid">
+                            <label>Código postal<input name="postalCode" type="text" inputmode="numeric" autocomplete="postal-code" maxlength="5" pattern="[0-9]{5}" placeholder="Ej. 06000"></label>
+                            <label>Colonia<input name="colonia" maxlength="100"></label>
+                            <label>Municipio o alcaldía<input name="city" maxlength="80" autocomplete="address-level2"></label>
+                            <label>Estado<input name="region" maxlength="80" autocomplete="address-level1"></label>
+                        </div>
+                        <label>Dirección completa<textarea name="address" rows="2" maxlength="240" autocomplete="street-address" placeholder="Calle, número y complemento"></textarea></label>
+                    </fieldset>
+                    <fieldset><legend>Forma de pago</legend>
+                        <label class="payment"><input type="radio" name="payment" value="card">Pagar con tarjeta</label>
+                        <label class="payment"><input type="radio" name="payment" value="cod">Pagar al recibir</label>
+                    </fieldset>
+                    <fieldset><legend>Produto</legend>
+                        <div class="product"><img src="./assets/bottle.png" alt="Frasco de Turkesterone"><strong>Turkesterone México</strong></div>
+                        <label>Presentación <select name="quantity"><option value="">Selecione</option><option value="1">1 frasco · MXN 705.86</option><option value="3">3 frascos · MXN 1,588.43</option><option value="6">6 frascos · MXN 2,902.48</option></select></label>
+                    </fieldset>
+                    <p id="profile-feedback" role="status"></p>
+                </form>
+            </aside>
         </section>
     </main>
 </body>

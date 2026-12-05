@@ -1,0 +1,70 @@
+:root { font: 14px system-ui, sans-serif; color: #14272f; background: #f7f9f9; --line: #cdd8e2; --muted: #526671; --green: #008771; --panel: #edf1f3; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; }
+h1, h2, p { margin: 0; }
+h1, h2 { font-size: 1rem; }
+button, a, input, select, textarea { font: inherit; }
+button, .panel-header a { color: inherit; border: 1px solid var(--line); border-radius: 20px; background: white; padding: 8px 13px; cursor: pointer; white-space: nowrap; text-decoration: none; }
+button:disabled { opacity: .5; cursor: default; }
+button:focus-visible, a:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+.primary { background: var(--green); color: white; border-color: var(--green); font-weight: 650; }
+.panel-header { min-height: 64px; display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.brand, .identity, .product { display: flex; align-items: center; gap: 10px; }
+.brand h1 { color: #006955; line-height: 1.2; }
+.brand > span, .avatar { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #dce5e8; flex: none; font-weight: 700; color: #00705d; }
+.brand > span { background: #008771; color: #fff; }
+.panel-header nav, #chat-controls { display: flex; align-items: center; gap: 6px; }
+#chat-controls { flex-wrap: wrap; max-width: 100%; }
+.panel-header nav a { background: #d7f4dc; border-color: #b6e6c3; }
+.country-switch, #status { border-radius: 20px; padding: 5px 10px; border: 1px solid #c7dced; background: #f7fbff; }
+.country-switch select { margin-left: 5px; padding: 4px 10px; }
+#status { margin-left: auto; font-size: .78rem; color: #0c4f40; }
+#connection { padding: 12px 16px; background: #fff; border-bottom: 1px solid var(--line); }
+#connect, #qr, #connection-feedback { margin-top: 8px; }
+#qr { display: block; width: min(220px, 100%); }
+#inbox { display: grid; grid-template-columns: minmax(220px, 21fr) minmax(360px, 61fr) minmax(270px, 18fr); height: calc(100dvh - 66px); min-height: 500px; }
+.chat-sidebar, .chat-main, .customer-panel { min-width: 0; min-height: 0; }
+.chat-sidebar { display: flex; flex-direction: column; background: #f9fbfb; border-right: 1px solid var(--line); }
+.sidebar-heading, .chat-header { display: flex; align-items: center; gap: 10px; padding: 12px; background: var(--panel); border-bottom: 1px solid var(--line); }
+#chat-count { font-size: .74rem; color: var(--muted); background: #fff; padding: 3px 8px; border-radius: 12px; }
+.filters { display: flex; gap: 5px; padding: 8px 9px; }
+.filters button { flex: 1; padding: 6px 5px; font-size: .8rem; background: var(--panel); }
+.filters button[aria-pressed="true"] { background: #d7f4dc; border-color: #b3dfba; }
+input, select, textarea { color: inherit; width: 100%; border: 1px solid var(--line); border-radius: 9px; background: #fff; outline-color: #307c72; padding: 8px 10px; }
+.country-switch select { width: auto; }
+#search { width: calc(100% - 18px); margin: 0 9px 8px; border-radius: 20px; }
+#chats { overflow: auto; }
+#chats button { width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; padding: 12px; border: 0; border-bottom: 1px solid #e5eaee; border-radius: 0; white-space: normal; background: transparent; }
+#chats button[aria-current="true"] { background: #dceee9; }
+#chats button:hover { background: #e8f1ef; }
+.chat-summary { min-width: 0; overflow-wrap: anywhere; }
+small { display: block; font-size: .75rem; color: var(--muted); margin-top: 4px; }
+.chat-main { display: flex; flex-direction: column; background: #edeae2; }
+.chat-header { justify-content: space-between; flex-wrap: wrap; }
+#conversation { display: flex; flex: 1; flex-direction: column; gap: 8px; min-height: 170px; overflow: auto; padding: 18px min(5%, 64px); background: repeating-linear-gradient(45deg, transparent 0 45px, #d9d6ce45 46px 48px); }
+.bubble { white-space: pre-wrap; overflow-wrap: anywhere; align-self: flex-start; max-width: min(84%, 620px); padding: 10px 12px; border-radius: 9px; background: #fff; }
+.bubble.out { background: #d5f6dc; align-self: flex-end; }
+.bubble img, .bubble audio { display: block; max-width: 100%; width: min(280px, 100%); border-radius: 6px; margin: 6px 0; }
+.empty { text-align: center; color: var(--muted); padding: 14px; }
+#reply { display: flex; gap: 8px; align-items: center; padding: 9px; background: var(--panel); border-top: 1px solid var(--line); }
+#reply textarea { resize: vertical; }
+#feedback:not(:empty) { padding: 6px 12px; background: var(--panel); }
+.customer-panel { background: #fff; overflow: auto; border-left: 1px solid var(--line); }
+.customer-panel .sidebar-heading { background: #f8fafb; }
+#profile, #profile-empty { padding: 12px; }
+#profile-feedback { margin: 8px 0; }
+.profile-status { background: #eff7ff; border: 1px solid #bfd8f8; border-radius: 9px; padding: 9px; display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; }
+.profile-status button { border-radius: 8px; }
+fieldset { margin: 13px 0 0; padding: 0; border: 0; }
+legend { font-weight: 700; }
+fieldset label, .profile-status label { display: block; margin-top: 8px; font-size: .82rem; }
+fieldset label input, fieldset textarea, fieldset select, .profile-status select { margin-top: 4px; }
+.field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 7px; }
+fieldset .payment { display: flex; gap: 7px; align-items: center; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; }
+.payment input { width: auto; margin: 0; }
+.product img { width: 38px; height: 38px; object-fit: cover; border-radius: 6px; }
+.product { margin-top: 7px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (max-width: 1050px) { #inbox { grid-template-columns: minmax(170px, 24%) 1fr minmax(245px, 27%); } }
+@media (max-width: 760px) { #inbox { display: flex; flex-direction: column; height: auto; } #chats { max-height: 26vh; } .chat-main { min-height: 400px; } #conversation { max-height: 48vh; } .customer-panel, .chat-sidebar { border: 0; } #status { margin-left: 0; } #chat-controls button { white-space: normal; } }

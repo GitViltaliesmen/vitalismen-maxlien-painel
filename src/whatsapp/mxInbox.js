@@ -86,7 +86,7 @@ export function createMxJournal(path) {
     };
 }
 
-export function createMxInboundCapture(journal, { normalizeContent, now = Date.now } = {}) {
+export function createMxInboundCapture(journal, { normalizeContent, now = Date.now, onNewMessage } = {}) {
     const phones = new Map();
     const pending = new Map();
     const maxAge = 24 * 60 * 60 * 1000;
@@ -101,6 +101,7 @@ export function createMxInboundCapture(journal, { normalizeContent, now = Date.n
             if (type === 'append' && record.phone !== MX_QA && !form.test(record.body)) return 'ignored';
             if (journal.get(record.id)) return 'duplicate';
             journal.save(record);
+            if (type === 'notify') onNewMessage?.(record);
             return record.phone === MX_QA ? 'qa' : 'stored';
         }
         const lid = mxLid(message?.key?.remoteJid);
@@ -144,6 +145,7 @@ export function createMxInboundCapture(journal, { normalizeContent, now = Date.n
 export function listMxChats(journal) {
     const chats = new Map([[MX_QA, { phone: MX_QA, name: 'Teste autorizado · 8637', inboundAt: 0, replyAt: 0, qa: true }]]);
     for (const record of journal.all()) {
+        if (!record.direction) continue;
         const chat = chats.get(record.phone) || { phone: record.phone, name: '', inboundAt: 0, replyAt: 0 };
         if (record.direction === 'in' && record.at >= chat.inboundAt) {
             if (!chat.qa) chat.name = record.name || chat.name;
@@ -151,6 +153,11 @@ export function listMxChats(journal) {
         }
         if (record.status === 'accepted') chat.replyAt = Math.max(chat.replyAt, record.at);
         chats.set(record.phone, chat);
+    }
+    for (const chat of chats.values()) {
+        const saved = journal.get(`profile:${chat.phone}`)?.profile;
+        chat.status = saved?.status || 'novo';
+        if (!chat.qa && saved?.name) chat.name = saved.name;
     }
     return [...chats.values()].sort((a, b) => Number(Boolean(b.qa)) - Number(Boolean(a.qa)) || b.inboundAt - a.inboundAt).slice(0, 250);
 }
