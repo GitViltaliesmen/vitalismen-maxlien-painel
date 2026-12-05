@@ -7786,7 +7786,7 @@
                 </div>
 
                 <div class="tabs operational-bucket-tabs" aria-label="Filas operacionais">
-                    <button class="active" data-operational-bucket="attendance" type="button">ATENDIMENTO <span id="bucketAttendanceCount" class="bucket-count">0</span></button>
+                    <button data-operational-bucket="attendance" type="button">ATENDIMENTO <span id="bucketAttendanceCount" class="bucket-count">0</span></button>
                     <button id="bucketEngagementBtn" data-operational-bucket="engagement" type="button">AQUECIMENTO <span id="bucketEngagementCount" class="bucket-count">0</span><span id="bucketEngagementUnreadCount" class="bucket-unread-count" aria-label="Conversas não lidas no aquecimento">0</span></button>
                     <button data-operational-bucket="orders" type="button">PEDIDOS <span id="bucketOrdersCount" class="bucket-count">0</span></button>
                     <button data-operational-bucket="review" type="button">REVISAR <span id="bucketReviewCount" class="bucket-count">0</span></button>
@@ -8949,7 +8949,7 @@
             selectedChat: null,
             customerProfile: null,
             chatFilter: 'all',
-            conversationBucketFilter: 'attendance',
+            conversationBucketFilter: '',
             activeModule: 'all',
             dashboardMetrics: null,
             chatSignature: '',
@@ -11314,7 +11314,7 @@
                     : (state.conversationBucketFilter || 'attendance')
             };
             state.chatFilter = next.chatFilter;
-            state.conversationBucketFilter = next.conversationBucketFilter;
+            state.conversationBucketFilter = filter === 'all' ? '' : next.conversationBucketFilter;
             document.querySelectorAll('[data-chat-filter]').forEach((button) => {
                 button.classList.toggle('active', button.dataset.chatFilter === state.chatFilter);
             });
@@ -12393,9 +12393,21 @@
             `).join('') || '<div class="empty">Nenhum atendimento humano agora.</div>';
         };
 
+        const pendingChatTimeInAll = (chat = {}) => {
+            const lastMessage = chat.lastMessage || {};
+            const lastInbound = Math.max(parsePanelDateMs(chat.lastInboundAt),
+                lastMessage.isFromMe === false ? parsePanelDateMs(lastMessage.timestamp) : 0);
+            const lastOutbound = Math.max(parsePanelDateMs(chat.lastOutboundAt),
+                lastMessage.isFromMe === true ? parsePanelDateMs(lastMessage.timestamp) : 0);
+            if (lastInbound) return lastInbound > lastOutbound ? lastInbound : 0;
+            if (Number(chat.unansweredCount || 0) > 0) return chatTimestampValue(chat);
+            return isVslAwaitingHuman(chat) ? parsePanelDateMs(chatEntryAtRaw(chat)) : 0;
+        };
+
         const renderChats = () => {
             const search = el('chatSearch').value.trim().toLowerCase();
             const searchActive = window.VitalismenChatSearchV41?.isSearchActive(search) ?? Boolean(search);
+            const showAllCommercial = !searchActive && state.chatFilter === 'all' && !state.conversationBucketFilter;
             const applyOperationalBucketFilter = window.VitalismenGlobalNewMessagesV44?.shouldApplyOperationalBucketFilter?.({
                 searchActive,
                 chatFilter: state.chatFilter,
@@ -12406,6 +12418,7 @@
                 && Boolean(state.conversationBucketFilter)
             );
             const filtered = visibleOperationalChats({ search }).filter((chat) => {
+                if (showAllCommercial) return chatConversationBucket(chat) !== 'engagement' && chatMatchesSearch(chat, search);
                 const warmupIsolationDecision = searchActive
                     ? undefined
                     : window.VitalismenPanelWarmupIsolationV118?.isChatVisibleInOperationalView?.({
@@ -12427,6 +12440,10 @@
                 if (!searchActive && state.chatFilter === 'labels' && !hasVisibleLabels(chat)) return false;
                 return chatMatchesSearch(chat, search);
             }).sort((left, right) => {
+                if (showAllCommercial) {
+                    const pendingDifference = pendingChatTimeInAll(right) - pendingChatTimeInAll(left);
+                    if (pendingDifference) return pendingDifference;
+                }
                 const activityDifference = chatTimestampValue(right) - chatTimestampValue(left);
                 if (activityDifference) return activityDifference;
                 const unansweredDifference = Number(Number(right.unansweredCount || 0) > 0) - Number(Number(left.unansweredCount || 0) > 0);
