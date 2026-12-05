@@ -1062,7 +1062,8 @@
         const DROPI_EC_PRODUCT_NAMES = Object.freeze({
             vit_power_ec: 'Vit Power',
             nitrix_ec: 'Nitrix',
-            tex_ultra_ec: 'Tex Ultra'
+            tex_ultra_ec: 'Tex Ultra',
+            turkesterone_ec: 'Turkesterone Ecuador'
         });
 
         const el = (id) => document.getElementById(id);
@@ -1361,6 +1362,7 @@
             if (/\btex[\s_-]*ultra\b|\btexultra\b/.test(signal)) return 'tex_ultra_ec';
             if (/\bnitrix\b|\boxido nitrico\b|\bnitric oxide\b/.test(signal)) return 'nitrix_ec';
             if (/\bvit[\s_-]*power/.test(signal)) return 'vit_power_ec';
+            if (/\bturkesteron[ea]\b/.test(signal)) return 'turkesterone_ec';
             return '';
         };
 
@@ -1378,7 +1380,7 @@
                 || marker?.priceCatalog
                 || ''
             ).trim().toLowerCase();
-            const catalogs = preferredCatalog && DROPI_EC_PRICE_CATALOGS[preferredCatalog]
+            const catalogs = productKey === 'turkesterone_ec' ? ['promotional'] : preferredCatalog && DROPI_EC_PRICE_CATALOGS[preferredCatalog]
                 ? [preferredCatalog, ...Object.keys(DROPI_EC_PRICE_CATALOGS).filter((key) => key !== preferredCatalog)]
                 : Object.keys(DROPI_EC_PRICE_CATALOGS);
             const priceCatalog = catalogs.find((key) => (
@@ -1746,6 +1748,8 @@
 
         const leadReadyForDropi = (lead) => {
             if (lead?._ops?.dropiReadiness?.ready === false) return false;
+            if (leadProductKey(lead) === 'turkesterone_ec'
+                && !state.dropiCatalog?.some((product) => product.key === 'turkesterone_ec' && product.dropiEnabled === true)) return false;
             const status = statusValue(lead);
             const country = leadCountryCode(lead);
             const hasCurrentOperationalOrder = Boolean(lead?._ops?.currentOrderId || lead?._ops?.stagedOrderId);
