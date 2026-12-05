@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex,nofollow">
+    <title>Vitalismen | Atendimento México</title>
+    <style>
+        :root { font: 16px system-ui, sans-serif; color: #17322c; background: #f0f5f3; }
+        body { margin: 0; }
+        header, main { max-width: 1100px; margin: auto; padding: 16px; }
+        header { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; border-bottom: 1px solid #c7d8d2; }
+        h1, h2 { margin: 0; font-size: 1.15rem; }
+        select, button, textarea { font: inherit; color: inherit; border: 1px solid #7eaaa0; border-radius: 8px; background: #fff; padding: 8px 12px; }
+        button { cursor: pointer; }
+        button[disabled] { opacity: .5; cursor: default; }
+        a { color: #006044; }
+        #connection { padding: 14px; border: 1px solid #c7d8d2; border-radius: 10px; margin-bottom: 14px; background: white; }
+        #connection p { margin: 0 0 10px; }
+        #qr { display: block; width: min(230px, 100%); margin-top: 12px; }
+        #qr[hidden] { display: none; }
+        #inbox { display: grid; grid-template-columns: minmax(230px, 1fr) minmax(0, 3fr); border: 1px solid #c7d8d2; border-radius: 10px; background: white; }
+        #inbox[hidden] { display: none; }
+        aside, article { padding: 12px; }
+        aside { border-right: 1px solid #c7d8d2; }
+        #chats button { width: 100%; text-align: left; margin-top: 8px; }
+        #chats button[aria-current="true"] { background: #d7f2e8; }
+        #conversation { display: flex; flex-direction: column; gap: 8px; max-height: 52vh; overflow: auto; margin: 14px 0; }
+        .bubble { white-space: pre-wrap; overflow-wrap: anywhere; align-self: flex-start; width: fit-content; max-width: 85%; padding: 8px 10px; border-radius: 8px; background: #eef3f2; }
+        .out { background: #d7f2e8; align-self: flex-end; }
+        small { display: block; margin-top: 4px; }
+        textarea { box-sizing: border-box; width: 100%; }
+        @media (max-width: 620px) { #inbox { grid-template-columns: 1fr; } aside { border-right: 0; border-bottom: 1px solid #c7d8d2; } #chats { max-height: 24vh; overflow: auto; } }
+    </style>
+    <script defer src="./inbox.js"></script>
+</head>
+<body>
+    <header>
+        <h1>Painel Integrado Vitalismen</h1>
+        <label>País do atendimento
+            <select id="countryFilter"><option value="EC">Equador</option><option value="MX" selected>México</option></select>
+        </label>
+    </header>
+    <main>
+        <section id="connection" aria-label="Conexão WhatsApp México">
+            <p id="status" role="status">Consultando o WhatsApp México, final 8416…</p>
+            <button id="connect" type="button" hidden>Conectar WhatsApp final 8416</button>
+            <img id="qr" alt="QR de vínculo exclusivo do WhatsApp México" hidden>
+            <a href="/qr.html" id="login" hidden>Entrar no painel Vitalismen</a>
+        </section>
+        <section id="inbox" aria-label="Atendimento México" hidden>
+            <aside><h2>Conversas do México</h2><div id="chats"></div></aside>
+            <article>
+                <h2 id="chat-title">Selecione uma conversa</h2>
+                <div id="conversation" aria-label="Mensagens"></div>
+                <form id="reply" hidden>
+                    <label for="text">Resposta</label>
+                    <textarea id="text" rows="3" maxlength="4000" required></textarea>
+                    <button id="send" type="submit">Enviar resposta</button>
+                </form>
+                <p id="feedback" role="status"></p>
+            </article>
+        </section>
+    </main>
+</body>
+</html>
