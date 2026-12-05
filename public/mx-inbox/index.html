@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex,nofollow">
     <title>Vitalismen | Atendimento México</title>
-    <link rel="stylesheet" href="./inbox.css?v=8">
-    <script defer src="./inbox.js?v=8"></script>
+    <link rel="stylesheet" href="./inbox.css?v=9">
+    <script defer src="./inbox.js?v=9"></script>
 </head>
 <body>
     <header class="panel-header">
@@ -43,21 +43,24 @@
                     <div class="identity"><span id="contact-avatar" class="avatar" aria-hidden="true"></span><h2 id="chat-title">Selecione um cliente</h2></div>
                     <div id="chat-controls" hidden>
                         <button type="button" id="toggle-profile" aria-expanded="false" aria-controls="customer-panel">Ficha</button>
-                        <details id="quick-actions">
-                            <summary>Funil</summary>
-                            <div>
-                                <button type="button" id="welcome">Boas-vindas</button>
-                                <button type="button" id="usage">Modo de uso</button>
-                                <button type="button" id="media">Mídias</button>
-                                <button type="button" id="qa-welcome" hidden>Testar abertura no 8637</button>
-                                <button type="button" id="automation" hidden>Liberar auto QA</button>
-                            </div>
-                        </details>
                     </div>
                 </div>
                 <div id="conversation" aria-label="Mensagens"><p class="empty">Nenhuma conversa selecionada.</p></div>
                 <div id="attachment" hidden><span id="attachment-label"></span><button id="remove-attachment" type="button">Remover</button></div>
                 <form id="reply" hidden>
+                    <details id="quick-actions">
+                        <summary>Funil</summary>
+                        <div>
+                            <button type="button" id="preview-opening">Ver sequência</button>
+                            <button type="button" id="send-opening" hidden>Enviar abertura</button>
+                            <button type="button" id="welcome">Boas-vindas</button>
+                            <button type="button" id="offer">Preços</button>
+                            <button type="button" id="next-proof">Próximo testemunho</button>
+                            <button type="button" id="media">Mídias</button>
+                            <button type="button" id="usage">Modo de uso</button>
+                            <button type="button" id="automation" hidden>Liberar auto QA</button>
+                        </div>
+                    </details>
                     <label class="sr-only" for="text">Resposta</label>
                     <textarea id="text" rows="2" placeholder="Digite a resposta ao cliente" maxlength="4000" required></textarea>
                     <button id="send" class="primary" type="submit">Enviar</button>

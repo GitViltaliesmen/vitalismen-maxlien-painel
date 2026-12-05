@@ -6,7 +6,7 @@ import pino from 'pino';
 import QRCode from 'qrcode';
 import { Browsers, fetchLatestBaileysVersion, makeWASocket, normalizeMessageContent, useMultiFileAuthState } from '@whiskeysockets/baileys';
 import { archiveMxDevice, createMxInboundCapture, createMxJournal, listMxChats, markMxChatRead, MX_OWNER, MX_QA, MX_QA_LEGACY, mxConnectionAfterClose, mxDeviceOwner, mxPhone } from './mxInbox.js';
-import { buildMxWelcome, deliverMxWelcome, MX_HOW_TO_USE, mxCustomerChanges, mxCustomerProfile, readMxCheckout, registerMxManualCustomer, runMxWelcome } from './mxCustomerWorkflow.js';
+import { buildMxOffer, buildMxWelcome, deliverMxWelcome, MX_HOW_TO_USE, MX_PROOF_KEYS, mxCustomerChanges, mxCustomerProfile, mxWelcomePlan, nextMxProof, readMxCheckout, registerMxManualCustomer, runMxWelcome } from './mxCustomerWorkflow.js';
 
 const dataDir = process.env.MX_INBOX_STATE_DIR;
 if (!dataDir) throw new Error('MX_INBOX_STATE_DIR ausente');
@@ -48,8 +48,14 @@ const media = assets.flatMap((asset) => {
         return [{ ...asset, payload }];
     } catch { return []; }
 });
-const welcomeMedia = media.filter(({ key }) => ['intro', 'proof', 'bottle'].includes(key));
+const welcomeReady = [...MX_PROOF_KEYS, 'bottle'].every((key) => media.some((asset) => asset.key === key));
 const available = (client) => Boolean(client && client === socket && connection === 'connected');
+const lastInbound = (phone) => journal.all().findLast((item) => item.phone === phone && item.direction === 'in');
+
+function profileResponse(phone) {
+    const customer = mxCustomerProfile(journal, phone);
+    return { customer, welcome: buildMxWelcome(customer.name, lastInbound(phone)?.at), offer: buildMxOffer(), usage: MX_HOW_TO_USE };
+}
 
 async function sendRecorded(client, address, phone, id, step) {
     const existing = journal.get(id);
@@ -67,8 +73,8 @@ async function sendRecorded(client, address, phone, id, step) {
 
 function onMxMessage(record) {
     const client = socket;
-    const canSend = () => available(client) && record.phone === MX_QA && welcomeMedia.length === 3;
-    void runMxWelcome({ journal, record, canSend, media: welcomeMedia,
+    const canSend = () => available(client) && record.phone === MX_QA && welcomeReady;
+    void runMxWelcome({ journal, record, canSend, media,
         send: (id, step) => sendRecorded(client, record.address, record.phone, id, step)
     }).catch(() => console.error('MX: falha no atendimento automático de QA'));
 }
@@ -260,8 +266,7 @@ app.post('/api/mx-inbox/chats/:phone/read', (req, res) => {
 app.get('/api/mx-inbox/chats/:phone/profile', (req, res) => {
     const phone = mxPhone(req.params.phone);
     if (!phone) return res.status(404).end();
-    const customer = mxCustomerProfile(journal, phone);
-    res.json({ customer, welcome: buildMxWelcome(customer.name), usage: MX_HOW_TO_USE });
+    res.json(profileResponse(phone));
 });
 app.post('/api/mx-inbox/chats/:phone/profile', (req, res) => {
     const phone = mxPhone(req.params.phone);
@@ -269,28 +274,41 @@ app.post('/api/mx-inbox/chats/:phone/profile', (req, res) => {
     if (!current?.hasRecord) return res.status(404).json({ error: 'Ficha não localizada.' });
     const profile = mxCustomerChanges(req.body);
     if (!profile) return res.status(400).json({ error: 'Confira o código postal (cinco dígitos), o e-mail e os campos da ficha.' });
-    if (profile.automation === 'auto' && (phone !== MX_QA || !current.hasInbound || welcomeMedia.length !== 3)) {
+    if (profile.automation === 'auto' && (phone !== MX_QA || !current.hasInbound || !welcomeReady)) {
         return res.status(403).json({ error: 'O robô de abertura está liberado apenas no QA com as mídias verificadas.' });
     }
     const prior = journal.get(`profile:${phone}`);
     journal.save({ ...prior, id: `profile:${phone}`, phone, profile, at: prior?.at || Date.now() });
-    res.json({ customer: mxCustomerProfile(journal, phone), welcome: buildMxWelcome(profile.name), usage: MX_HOW_TO_USE });
+    res.json(profileResponse(phone));
 });
-app.post('/api/mx-inbox/chats/:phone/qa-welcome', async (req, res) => {
-    if (mxPhone(req.params.phone) !== MX_QA) return res.status(403).json({ error: 'Teste disponível somente para o final 8637.' });
-    const received = journal.all().findLast((item) => item.phone === MX_QA && item.direction === 'in' && readMxCheckout(item.body));
-    if (!received) return res.status(409).json({ error: 'Envie primeiro o formulário mexicano pelo telefone de QA.' });
+app.get('/api/mx-inbox/chats/:phone/opening', (req, res) => {
+    const phone = mxPhone(req.params.phone);
+    if (!phone || !mxCustomerProfile(journal, phone).hasRecord) return res.status(404).json({ error: 'Ficha não localizada.' });
+    const record = lastInbound(phone) || { phone, at: Date.now() };
+    const steps = mxWelcomePlan({ journal, record, media }).map(({ key, text, label }) => ({ key, label, text }));
+    res.json({ steps, nextProof: nextMxProof(journal, phone, media)?.key || '' });
+});
+async function sendOpening(req, res, qaRequest = false) {
+    const phone = mxPhone(req.params.phone);
+    if (!phone || ((qaRequest || qaOnly) && phone !== MX_QA)) {
+        return res.status(403).json({ error: 'Envio pelo painel disponível somente para QA nesta etapa.' });
+    }
+    const record = qaRequest ? journal.all().findLast((item) => item.phone === MX_QA && item.direction === 'in' && readMxCheckout(item.body))
+        : lastInbound(phone);
+    if (!record) return res.status(409).json({ error: 'A abertura completa requer uma mensagem recebida neste WhatsApp.' });
     const client = socket;
-    const canSend = () => available(client) && welcomeMedia.length === 3;
+    const canSend = () => available(client) && welcomeReady;
     if (!canSend()) return res.status(503).json({ error: 'WhatsApp ou mídias de abertura indisponíveis.' });
-    const result = await deliverMxWelcome({ journal, phone: MX_QA, canSend, media: welcomeMedia,
-        send: (id, step) => sendRecorded(client, received.address, MX_QA, id, step) });
+    const result = await deliverMxWelcome({ journal, record, canSend, media,
+        send: (id, step) => sendRecorded(client, record.address, phone, id, step) });
     res.json(result);
-});
+}
+app.post('/api/mx-inbox/chats/:phone/qa-welcome', (req, res) => sendOpening(req, res, true));
+app.post('/api/mx-inbox/chats/:phone/opening', (req, res) => sendOpening(req, res));
 app.post('/api/mx-inbox/chats/:phone', async (req, res) => {
     const phone = mxPhone(req.params.phone);
     if (!phone || (qaOnly && phone !== MX_QA)) return res.status(403).json({ error: 'Envio pelo painel disponível somente para QA nesta etapa.' });
-    const inbound = journal.all().findLast((item) => item.phone === phone && item.direction === 'in');
+    const inbound = lastInbound(phone);
     if (!inbound && !mxCustomerProfile(journal, phone).manualEntry) return res.status(404).json({ error: 'Ficha não localizada.' });
     const body = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
     const mediaKey = req.body?.mediaKey;

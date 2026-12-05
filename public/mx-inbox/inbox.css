@@ -45,9 +45,12 @@ input, select, textarea { color: inherit; width: 100%; border: 1px solid var(--l
 small { display: block; font-size: .75rem; color: var(--muted); margin-top: 4px; }
 .chat-main { display: flex; flex-direction: column; background: #edeae2; }
 .chat-header { justify-content: space-between; flex-wrap: wrap; }
-#quick-actions { position: relative; }
-#quick-actions summary { border: 1px solid var(--line); border-radius: 20px; background: white; padding: 8px 13px; cursor: pointer; }
-#quick-actions > div { display: grid; gap: 5px; position: absolute; z-index: 2; top: calc(100% + 5px); right: 0; min-width: 155px; padding: 6px; border: 1px solid var(--line); border-radius: 10px; background: #fff; box-shadow: 0 6px 16px #14272f20; }
+#quick-actions { flex: none; position: relative; }
+#quick-actions summary { border: 1px solid var(--line); border-radius: 20px; background: white; padding: 8px 13px; cursor: pointer; list-style: none; }
+#quick-actions summary::-webkit-details-marker { display: none; }
+#quick-actions summary:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+#quick-actions[open] summary { background: #d7f4dc; border-color: #b6e6c3; }
+#quick-actions > div { display: grid; gap: 5px; position: absolute; z-index: 2; bottom: calc(100% + 7px); left: 0; min-width: 175px; max-height: min(385px, 55dvh); overflow: auto; padding: 6px; border: 1px solid var(--line); border-radius: 10px; background: #fff; box-shadow: 0 6px 16px #14272f20; }
 #quick-actions button { text-align: left; }
 #conversation { display: flex; flex: 1; flex-direction: column; gap: 8px; min-height: 0; overflow: auto; padding: 18px min(5%, 64px); background: repeating-linear-gradient(45deg, transparent 0 45px, #d9d6ce45 46px 48px); }
 .bubble { white-space: pre-wrap; overflow-wrap: anywhere; align-self: flex-start; max-width: min(84%, 620px); padding: 10px 12px; border-radius: 9px; background: #fff; }

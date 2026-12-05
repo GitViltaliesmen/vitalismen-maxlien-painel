@@ -1,7 +1,9 @@
 export const MX_OFFERS = Object.freeze({ 1: '705.86', 3: '1,588.43', 6: '2,902.48' });
+export const MX_PROOF_KEYS = Object.freeze(['proof', 'proof2', 'proof3', 'proof4']);
 export const MX_HOW_TO_USE = '📄 Modo de uso — Turkesterone\n\n📦 Sigue la porción y las indicaciones de la etiqueta del frasco que recibiste. No excedas la cantidad indicada.\n\n📲 Si la etiqueta no se lee bien o tienes alguna duda, envíame una foto de la parte posterior del frasco. Si tomas medicamentos o tienes dudas sobre si puedes usarlo, consúltalo con un profesional de salud.';
 
 const field = (text, label) => text.split(/\r?\n/).find((line) => line.startsWith(`${label}:`))?.slice(label.length + 1).trim() || '';
+const mexicoHour = new Intl.DateTimeFormat('es-MX', { timeZone: 'America/Mexico_City', hour: 'numeric', hourCycle: 'h23' });
 
 export function readMxCheckout(text = '') {
     if (!text.startsWith('Hola, quiero conocer la oferta de Turkesterone México.')) return null;
@@ -10,11 +12,43 @@ export function readMxCheckout(text = '') {
     return { name: field(text, 'Nombre').slice(0, 160), city: field(text, 'Ciudad o municipio').slice(0, 80), region: field(text, 'Estado').slice(0, 80), reference };
 }
 
-export function buildMxWelcome(name = '') {
+export function buildMxWelcome(name = '', at = Date.now()) {
     const first = name.trim().split(/\s+/, 1)[0];
-    const hello = /^[\p{L}\p{M}][\p{L}\p{M}'’-]{1,39}$/u.test(first || '') ? `Hola, ${first}.` : 'Hola.';
+    const hour = Number(mexicoHour.formatToParts(at).find(({ type }) => type === 'hour').value);
+    const salute = hour < 12 ? 'Buenos días' : hour < 19 ? 'Buenas tardes' : 'Buenas noches';
+    const hello = /^[\p{L}\p{M}][\p{L}\p{M}'’-]{0,39}$/u.test(first || '') ? `${salute}, ${first}.` : `${salute}.`;
+    return `${hello} Soy Ana Lopes, del equipo de la Dra. María Fernandes. Estoy aquí para responder tus dudas y ayudarte a elegir la opción que más te convenga. Cuenta conmigo.`;
+}
+
+export function buildMxOffer() {
     const prices = Object.entries(MX_OFFERS).map(([qty, price]) => `• ${qty} ${qty === '1' ? 'frasco' : 'frascos'}: MXN ${price}`);
-    return [`${hello} Te saluda Ana López, del equipo de la Dra. María Fernandes. Estoy aquí para ayudarte.`, '', 'Estos son los precios de Turkesterone México:', ...prices, '', '¿Cuántos frascos deseas?'].join('\n');
+    return ['Estos son los precios de Turkesterone México:', '', ...prices, '', '¿Cuántos frascos deseas?'].join('\n');
+}
+
+export function nextMxProof(journal, phone, media) {
+    const proofs = MX_PROOF_KEYS.map((key) => media.find((item) => item.key === key));
+    const last = journal.all().findLast((row) => row.phone === phone && row.direction === 'out'
+        && proofs.some((proof) => proof && proof.file === row.media));
+    const position = proofs.findIndex((proof) => proof && proof.file === last?.media);
+    if (position < 0) {
+        const assigned = journal.all().filter((row) => row.openingProof).length;
+        return proofs[assigned % proofs.length];
+    }
+    return proofs[(position + 1) % proofs.length];
+}
+
+export function mxWelcomePlan({ journal, record, media }) {
+    const { phone, at } = record;
+    const assignment = journal.get(`opening:${phone}`);
+    const proof = assignment ? media.find(({ key }) => key === assignment.openingProof) : nextMxProof(journal, phone, media);
+    const bottle = media.find(({ key }) => key === 'bottle');
+    if (!proof || !bottle) return [];
+    return [
+        { key: 'greeting', text: buildMxWelcome(mxCustomerProfile(journal, phone).name, assignment?.at ?? at) },
+        proof,
+        bottle,
+        { key: 'offer', text: buildMxOffer() }
+    ];
 }
 
 export function mxCustomerProfile(journal, phone) {
@@ -68,16 +102,24 @@ export async function runMxWelcome({ journal, record, send, canSend, media, now 
     const age = now() - record.at;
     if (!checkout || !Number.isFinite(age) || age > 15 * 60_000 || age < -60_000
         || !canSend() || mxCustomerProfile(journal, record.phone).automation !== 'auto') return;
-    return deliverMxWelcome({ journal, phone: record.phone, send, media,
+    return deliverMxWelcome({ journal, record, send, media,
         canSend: () => canSend() && mxCustomerProfile(journal, record.phone).automation === 'auto' });
 }
 
-export async function deliverMxWelcome({ journal, phone, send, canSend, media }) {
-    const steps = [{ key: 'welcome', text: buildMxWelcome(mxCustomerProfile(journal, phone).name) }, ...media];
+export async function deliverMxWelcome({ journal, record, send, canSend, media }) {
+    const { phone } = record;
+    // The previous version already introduced this contact, even if its outcome was uncertain.
+    if (journal.get(`welcome:${phone}:welcome`)) return { legacy: true };
+    const steps = mxWelcomePlan({ journal, record, media });
+    if (!steps.length || !canSend()) return { accepted: 0, total: 4 };
+    const openingId = `opening:${phone}`;
+    if (!journal.get(openingId)) {
+        journal.save({ id: openingId, phone, at: record.at, openingProof: steps[1].key });
+    }
     let accepted = 0;
     for (const step of steps) {
         if (!canSend()) break;
-        const id = `welcome:${phone}:${step.key}`;
+        const id = `welcome:${phone}:v9:${step.key}`;
         const previous = journal.get(id);
         const outcome = previous || await send(id, step);
         if (outcome.status !== 'accepted') break;

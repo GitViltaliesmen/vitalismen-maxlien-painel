@@ -34,7 +34,7 @@ let selectedMessages = [];
 let reading = false;
 let availableMedia = [];
 let attachment;
-let testingWelcome = false;
+let sendingOpening = false;
 let postalTimer;
 let postalMatches = [];
 let postalApplied = new Map();
@@ -70,7 +70,6 @@ el('new-customer-form').addEventListener('submit', async (event) => {
         el('new-customer').close();
         el('search').value = '';
         openChat(result.phone, form.name);
-        setProfileOpen(true);
         el('feedback').textContent = result.created ? 'Cliente cadastrado na fila México.' : 'Ficha existente aberta.';
     } catch (error) {
         el('new-customer-feedback').textContent = error.message;
@@ -180,6 +179,7 @@ function openChat(phone, name, initials = name.slice(0, 2).toUpperCase()) {
     el('dropi-panel').open = false;
     el('dropi-use-reserve').open = false;
     el('quick-actions').open = false;
+    setProfileOpen(true);
     el('profile-empty').hidden = false;
     el('text').value = '';
     setAttachment();
@@ -247,7 +247,8 @@ function showProfile(result, phone) {
     el('profile-origin').textContent = customer.sourceReference ? `Origen registrado · ${customer.sourceReference}` : 'Cadastro manual';
     el('automation').hidden = phone !== qaPhone || !customer.hasInbound;
     el('automation').textContent = customer.automation === 'auto' ? 'Assumir atendimento' : 'Liberar auto QA';
-    el('qa-welcome').hidden = phone !== qaPhone || !customer.reference;
+    el('send-opening').hidden = !customer.hasInbound || (phone === qaPhone && !customer.reference);
+    el('send-opening').textContent = phone === qaPhone ? 'Testar abertura no 8637' : 'Enviar abertura';
     el('reply').hidden = !customer.hasRecord;
     updateComposer();
     clearPostalResults();
@@ -372,7 +373,7 @@ el('profile').addEventListener('submit', (event) => {
 el('automation').addEventListener('click', () => {
     if (el('profile').reportValidity()) void saveProfile(profileData?.customer.automation === 'auto' ? 'manual' : 'auto');
 });
-for (const template of ['welcome', 'usage']) {
+for (const template of ['welcome', 'offer', 'usage']) {
     el(template).addEventListener('click', () => {
         el('quick-actions').open = false;
         const draft = profileData?.[template] || '';
@@ -392,6 +393,7 @@ for (const template of ['welcome', 'usage']) {
 function updateComposer() {
     const enabled = connection === 'connected' && (!qaOnly || selected === qaPhone);
     el('send').disabled = sending || !enabled;
+    el('send-opening').disabled = sendingOpening || !enabled;
     el('text').placeholder = enabled ? 'Digite a resposta ao cliente'
         : connection !== 'connected' ? 'WhatsApp desconectado. Você pode rascunhar a resposta.' : 'Envio disponível somente para QA.';
 }
@@ -422,28 +424,56 @@ el('media').addEventListener('click', () => {
     }));
     el('template-dialog').showModal();
 });
-el('qa-welcome').addEventListener('click', async () => {
-    if (testingWelcome || selected !== qaPhone) return;
-    testingWelcome = true;
-    el('qa-welcome').disabled = true;
+for (const action of ['preview-opening', 'next-proof']) {
+    el(action).addEventListener('click', async () => {
+        const phone = selected;
+        el('quick-actions').open = false;
+        try {
+            const { steps, nextProof } = await request(`/chats/${phone}/opening`);
+            if (phone !== selected) return;
+            if (action === 'next-proof') {
+                const item = availableMedia.find(({ key }) => key === nextProof);
+                if (!item) throw new Error('Testemunho indisponível.');
+                setAttachment(item);
+                return;
+            }
+            if (!steps.length) throw new Error('A sequência está indisponível.');
+            el('template-title').textContent = 'Abertura Turkesterone';
+            el('template-preview').value = steps.map((step) => step.label || step.text).join('\n\n');
+            el('template-preview').hidden = false;
+            el('template-media').hidden = true;
+            el('template-dialog').showModal();
+        } catch (error) {
+            if (phone === selected) el('feedback').textContent = error.message;
+        }
+    });
+}
+el('send-opening').addEventListener('click', async () => {
+    const phone = selected;
+    if (!phone || el('send-opening').disabled) return;
+    sendingOpening = true;
+    updateComposer();
     el('quick-actions').open = false;
     try {
-        const result = await request(`/chats/${qaPhone}/qa-welcome`, {});
-        if (selected === qaPhone) {
-            const suffix = result.accepted === result.total ? ' Repetir o teste não reenvia os itens.' : ' Confira o WhatsApp antes de tentar novamente.';
-            el('feedback').textContent = `${result.accepted} de ${result.total} itens aceitos pelo dispositivo.${suffix}`;
+        const endpoint = phone === qaPhone ? 'qa-welcome' : 'opening';
+        const result = await request(`/chats/${phone}/${endpoint}`, {});
+        if (selected === phone) {
+            const suffix = result.accepted === result.total ? ' A sequência foi registrada.' : ' Confira o WhatsApp antes de tentar novamente.';
+            el('feedback').textContent = result.legacy ? 'Esta conversa já recebeu uma tentativa de abertura. Nenhum item foi reenviado.'
+                : `${result.accepted} de ${result.total} itens aceitos pelo dispositivo.${suffix}`;
         }
     } catch (error) {
-        if (selected === qaPhone) el('feedback').textContent = error.message;
+        if (selected === phone) el('feedback').textContent = error.message;
     } finally {
-        testingWelcome = false;
-        el('qa-welcome').disabled = false;
+        sendingOpening = false;
+        updateComposer();
         void refresh();
     }
 });
 
 async function refresh() {
     if (loading) return;
+    const initialSelection = selected;
     loading = true;
     try {
         const status = await request('/status');
@@ -484,6 +514,7 @@ async function refresh() {
         el('connect').hidden = true;
     } finally {
         loading = false;
+        if (selected !== initialSelection && selected !== profilePhone) void refresh();
     }
 }
 
