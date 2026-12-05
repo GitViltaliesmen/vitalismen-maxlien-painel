@@ -7,6 +7,8 @@ import QRCode from 'qrcode';
 import { Browsers, fetchLatestBaileysVersion, makeWASocket, normalizeMessageContent, useMultiFileAuthState } from '@whiskeysockets/baileys';
 import { archiveMxDevice, createMxInboundCapture, createMxJournal, listMxChats, markMxChatRead, MX_OWNER, MX_QA, MX_QA_LEGACY, mxConnectionAfterClose, mxDeviceOwner, mxPhone } from './mxInbox.js';
 import { buildMxOffer, buildMxWelcome, deliverMxWelcome, isFreshMxCheckout, MX_HOW_TO_USE, MX_PROOF_KEYS, MX_WELCOME_GAP_MS, mxCustomerChanges, mxCustomerProfile, mxOpeningId, mxOpeningReply, mxWelcomePlan, nextMxProof, readMxCheckout, registerMxManualCustomer, runMxWelcome } from './mxCustomerWorkflow.js';
+import { MX_LIBRARY_TEXTS, runMxFunnelSelection, selectMxFunnelItems } from './mxManualFunnel.js';
+import { listMxDropiOrders, prepareMxDropiOrder } from './mxDropiOrder.js';
 
 const dataDir = process.env.MX_INBOX_STATE_DIR;
 if (!dataDir) throw new Error('MX_INBOX_STATE_DIR ausente');
@@ -28,6 +30,9 @@ let retryCount = 0;
 let savedCredentials = Promise.resolve();
 const blockedStates = new Set(['logged_out', 'link_refused', 'conflict', 'unexpected_number']);
 const postalCatalog = JSON.parse(readFileSync(new URL('./postal-catalog.json', import.meta.url), 'utf8'));
+const ecFunnelReference = JSON.parse(readFileSync(new URL('./mxFunnelEcReference.json', import.meta.url), 'utf8'));
+const dropiProducts = JSON.parse(readFileSync(new URL('./dropi-products.json', import.meta.url), 'utf8'));
+const mediaDurations = { intro: 58.181, proofAudio: 29.522, proofVideo: 97.952 };
 const proofCaption = 'Le compartimos un testimonio general de clientes de este sector. El producto utilizado no está identificado en este relato.';
 const assets = [
     { key: 'intro', file: 'intro.ogg', sha: '6fa23dcc51bd537f50d290a242274e463b29915217567cc56d2401b0b71b74b4', text: 'Audio de presentación' },
@@ -108,7 +113,7 @@ function onMxMessage(record) {
     if (run) {
         if (run.triggerId !== record.id && !run.controller.signal.aborted && journal.get(run.openingId)?.state === 'running') {
             run.controller.abort();
-            const reply = mxOpeningReply(record.body);
+            const reply = run.manualBatch ? '' : mxOpeningReply(record.body);
             if (reply && available(run.client)) {
                 const id = `welcome:${phone}:answer:${run.triggerId}`;
                 void sendRecorded(run.client, record.address, phone, id, { text: reply })
@@ -258,6 +263,18 @@ app.get('/api/mx-inbox/proof-images/:file', (req, res) => {
     if (!image) return res.status(404).json({ error: 'Prova social indisponível.' });
     res.json({ src: `data:image/jpeg;base64,${image.toString('base64')}` });
 });
+app.get('/api/mx-inbox/funnel-library', (req, res) => {
+    const files = media.map(({ key, label, text, file, payload }) => ({
+        key, label: label || text, file, kind: payload.audio ? 'audio' : 'media',
+        duration: mediaDurations[key], playable: Boolean(payload.audio)
+    }));
+    res.json({ items: [...MX_LIBRARY_TEXTS, ...files], references: ecFunnelReference, defaultSeconds: MX_WELCOME_GAP_MS / 1000 });
+});
+app.get('/api/mx-inbox/funnel-audio/:key', (req, res) => {
+    const audio = media.find(({ key }) => key === req.params.key)?.payload?.audio;
+    if (!Buffer.isBuffer(audio)) return res.status(404).json({ error: 'Áudio indisponível.' });
+    res.json({ src: `data:audio/ogg;base64,${audio.toString('base64')}` });
+});
 app.get('/api/mx-inbox/postal-codes/:code', (req, res) => {
     const { code } = req.params;
     if (!/^\d{5}$/.test(code)) return res.status(400).json({ error: 'Informe cinco dígitos.' });
@@ -298,6 +315,25 @@ app.post('/api/mx-inbox/customers', (req, res) => {
     const result = registerMxManualCustomer(journal, req.body);
     if (!result) return res.status(400).json({ error: 'Informe um nome, um celular mexicano válido e, se houver, uma referência TKEC válida.' });
     res.status(result.created ? 201 : 200).json(result);
+});
+app.get('/api/mx-inbox/orders', (req, res) => res.json(listMxDropiOrders(journal)));
+app.post('/api/mx-inbox/orders/simulate', (req, res) => {
+    const sample = { country: 'MX', hasRecord: true, name: 'Cliente Simulado', phone: '525500000000', email: '',
+        postalCode: '06000', colonia: 'Centro (Área 1)', city: 'Cuauhtémoc', region: 'Ciudad de México',
+        address: 'Calle Simulada 100', quantity: '3', payment: 'cod' };
+    const { order, error } = prepareMxDropiOrder(sample, postalCatalog, dropiProducts, req.body?.reserve === true);
+    if (error) return res.status(422).json({ error });
+    res.json({ order, state: 'simulated' });
+});
+app.post('/api/mx-inbox/orders/:phone', (req, res) => {
+    const phone = mxPhone(req.params.phone);
+    const { order, error } = prepareMxDropiOrder(phone && mxCustomerProfile(journal, phone), postalCatalog, dropiProducts, req.body?.reserve === true);
+    if (error) return res.status(422).json({ error });
+    const id = `mx-order:${phone}`;
+    const prior = journal.get(id);
+    const reference = prior?.reference || `MX-${randomUUID()}`;
+    journal.save({ id, phone, reference, mxOrder: order, at: Date.now() });
+    res.json({ ...order, reference, state: 'prepared' });
 });
 app.get('/api/mx-inbox/chats/:phone', (req, res) => {
     const phone = mxPhone(req.params.phone);
@@ -379,6 +415,52 @@ async function sendOpening(req, res, qaRequest = false) {
 }
 app.post('/api/mx-inbox/chats/:phone/qa-welcome', (req, res) => sendOpening(req, res, true));
 app.post('/api/mx-inbox/chats/:phone/opening', (req, res) => sendOpening(req, res));
+app.get('/api/mx-inbox/chats/:phone/funnel-batch', (req, res) => {
+    const phone = mxPhone(req.params.phone);
+    const batch = phone && journal.all().findLast((row) => row.phone === phone && row.manualBatch);
+    if (!batch) return res.json(null);
+    const state = batch.state === 'running' && openingRuns.get(phone)?.openingId !== batch.id ? 'stopped' : batch.state;
+    res.json({ accepted: batch.accepted, total: batch.total, state });
+});
+app.post('/api/mx-inbox/chats/:phone/funnel-batch', async (req, res) => {
+    const phone = mxPhone(req.params.phone);
+    if (!phone || (qaOnly && phone !== MX_QA)) return res.status(403).json({ error: 'Envio indisponível para este telefone.' });
+    const profile = profileResponse(phone);
+    if (!profile.customer.hasRecord) return res.status(404).json({ error: 'Ficha não localizada.' });
+    const texts = MX_LIBRARY_TEXTS.map((item) => ({ ...item, text: profile[item.key] || item.text }));
+    const selection = selectMxFunnelItems(req.body, [...texts, ...media]);
+    if (!selection) return res.status(400).json({ error: 'Escolha itens diferentes da biblioteca e um intervalo de 5 a 90 segundos.' });
+    const client = socket;
+    if (!available(client)) return res.status(503).json({ error: 'Conecte o WhatsApp mexicano.' });
+    const inbound = lastInbound(phone);
+    let address = inbound?.address;
+    if (!address) {
+        if (!profile.customer.manualEntry) return res.status(409).json({ error: 'Conversa ainda sem entrada verificada.' });
+        try {
+            address = await lookupManualAddress(client, phone);
+        } catch {
+            return res.status(503).json({ error: 'A consulta do destinatário no WhatsApp está indisponível.' });
+        }
+        if (!address) return res.status(422).json({ error: 'O WhatsApp não confirmou esse número mexicano.' });
+    }
+    if (!available(client)) return res.status(503).json({ error: 'Conecte o WhatsApp mexicano.' });
+    const latest = lastInbound(phone);
+    if (latest?.id !== inbound?.id) return res.status(409).json({ error: 'Entrou uma nova mensagem. Confira a conversa antes de enviar o bloco.' });
+    const signature = createHash('sha256').update(JSON.stringify([latest?.id || '', req.body.keys])).digest('hex');
+    const id = `funnel-batch:${phone}:${signature}`;
+    if (journal.get(id)) return res.status(409).json({ error: 'Esse bloco já foi iniciado para a conversa atual.' });
+    if (openingRuns.has(phone)) return res.status(409).json({ error: 'Já há uma sequência em andamento nesta conversa.' });
+    const controller = new AbortController();
+    const batch = { id, phone, state: 'running', accepted: 0, total: selection.steps.length, manualBatch: true, at: Date.now() };
+    const run = { controller, client, triggerId: latest?.id, openingId: id, manualBatch: true };
+    journal.save(batch);
+    openingRuns.set(phone, run);
+    void runMxFunnelSelection({ journal, batch, ...selection, signal: controller.signal, canSend: () => available(client),
+        send: (outId, step) => sendRecorded(client, address, phone, outId, step) })
+        .catch(() => console.error('MX: falha no bloco manual'))
+        .finally(() => { if (openingRuns.get(phone) === run) openingRuns.delete(phone); });
+    res.status(202).json({ accepted: 0, total: batch.total, state: 'running' });
+});
 app.post('/api/mx-inbox/chats/:phone', async (req, res) => {
     const phone = mxPhone(req.params.phone);
     if (!phone || (qaOnly && phone !== MX_QA)) return res.status(403).json({ error: 'Envio pelo painel disponível somente para QA nesta etapa.' });

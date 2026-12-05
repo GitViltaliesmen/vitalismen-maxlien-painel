@@ -59,6 +59,8 @@ small { display: block; font-size: .75rem; color: var(--muted); margin-top: 4px;
 .empty { text-align: center; color: var(--muted); padding: 14px; }
 #reply { position: relative; display: flex; gap: 8px; align-items: center; padding: 9px; background: var(--panel); border-top: 1px solid var(--line); }
 #reply textarea { resize: vertical; border-radius: 20px; }
+.funnel-library-toggle { flex: none; padding-inline: 10px; }
+.funnel-library-toggle[aria-expanded="true"] { background: #d7f4dc; border-color: #b6e6c3; }
 #funnel-quick { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 6px 10px 9px; background: var(--panel); }
 #funnel-quick-title { color: #006955; font-size: .81rem; }
 #opening-empty { color: var(--muted); font-size: .81rem; }
@@ -72,6 +74,36 @@ small { display: block; font-size: .75rem; color: var(--muted); margin-top: 4px;
 #feedback:not(:empty) { padding: 6px 12px; background: var(--panel); }
 .customer-panel { background: #fff; overflow: auto; border-left: 1px solid var(--line); }
 .customer-panel .sidebar-heading { background: #f8fafb; }
+#funnel-library .sidebar-heading { justify-content: space-between; }
+.library-tools, .library-batch { display: grid; gap: 8px; padding: 10px; border-bottom: 1px solid var(--line); }
+.library-tools label, .library-batch label { color: var(--muted); font-size: .82rem; }
+.library-tools label select { margin-top: 4px; }
+.library-filters { display: flex; gap: 4px; flex-wrap: wrap; margin: 0; }
+.library-filters button { font-size: .78rem; padding: 4px 8px; }
+.library-filters button[aria-pressed="true"] { color: #fff; background: #00735f; border-color: #00735f; }
+#library-count, #library-progress { color: var(--muted); font-size: .79rem; }
+.library-batch { background: #f0f8f5; }
+.library-batch h3 { font-size: .9rem; margin: 0; }
+.library-batch input { width: 58px; padding: 4px 6px; }
+#library-selection { margin: 0; padding-left: 20px; font-size: .8rem; }
+#library-selection:empty { display: none; }
+#library-selection button { margin-left: 6px; padding: 2px 6px; }
+#library-player { width: calc(100% - 20px); margin: 8px 10px 0; }
+#library-list { display: grid; gap: 6px; margin: 0; padding: 10px; list-style: none; }
+.library-item { display: grid; gap: 5px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; }
+.library-item small { margin: 0; }
+.library-item strong { overflow-wrap: anywhere; font-size: .86rem; }
+.library-item-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.library-item-actions button { padding: 4px 8px; font-size: .78rem; }
+#mx-orders { width: min(calc(100% - 28px), 860px); }
+.orders-header, .orders-actions { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.orders-actions { margin: 10px 0; flex-wrap: wrap; }
+.orders-actions input { flex: 1; min-width: 180px; }
+#orders-list { display: grid; gap: 7px; margin-top: 10px; max-height: 60dvh; overflow-y: auto; }
+.mx-order { padding: 10px; border: 1px solid var(--line); border-radius: 8px; }
+.mx-order small { margin: 5px 0; }
+.mx-order button, .mx-order a { margin-right: 10px; }
+.mx-order pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 #profile, #profile-empty { padding: 12px; }
 #profile-feedback { margin: 8px 0; }
 #profile-origin { color: var(--muted); font-size: .78rem; margin-bottom: 8px; overflow-wrap: anywhere; }
@@ -101,3 +133,4 @@ dialog input, dialog textarea { margin-top: 4px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @media (max-width: 1050px) { #inbox { grid-template-columns: minmax(190px, 26%) minmax(0, 1fr); } #inbox.has-customer-panel { grid-template-columns: minmax(190px, 24%) minmax(0, 1fr) minmax(245px, 27%); } }
 @media (max-width: 760px) { body { height: auto; min-height: 100dvh; } #inbox { display: flex; flex-direction: column; } #chats { max-height: 26vh; } .chat-main { min-height: 320px; } #conversation { max-height: 48vh; } .customer-panel, .chat-sidebar { border: 0; } #status { margin-left: 0; } #chat-controls button { white-space: normal; } }
+@media (max-width: 760px) { .funnel-library-toggle { font-size: .8rem; } }

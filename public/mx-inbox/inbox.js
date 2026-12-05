@@ -80,7 +80,13 @@ el('new-customer-form').addEventListener('submit', async (event) => {
     }
 });
 el('search').addEventListener('input', renderChats);
-el('toggle-profile').addEventListener('click', () => setProfileOpen(el('customer-panel').hidden));
+el('toggle-profile').addEventListener('click', () => {
+    if (!el('funnel-library').hidden) {
+        window.closeMxFunnel?.();
+        return;
+    }
+    setProfileOpen(el('customer-panel').hidden);
+});
 window.addEventListener('focus', () => void markDisplayedRead());
 document.addEventListener('visibilitychange', () => { if (!document.hidden) void refresh(); });
 window.addEventListener('scroll', () => void markDisplayedRead(), { passive: true, capture: true });
@@ -197,6 +203,7 @@ async function markDisplayedRead() {
 }
 
 function openChat(phone, name, initials = name.slice(0, 2).toUpperCase()) {
+    window.resetMxFunnel?.();
     selected = phone;
     profilePhone = '';
     profileData = undefined;
@@ -276,8 +283,8 @@ function showProfile(result, phone) {
     el('dropi-panel').hidden = !customer.hasRecord;
     el('profile-empty').hidden = customer.hasRecord;
     el('chat-controls').hidden = !customer.hasRecord;
-    el('profile-origin').hidden = !customer.sourceReference && !customer.manualEntry;
-    el('profile-origin').textContent = customer.sourceReference ? `Origen registrado · ${customer.sourceReference}` : 'Cadastro manual';
+    el('profile-origin').hidden = !customer.reference && !customer.manualEntry;
+    el('profile-origin').textContent = customer.reference ? `Origen registrado · ${customer.reference}` : 'Cadastro manual';
     el('automation').hidden = phone !== qaPhone || !customer.hasInbound;
     el('automation').textContent = customer.automation === 'auto' ? 'Assumir atendimento' : 'Liberar auto QA';
     const canOpen = phone === qaPhone ? Boolean(customer.reference) : customer.hasInbound || customer.manualEntry;

@@ -5,14 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex,nofollow">
     <title>Vitalismen | Atendimento México</title>
-    <link rel="stylesheet" href="./inbox.css?v=13">
-    <script defer src="./inbox.js?v=13"></script>
+    <link rel="stylesheet" href="./inbox.css?v=14">
+    <script defer src="./inbox.js?v=14"></script>
+    <script defer src="./funnel-library.js?v=14"></script>
+    <script defer src="./orders.js?v=14"></script>
 </head>
 <body>
     <header class="panel-header">
         <div class="brand"><span aria-hidden="true">VA</span><h1>Painel Integrado<br>Vitalismen</h1></div>
         <nav aria-label="Painel">
             <a href="./" aria-current="page">Atendimento</a>
+            <button id="open-orders" type="button">Pedidos México</button>
             <button id="connections" type="button" aria-expanded="false" aria-controls="connection">Conexões</button>
         </nav>
         <label class="country-switch">País do atendimento
@@ -60,6 +63,7 @@
                             <button type="button" id="automation" hidden>Liberar auto QA</button>
                         </div>
                     </details>
+                    <button class="funnel-library-toggle" id="open-full-funnel" type="button" aria-controls="funnel-library" aria-expanded="false">Funil completo</button>
                     <label class="sr-only" for="text">Resposta</label>
                     <textarea id="text" rows="2" placeholder="Digite a resposta ao cliente" maxlength="4000" required></textarea>
                     <button id="send" class="primary" type="submit">Enviar</button>
@@ -80,6 +84,37 @@
                 <p id="feedback" role="status"></p>
             </article>
             <aside id="customer-panel" class="customer-panel" hidden>
+                <section id="funnel-library" aria-labelledby="funnel-library-title" hidden>
+                    <div class="sidebar-heading">
+                        <h2 id="funnel-library-title" tabindex="-1">Funil completo</h2>
+                        <button id="close-full-funnel" type="button">Voltar à ficha</button>
+                    </div>
+                    <div class="library-tools">
+                        <label class="sr-only" for="funnel-search">Buscar na biblioteca</label>
+                        <input type="search" id="funnel-search" placeholder="Buscar mensagem, áudio ou bloco">
+                        <label class="funnel-source">Catálogo
+                            <select id="funnel-source"><option value="MX">Turkesterone México</option><option value="EC">Equador · referência</option></select>
+                        </label>
+                        <fieldset class="library-filters"><legend class="sr-only">Tipo de item</legend>
+                            <button type="button" data-library-kind="all" aria-pressed="true">Todos</button>
+                            <button type="button" data-library-kind="audio" aria-pressed="false">Áudio</button>
+                            <button type="button" data-library-kind="text" aria-pressed="false">Texto</button>
+                            <button type="button" data-library-kind="media" aria-pressed="false">Mídia</button>
+                            <button type="button" data-library-kind="block" aria-pressed="false">Blocos</button>
+                        </fieldset>
+                        <p id="library-count" role="status"></p>
+                    </div>
+                    <section id="library-batch" class="library-batch" aria-labelledby="library-batch-title">
+                        <h3 id="library-batch-title">Bloco manual</h3>
+                        <ol id="library-selection"></ol>
+                        <label>Intervalo após cada aceite <input id="library-delay" type="number" min="5" max="90" step="1" value="15"> s</label>
+                        <button id="library-send" class="primary" type="button" disabled>Enviar itens selecionados</button>
+                        <p id="library-progress" role="status"></p>
+                    </section>
+                    <audio id="library-player" controls preload="none" hidden></audio>
+                    <ul id="library-list"></ul>
+                </section>
+                <div id="profile-view">
                 <div class="sidebar-heading"><h2>Ficha do cliente</h2></div>
                 <p id="profile-empty">Selecione um cliente para preencher a ficha.</p>
                 <form id="profile" hidden>
@@ -117,14 +152,17 @@
                 <details id="dropi-panel" hidden>
                     <summary>Dropi México</summary>
                     <div id="dropi-workspace">
+                        <button type="button" id="prepare-mx-order">Preparar pedido</button>
                         <a id="dropi-preferred" target="_blank" rel="noopener noreferrer">32712 · Preferencial</a>
                         <details id="dropi-use-reserve">
                             <summary>32712 esgotou</summary>
+                            <button type="button" id="prepare-mx-reserve">Preparar com a reserva</button>
                             <a id="dropi-reserve" target="_blank" rel="noopener noreferrer">53306 · Abrir reserva</a>
                         </details>
                         <p id="dropi-feedback" role="status"></p>
                     </div>
                 </details>
+                </div>
             </aside>
         </section>
     </main>
@@ -150,6 +188,18 @@
         <textarea id="template-preview" rows="8" readonly aria-label="Texto em espanhol" hidden></textarea>
         <div id="template-media" hidden></div>
         <form class="dialog-actions" method="dialog"><button>Fechar</button></form>
+    </dialog>
+    <dialog id="mx-orders" aria-labelledby="orders-title">
+        <div class="orders-header">
+            <h2 id="orders-title">Pedidos México</h2>
+            <form method="dialog"><button>Fechar</button></form>
+        </div>
+        <div class="orders-actions">
+            <input id="orders-search" type="search" placeholder="Buscar pedido, cliente ou telefone" aria-label="Buscar pedido, cliente ou telefone">
+            <button type="button" id="simulate-mx-order">Simular pedido Dropi</button>
+        </div>
+        <p id="orders-status" role="status"></p>
+        <div id="orders-list"></div>
     </dialog>
 </body>
 </html>
