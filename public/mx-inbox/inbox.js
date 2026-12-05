@@ -47,7 +47,9 @@ const attachmentFiles = new Set(['intro.ogg', 'proof.jpeg', 'bottle.png']);
 const needsRelink = () => ['logged_out', 'unexpected_number'].includes(connection);
 const offlineStates = new Set(['unlinked', 'disconnected', 'logged_out', 'link_refused', 'conflict', 'unexpected_number']);
 
-el('countryFilter').addEventListener('change', () => { window.location.assign('/qr.html'); });
+el('countryFilter').addEventListener('change', (event) => {
+    if (event.currentTarget.value === 'EC') window.location.assign('/qr.html');
+});
 window.addEventListener('pageshow', () => { el('countryFilter').value = 'MX'; });
 function setConnectionsOpen(open) {
     connectionsOpen = open;
@@ -584,10 +586,12 @@ async function refresh() {
             }
         }
     } catch (error) {
-        const needsLogin = [401, 403].includes(error.status);
-        if (!statusLoaded || needsLogin) {
+        const needsLogin = error.status === 401;
+        const forbidden = error.status === 403;
+        if (!statusLoaded || needsLogin || forbidden) {
             connection = '';
-            showConnectionStatus(needsLogin ? error.message : 'Não foi possível confirmar o WhatsApp México. Tentando novamente.', 'waiting');
+            const message = needsLogin || forbidden ? error.message : 'Não foi possível confirmar o WhatsApp México. Tentando novamente.';
+            showConnectionStatus(message, 'waiting');
             if (needsLogin && el('login').hidden) setConnectionsOpen(true);
             el('login').hidden = !needsLogin;
             showConnectionQr('');

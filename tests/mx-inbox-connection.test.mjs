@@ -76,3 +76,77 @@ test('avisa sobre a queda e gera o QR somente pela ação em Conexões', async (
         await browser.close();
     }
 });
+
+test('atualiza cada país na própria aba e volta ao México após renovar o login', async () => {
+    const browser = await chromium.launch();
+    const origin = 'https://mx-preview.test';
+    const ecPath = `${origin}/qr.html`;
+    const mxPath = `${origin}/mx-inbox/`;
+    const ecFixture = `<!doctype html><title>Equador</title>
+        <select id="countryFilter"><option value="EC">Equador</option><option value="MX">México</option></select>
+        <section id="dashboard" class="hidden"></section>
+        <button id="test-login">Entrar</button>
+        <script src="/mx-inbox/country-switch.js" defer></script>
+        <script>
+        // The shared panel persists its successful login before showing the dashboard.
+        document.getElementById('test-login').onclick = () => {
+            localStorage.setItem('vitalismen_admin_token', 'renovado-admin');
+            document.getElementById('dashboard').classList.remove('hidden');
+        };
+        </script>`;
+    try {
+        const context = await browser.newContext();
+        const authChecks = [];
+        let allowMexico = false;
+        await context.route(`${origin}/**`, async (route) => {
+            const { pathname } = new URL(route.request().url());
+            if (pathname === '/qr.html') return route.fulfill({ contentType: 'text/html', body: ecFixture });
+            if (pathname === '/mx-inbox/') return route.fulfill({ path: 'public/mx-inbox/index.html' });
+            if (/^\/mx-inbox\/(country-switch\.js|inbox\.js|inbox\.css|funnel-library\.js|orders\.js)$/.test(pathname)) {
+                return route.fulfill({ path: `public${pathname}` });
+            }
+            if (pathname === '/api/auth/me') {
+                authChecks.push(pathname);
+                assert.equal(route.request().headers().authorization, 'Bearer renovado-admin');
+                allowMexico = true;
+                return route.fulfill({ json: { user: { role: 'admin' } } });
+            }
+            if (pathname === '/api/mx-inbox/status') {
+                if (!allowMexico) return route.fulfill({ status: 401, json: { error: 'Sessão expirada.' } });
+                return route.fulfill({ json: { connection: 'connected' } });
+            }
+            if (pathname === '/api/mx-inbox/chats') return route.fulfill({ json: [] });
+            return route.fulfill({ status: 404 });
+        });
+
+        const ec = await context.newPage();
+        const mx = await context.newPage();
+        await ec.goto(ecPath);
+        await mx.goto(mxPath);
+        const login = mx.getByRole('link', { name: 'Entrar para voltar ao México' });
+        await login.waitFor();
+        await mx.reload();
+        await login.waitFor();
+        assert.equal(mx.url(), mxPath);
+        assert.equal(await mx.locator('#countryFilter').inputValue(), 'MX');
+        assert.deepEqual(authChecks, []);
+
+        await login.click();
+        await mx.waitForURL(`${ecPath}?retorno=mx`);
+        await mx.getByRole('button', { name: 'Entrar', exact: true }).click();
+        await mx.waitForURL(mxPath);
+        await mx.locator('#status').getByText('WhatsApp México conectado, final 8416.').waitFor();
+        await mx.getByRole('button', { name: 'Atualizar', exact: true }).click();
+        await mx.reload();
+        await mx.locator('#status').getByText('WhatsApp México conectado, final 8416.').waitFor();
+        assert.equal(mx.url(), mxPath);
+        assert.equal(await mx.locator('#countryFilter').inputValue(), 'MX');
+
+        await ec.reload();
+        assert.equal(ec.url(), ecPath);
+        assert.equal(await ec.locator('#countryFilter').inputValue(), 'EC');
+        assert.deepEqual(authChecks, ['/api/auth/me']);
+    } finally {
+        await browser.close();
+    }
+});
