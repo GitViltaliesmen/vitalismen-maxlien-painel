@@ -1,5 +1,24 @@
 # Regras Fixas do Projeto
 
+## Mapa permanente de infraestrutura e acesso — Plusmen / Vitalismen EC
+
+Verificado em 2026-12-04. O site público Plusmen e o bot EC usam camadas diferentes; não confundir os servidores:
+
+- **Bot e aplicação Vitalismen EC:** VPS Hostinger `72.60.137.77`, hostname `srv1182009`; o alias SSH local `maxlien-vps` funciona e entra como usuário `codex`. Aplicação em `/opt/vitalismen-automacao/current`; release observado `20261202T001500Z_production-20261202-803b024`.
+- **Entrada pública de `plusmen.shop`:** o registro A da zona Cloudflare aponta para `169.58.51.100`. O host responde como `vmi3455235` e o operador o identifica como VPS Contabo. O acesso SSH de leitura neste ambiente funciona por `ssh root@169.58.51.100`.
+- O Contabo contém o vhost `/etc/nginx/sites-enabled/zz-plusmen.shop` e **serve arquivos locais do Plusmen**: a VSL móvel `/tex` e seus assets vêm de `/var/www/plusmen-tex-vsl-v1/`. Rotas e APIs específicas também podem ser encaminhadas por snippets Nginx para `maxlien.shop` na Hostinger. O Contabo, portanto, é a entrada pública e hospeda parte do site; a Hostinger hospeda o backend EC e o bot.
+- Não foi identificado um repositório de aplicação separado no Contabo. O vhost e os arquivos estáticos Plusmen são implantados diretamente no servidor; o código-fonte do bot continua neste repositório Vitalismen. Não presumir que o conteúdo do site esteja todo num só host nem usar outro repositório como fonte sem identificar sua origem e autorização.
+
+**Recuperação em 2026-12-04:** o Nginx do Contabo foi iniciado após backup integral e `nginx -t` aprovado. Backup: `/var/backups/nginx/plusmen-recovery-before-20261204T040915Z.tar.gz`. A falha anterior ocorreu em 2026-12-03 06:15 CET porque `maxlien.shop` não resolveu durante validação de `/etc/nginx/sites-enabled/taviazen.shop:339`. O Nginx atende três vhosts; não editar os outros dois. Após a recuperação, `https://plusmen.shop/` e `/tex` voltaram a responder HTTP 200, e `/tex` manteve o título `Tex Ultra Ecuador`. A rota Turkesterona retornava 404 até a publicação da V277 R4.
+
+Não editar `taviazen.shop`, não trocar DNS como atalho nem recarregar o Nginx global sem backup, inventário e validação de todos os vhosts. A recuperação descrita acima já foi feita; mudanças futuras devem continuar restritas ao vhost Plusmen e à rota aprovada.
+
+**Destino público oficial da Turkesterona Equador:** [plusmen.shop/turkesterona-ec/](https://plusmen.shop/turkesterona-ec/), servido pelo Contabo desde a ativação da V277 R4 em 2026-12-04. Usar essa URL integral como destino e testar o endereço final no navegador. A rota `ec.maxlien.shop/m/` pertence ao fluxo existente de Vit Power. O Maxlien hospeda o backend do bot e o proxy de pré-cadastro do Plusmen usa esse backend internamente. A VSL aprovada da Turkesterona usa o player VTurb `6b11b336ddd68e68476bef23` e o manifesto `6b11b283ab45799bc395c12b`. Conferir também o vídeo efetivamente reproduzido. O estado da prova real e da liberação para tráfego fica em `docs/TURKESTERONA_EC_LAUNCH_AUDIT_20261204.md`. Preservar `/tex`.
+
+As conexões SSH já foram verificadas neste ambiente. Não pedir novamente IP, usuário ou senha enquanto esses aliases/chaves locais funcionarem. Nunca registrar senha, token ou chave privada neste arquivo. Se um acesso falhar, informar o host e o erro exato; falha de acesso não autoriza trocar VPS ou DNS.
+
+Na rota pública da Turkesterona, o smartphone inicia apenas com o player. Aos 37:00, aparece o botão de consulta. O clique ou o fim do vídeo abre o formulário e encerra a exibição do player. Nome, cidade e província são opcionais. Computador e tablet recebem a página informativa Plusmen da mesma rota. A implementação Contabo está em `ops/publications/turkesterona-ec-layout/`. Validar os dois perfis no HTTPS público e comparar os hashes de `/tex` antes e depois de qualquer mudança nessa rota.
+
 ## Regra maxima EC Maxlien — Tex Ultra / Nitrix / Vit Power
 
 Regra maxima e permanente: este projeto, quando tratar de `ec.maxlien.shop/n/`, e somente Equador na VPS Hostinger oficial, Git Equador e dominio publico oficial:
@@ -48,6 +67,12 @@ Risco maximo: repeticao automatica pode banir o WhatsApp oficial `5515991418416`
 O unico telefone brasileiro autorizado para testes controlados de entrada e saida e
 `5515998038637`. Ele nunca deve ser tratado como cliente real, gerar pedido, Dropi,
 Meta/CAPI ou disparo em massa.
+
+Para validar a Turkesterona EC, usar permanentemente somente o aparelho de teste
+`5515998038637` como remetente e o WhatsApp oficial final 2958 como destino.
+Rastrear a mesma referência `TKEC-*` no pré-cadastro da VSL e na mensagem recebida.
+Se o navegador apenas abrir o rascunho, manter o status de aguardo até aparecer
+entrada nova do aparelho de teste. Usar simulação isolada para repetir cenários.
 
 Incidente congelado:
 
@@ -191,6 +216,20 @@ Antes de publicar qualquer mudanca no painel, validar que:
 - ao selecionar um contato, as bolhas aparecem em `#conversation`;
 - a lista esquerda continua sem mensagem junto ao numero.
 - `status@broadcast`, chats `@g.us` e IDs `@lid` sem telefone real nao aparecem como clientes.
+
+### Congelamento da triagem do painel EC — 2026-12-05
+
+A revisao aprovada `v277-r7-fila-lidas` esta registrada em
+`docs/freeze/ec-panel-triagem-v277-r7-approved-20261205.json`. A tag
+`freeze-ec-painel-triagem-20261205` fixa o codigo e o teste. Exigir autorizacao
+explicita do operador para mudar a separacao entre **Tudo**, **Novos**,
+**Pendentes** e **Nao lidas**, a prioridade de entradas sem resposta, o retorno
+apos nova mensagem em pedido encerrado ou a acao de leitura.
+
+Antes de publicar uma mudanca nessa area, conferir a revisao e o SHA-256
+atualmente servidos, preservar uma copia da origem e do vhost, e executar
+`node --test tests/panel-chat-attention.test.mjs` com o HTML candidato. Conferir
+o HTTPS publico apos a troca e manter o backup registrado no inventario.
 
 ## Funil Vit Power congelado
 

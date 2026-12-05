@@ -1,0 +1,23 @@
+[Unit]
+Description=Vitalismen atendimento independente México
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+StateDirectory=vitalismen-mx-inbox
+StateDirectoryMode=0700
+Environment=MX_INBOX_STATE_DIR=/var/lib/vitalismen-mx-inbox
+WorkingDirectory=/opt/vitalismen-mx-inbox/v1
+ExecStart=/usr/bin/node /opt/vitalismen-mx-inbox/v1/mxInboxServer.js
+Restart=on-failure
+RestartSec=5
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

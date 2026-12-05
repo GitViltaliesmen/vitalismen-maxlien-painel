@@ -1,6 +1,7 @@
 import { evaluateCanaryV75Recipient } from '../services/canaryIsolationV75Service.js';
 import { ecBaileysTextMode } from './ecTransportMode.js';
 import { ecChannelOwnerDecision } from './ecPrimaryChannelBinding.js';
+import { turkesteroneInitialMediaAllowed } from '../services/turkesteroneInitialMediaPolicy.js';
 
 const DEFAULT_BLOCKED_SESSIONS = ['5515996218208'];
 const DEFAULT_BLOCKED_RECIPIENTS = ['5515996218208'];
@@ -56,11 +57,12 @@ const cleanupRecentOutbound = (now) => {
     }
 };
 
-export const canSendOutbound = ({ jid, text = '', sessionId = null, ownDigits = '', kind = 'text', recipientDigits = '', bypassDedupe = false, reserveDedupe = true, manualPanelMediaAuthorized = false }) => {
+export const canSendOutbound = ({ jid, text = '', sessionId = null, ownDigits = '', kind = 'text', recipientDigits = '', bypassDedupe = false, reserveDedupe = true, manualPanelMediaAuthorized = false, turkesteroneMedia = null }) => {
     const targetDigits = digitsOnly(recipientDigits) || digitsOnly(jid);
+    const turkesteroneAuthorized = turkesteroneMedia && turkesteroneInitialMediaAllowed({ ...turkesteroneMedia, jid, kind });
     const canaryDecision = evaluateCanaryV75Recipient(targetDigits, {
-        surface: manualPanelMediaAuthorized && kind !== 'text'
-            ? `manual_outbound_guard_${kind}` : `outbound_guard_${kind}`
+        surface: turkesteroneAuthorized ? `turkesterone_outbound_guard_${kind}`
+            : manualPanelMediaAuthorized && kind !== 'text' ? `manual_outbound_guard_${kind}` : `outbound_guard_${kind}`
     });
     if (!canaryDecision.allowed) {
         return { allowed: false, reason: canaryDecision.reason };
