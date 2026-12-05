@@ -33,6 +33,8 @@ let dropiCatalogLoaded = false;
 let selectedMessages = [];
 let reading = false;
 let availableMedia = [];
+let privateProofFiles = new Set();
+const privateProofPreviews = new Map();
 let attachment;
 let sendingOpening = false;
 let postalTimer;
@@ -99,6 +101,31 @@ async function request(path, body) {
     return result;
 }
 
+function renderPrivateProof(message) {
+    const image = document.createElement('img');
+    image.alt = message.body;
+    image.hidden = true;
+    if (!privateProofPreviews.has(message.media)) {
+        const load = request(`/proof-images/${encodeURIComponent(message.media)}`).then(({ src }) => {
+            if (typeof src !== 'string' || !src.startsWith('data:image/jpeg;base64,')) throw new Error('Imagem inválida.');
+            return src;
+        }).catch((error) => {
+            privateProofPreviews.delete(message.media);
+            throw error;
+        });
+        privateProofPreviews.set(message.media, load);
+    }
+    void privateProofPreviews.get(message.media).then((src) => {
+        image.src = src;
+        image.hidden = false;
+    }).catch(() => {
+        const note = document.createElement('small');
+        note.textContent = 'Imagem do testemunho indisponível no painel.';
+        image.replaceWith(note);
+    });
+    return image;
+}
+
 function renderMessages(messages, phone) {
     if (selected !== phone) return;
     selectedMessages = messages;
@@ -119,6 +146,8 @@ function renderMessages(messages, phone) {
             if (audio) { media.controls = true; media.preload = 'none'; }
             else media.alt = message.body;
             bubble.append(media);
+        } else if (message.status === 'accepted' && privateProofFiles.has(message.media)) {
+            bubble.append(renderPrivateProof(message));
         }
         const timestamp = document.createElement('small');
         const date = new Date(message.at).toLocaleString('pt-BR');
@@ -486,6 +515,7 @@ async function refresh() {
         connection = status.connection;
         qaOnly = status.qaOnly;
         availableMedia = status.media || [];
+        privateProofFiles = new Set(status.privateProofFiles || []);
         el('status').textContent = `${statusLabels[connection] || 'Status indisponível.'}${connection === 'connected' && qaOnly ? ' Respostas pelo painel liberadas para QA.' : ''}`;
         el('connect').hidden = !needsRelink() && !['unlinked', 'disconnected'].includes(connection);
         el('connect').textContent = needsRelink() ? 'Gerar novo QR para o final 8416' : 'Conectar WhatsApp final 8416';

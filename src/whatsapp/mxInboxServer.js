@@ -49,6 +49,9 @@ const media = assets.flatMap((asset) => {
         return [{ ...asset, payload }];
     } catch { return []; }
 });
+const privateProofs = new Map(media
+    .filter(({ key, payload }) => key !== 'proof' && MX_PROOF_KEYS.includes(key) && Buffer.isBuffer(payload.image))
+    .map(({ file, payload }) => [file, payload.image]));
 const welcomeReady = [...MX_PROOF_KEYS, 'bottle'].every((key) => media.some((asset) => asset.key === key));
 const available = (client) => Boolean(client && client === socket && connection === 'connected');
 const lastInbound = (phone) => journal.all().findLast((item) => item.phone === phone && item.direction === 'in');
@@ -242,7 +245,13 @@ app.get('/api/mx-inbox/status', async (req, res) => {
     const pairing = qr;
     const image = pairing ? await QRCode.toDataURL(pairing).catch(() => '') : '';
     res.json({ connection, qaOnly, autoCheckout, qr: pairing && qr === pairing ? image : '',
-        media: media.map(({ key, label, text }) => ({ key, label: label || text })) });
+        media: media.map(({ key, label, text }) => ({ key, label: label || text })),
+        privateProofFiles: [...privateProofs.keys()] });
+});
+app.get('/api/mx-inbox/proof-images/:file', (req, res) => {
+    const image = privateProofs.get(req.params.file);
+    if (!image) return res.status(404).json({ error: 'Prova social indisponível.' });
+    res.json({ src: `data:image/jpeg;base64,${image.toString('base64')}` });
 });
 app.get('/api/mx-inbox/postal-codes/:code', (req, res) => {
     const { code } = req.params;
