@@ -63,7 +63,7 @@ function renderMxOrders() {
                             await request(`/orders/${encodeURIComponent(order.reference)}/approve`, { preparedAt: order.preparedAt });
                             await showMxOrders();
                             el('orders-status').textContent = mxDropiConfigured ? 'Pedido aprovado. Você pode enviar à Dropi México.'
-                                : 'Pedido aprovado. O envio ainda aguarda a chave da Dropi México.';
+                                : 'Pedido aprovado. O envio ainda aguarda a sessão da Dropi México.';
                         } catch (error) {
                             el('orders-status').textContent = error.message;
                             approve.disabled = false;
@@ -77,7 +77,7 @@ function renderMxOrders() {
             send.type = 'button';
             send.textContent = 'Enviar à Dropi México';
             send.disabled = !mxDropiConfigured || !order.approved || order.state !== 'prepared' || order.quantity !== 1;
-            if (!mxDropiConfigured) send.title = 'Aguardando a chave de integração da Dropi México.';
+            if (!mxDropiConfigured) send.title = 'Aguardando a sessão de envio da Dropi México.';
             else if (!order.approved) send.title = 'Confira e aprove o pedido antes de enviar.';
             else if (order.quantity !== 1) send.title = 'Envio direto em validação para a oferta de 1 frasco.';
             send.addEventListener('click', async () => {
@@ -121,12 +121,28 @@ async function showMxOrders() {
         const [orders, dropi] = await Promise.all([request('/orders'), request('/orders/dropi-status')]);
         mxOrders = orders;
         mxDropiConfigured = dropi.configured;
-        el('orders-status').textContent = !mxDropiConfigured ? 'Envio direto aguardando a integração da Dropi México.' : '';
+        el('connect-mx-dropi').hidden = !dropi.browserAvailable;
+        el('orders-status').textContent = !mxDropiConfigured ? 'Envio direto aguardando a sessão da Dropi México.' : '';
         renderMxOrders();
     } catch (error) {
         el('orders-status').textContent = error.message;
     }
 }
+
+el('connect-mx-dropi').addEventListener('click', async (event) => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    el('orders-status').textContent = 'Verificando a sessão da Dropi México…';
+    try {
+        await request('/orders/dropi-connect', {});
+        await showMxOrders();
+        el('orders-status').textContent = 'Sessão Dropi México verificada.';
+    } catch (error) {
+        el('orders-status').textContent = error.message;
+    } finally {
+        button.disabled = false;
+    }
+});
 
 el('open-orders').addEventListener('click', () => {
     mxOrderDemo = undefined;

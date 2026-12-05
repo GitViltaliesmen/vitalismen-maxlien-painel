@@ -8,7 +8,7 @@
     <link rel="stylesheet" href="./inbox.css?v=19">
     <script defer src="./inbox.js?v=18"></script>
     <script defer src="./funnel-library.js?v=14"></script>
-    <script defer src="./orders.js?v=19"></script>
+    <script defer src="./orders.js?v=20"></script>
 </head>
 <body>
     <header class="panel-header">
@@ -201,6 +201,7 @@
         <div class="orders-actions">
             <input id="orders-search" type="search" placeholder="Buscar pedido, cliente ou telefone" aria-label="Buscar pedido, cliente ou telefone">
             <button type="button" id="simulate-mx-order" aria-controls="mx-order-simulation">Simular pedido Dropi</button>
+            <button type="button" id="connect-mx-dropi" hidden>Verificar sessão Dropi</button>
         </div>
         <form id="mx-order-simulation" aria-labelledby="mx-simulation-title" hidden>
             <h3 id="mx-simulation-title">Dados da simulação</h3>
