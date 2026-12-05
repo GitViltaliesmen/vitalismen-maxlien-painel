@@ -32,19 +32,58 @@ function renderMxOrders() {
         const state = document.createElement('small');
         state.textContent = order.dropiId ? `${order.reference} · Dropi #${order.dropiId}`
             : order.reference && order.state !== 'prepared' ? `${order.reference} · Consulte este envio na Dropi`
-                : order.reference || 'Simulação · dados fictícios';
+                : order.reference ? `${order.reference} · ${order.approved ? 'Aprovado' : 'Aguardando aprovação'}`
+                    : 'Simulação · dados fictícios';
         card.append(title, info, state);
+        const details = document.createElement('pre');
+        details.textContent = mxOrderText(order);
         if (order.reference) {
+            const review = document.createElement('details');
+            const reviewSummary = document.createElement('summary');
+            reviewSummary.textContent = 'Conferir dados do pedido';
+            review.append(reviewSummary, details);
+            if (order.state === 'prepared') {
+                const edit = document.createElement('button');
+                edit.type = 'button';
+                edit.textContent = 'Editar ficha do cliente';
+                edit.addEventListener('click', () => {
+                    el('mx-orders').close();
+                    if (selected === order.phone) setProfileOpen(true);
+                    else openChat(order.phone, order.name);
+                });
+                review.append(edit);
+                if (!order.approved) {
+                    const approve = document.createElement('button');
+                    approve.type = 'button';
+                    approve.className = 'primary';
+                    approve.textContent = 'Aprovar pedido';
+                    approve.addEventListener('click', async () => {
+                        approve.disabled = true;
+                        try {
+                            await request(`/orders/${encodeURIComponent(order.reference)}/approve`, { preparedAt: order.preparedAt });
+                            await showMxOrders();
+                            el('orders-status').textContent = mxDropiConfigured ? 'Pedido aprovado. Você pode enviar à Dropi México.'
+                                : 'Pedido aprovado. O envio ainda aguarda a chave da Dropi México.';
+                        } catch (error) {
+                            el('orders-status').textContent = error.message;
+                            approve.disabled = false;
+                        }
+                    });
+                    review.append(approve);
+                }
+            }
+            card.append(review);
             const send = document.createElement('button');
             send.type = 'button';
             send.textContent = 'Enviar à Dropi México';
-            send.disabled = !mxDropiConfigured || order.state !== 'prepared' || order.quantity !== 1;
+            send.disabled = !mxDropiConfigured || !order.approved || order.state !== 'prepared' || order.quantity !== 1;
             if (!mxDropiConfigured) send.title = 'Aguardando a chave de integração da Dropi México.';
-            if (order.quantity !== 1) send.title = 'Envio direto em validação para a oferta de 1 frasco.';
+            else if (!order.approved) send.title = 'Confira e aprove o pedido antes de enviar.';
+            else if (order.quantity !== 1) send.title = 'Envio direto em validação para a oferta de 1 frasco.';
             send.addEventListener('click', async () => {
                 send.disabled = true;
                 try {
-                    const result = await request(`/orders/${encodeURIComponent(order.reference)}/send-dropi`, {});
+                    const result = await request(`/orders/${encodeURIComponent(order.reference)}/send-dropi`, { preparedAt: order.preparedAt });
                     await showMxOrders();
                     el('orders-status').textContent = `Pedido recebido pela Dropi México, nº ${result.id}.`;
                 } catch (error) {
@@ -69,11 +108,7 @@ function renderMxOrders() {
             dropi.rel = 'noopener noreferrer';
             dropi.textContent = 'Abrir produto na Dropi México';
             card.append(send, copy, dropi);
-        } else {
-            const details = document.createElement('pre');
-            details.textContent = mxOrderText(order);
-            card.append(details);
-        }
+        } else card.append(details);
         return card;
     }));
     if (!rows.length) el('orders-list').textContent = 'Nenhum pedido mexicano preparado.';
@@ -95,17 +130,32 @@ async function showMxOrders() {
 
 el('open-orders').addEventListener('click', () => {
     mxOrderDemo = undefined;
+    el('mx-order-simulation').hidden = true;
     void showMxOrders();
 });
 el('orders-search').addEventListener('input', renderMxOrders);
-el('simulate-mx-order').addEventListener('click', async () => {
+el('simulate-mx-order').addEventListener('click', () => {
+    const form = el('mx-order-simulation');
+    form.hidden = false;
+    form.elements.namedItem('name').focus();
+});
+el('mx-order-simulation').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const submit = form.querySelector('button[type="submit"]');
+    submit.disabled = true;
+    mxOrderDemo = undefined;
+    renderMxOrders();
     try {
-        const result = await request('/orders/simulate', {});
+        const customer = Object.fromEntries(new FormData(form));
+        const result = await request('/orders/simulate', { customer });
         mxOrderDemo = result.order;
         el('orders-status').textContent = 'Simulação concluída. Nenhum pedido foi criado na Dropi.';
         renderMxOrders();
     } catch (error) {
         el('orders-status').textContent = error.message;
+    } finally {
+        submit.disabled = false;
     }
 });
 for (const id of ['prepare-mx-order', 'prepare-mx-reserve']) {
@@ -117,6 +167,7 @@ for (const id of ['prepare-mx-order', 'prepare-mx-reserve']) {
             await request(`/orders/${phone}`, { reserve: id === 'prepare-mx-reserve' });
             if (phone === selected) {
                 mxOrderDemo = undefined;
+                el('mx-order-simulation').hidden = true;
                 await showMxOrders();
             }
         } catch (error) {

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { listMxDropiOrders, prepareMxDropiOrder } from '../src/whatsapp/mxDropiOrder.js';
+import { approveMxDropiOrder, listMxDropiOrders, mxDropiOrderMatchesProfile, prepareMxDropiOrder,
+    simulateMxDropiOrder } from '../src/whatsapp/mxDropiOrder.js';
 import { sendMxDropiOrder } from '../src/whatsapp/mxDropiDispatch.js';
 import { runMxFunnelSelection, selectMxFunnelItems } from '../src/whatsapp/mxManualFunnel.js';
 
@@ -13,9 +14,8 @@ const postalCatalog = { '06000': [{ city: 'Cuauhtémoc', region: 'Ciudad de Méx
 
 test('envio de um frasco registra o ID da Dropi e bloqueia duplicidade e resultado incerto', async () => {
     const reference = 'MX-ficticio';
-    let row = { reference, mxOrder: prepareMxDropiOrder({ ...customer, quantity: '1' }, postalCatalog, products).order };
+    let row = { reference, at: 1, mxOrder: prepareMxDropiOrder({ ...customer, quantity: '1' }, postalCatalog, products).order };
     const journal = { all: () => [row], save: (saved) => (row = saved) };
-    const initial = row;
     let posts = 0;
     let interrupted = false;
     const fetcher = async (url, options) => {
@@ -36,9 +36,14 @@ test('envio de um frasco registra o ID da Dropi e bloqueia duplicidade e resulta
         if (interrupted) throw new Error('conexão interrompida');
         return Response.json({ isSuccess: true, order_id: 42 });
     };
-    const send = (key = '') => sendMxDropiOrder({ journal, reference, key, fetcher });
+    const matchesProfile = () => true;
+    const send = (key = '') => sendMxDropiOrder({ journal, reference, preparedAt: 1, key, matchesProfile, fetcher });
     assert.equal((await send()).status, 503);
+    assert.equal((await send('chave-ficticia')).status, 409);
     assert.equal(posts, 0);
+    assert.equal(approveMxDropiOrder({ journal, reference, preparedAt: 2, matchesProfile }).status, 409);
+    assert.deepEqual(approveMxDropiOrder({ journal, reference, preparedAt: 1, matchesProfile, now: () => 2 }), { approved: true });
+    const initial = row;
     const concurrent = await Promise.all([send('chave-ficticia'), send('chave-ficticia')]);
     assert.equal(concurrent.filter(({ id }) => id === 42).length, 1);
     assert.equal(posts, 1);
@@ -49,6 +54,39 @@ test('envio de um frasco registra o ID da Dropi e bloqueia duplicidade e resulta
     assert.equal(row.dropi.state, 'uncertain');
     assert.equal((await send('chave-ficticia')).status, 409);
     assert.equal(posts, 2);
+});
+
+test('simulação editável valida a mesma oferta e rejeita uma ficha mexicana incompleta', () => {
+    const result = simulateMxDropiOrder({ ...customer, phone: '55 0000 0000', name: 'Nombre de Prueba', quantity: '1' }, postalCatalog, products);
+    assert.equal(result.order.phone, '525500000000');
+    assert.equal(result.order.name, 'Nombre de Prueba');
+    assert.equal(result.order.total, '705.86');
+    assert.equal(result.order.reference, undefined);
+    for (const form of [{ ...customer, address: '' }, { ...customer, postalCode: '00000' }, { ...customer, email: 'inválido' }]) {
+        assert.ok(simulateMxDropiOrder(form, postalCatalog, products).error);
+    }
+});
+
+test('aprovação e envio excluem pedidos que já não correspondem à ficha', async () => {
+    const real = { ...customer, quantity: '1', email: '' };
+    const row = { id: `mx-order:${real.phone}`, phone: real.phone, reference: 'MX-stale', at: 1,
+        mxOrder: prepareMxDropiOrder(real, postalCatalog, products).order };
+    const records = new Map([[row.id, row], [`profile:${real.phone}`, { profile: real }]]);
+    const journal = { get: (id) => records.get(id), all: () => [...records.values()], save: (entry) => records.set(entry.id, entry) };
+    const matchesProfile = (entry) => mxDropiOrderMatchesProfile(entry, journal, postalCatalog, products);
+    const approve = () => approveMxDropiOrder({ journal, reference: row.reference, preparedAt: 1, matchesProfile });
+    assert.deepEqual(approve(), { approved: true });
+    let posts = 0;
+    const send = () => sendMxDropiOrder({ journal, reference: row.reference, preparedAt: 1, key: 'ficticia', matchesProfile,
+        fetcher: async (_url, options) => {
+            if (options.method === 'POST') posts++;
+            records.set(`profile:${real.phone}`, { profile: { ...real, address: 'Otra calle 123' } });
+            return Response.json([{ name: 'Ciudad de México', cities: [{ id: 31, name: 'Cuauhtémoc' }] }]);
+        } });
+    assert.equal((await send()).status, 409);
+    assert.equal(posts, 0);
+    assert.equal(approve().status, 409);
+    assert.equal(records.get(row.id).dropi, undefined);
 });
 
 test('Dropi México prepara o SKU prioritário em MXN e só troca por escolha explícita', () => {

@@ -102,9 +102,15 @@ small { display: block; font-size: .75rem; color: var(--muted); margin-top: 4px;
 .orders-header, .orders-actions { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
 .orders-actions { margin: 10px 0; flex-wrap: wrap; }
 .orders-actions input { flex: 1; min-width: 180px; }
+#mx-order-simulation { padding: 12px; margin: 10px 0; border: 1px solid var(--line); border-radius: 8px; }
+#mx-order-simulation h3 { margin: 0 0 6px; font-size: 1rem; }
+.order-simulation-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(196px, 100%), 1fr)); gap: 8px; margin: 10px 0; }
+.order-simulation-fields label { display: grid; gap: 4px; }
 #orders-list { display: grid; gap: 7px; margin-top: 10px; max-height: 60dvh; overflow-y: auto; }
 .mx-order { padding: 10px; border: 1px solid var(--line); border-radius: 8px; }
 .mx-order small { margin: 5px 0; }
+.mx-order details { margin: 6px 0 10px; }
+.mx-order summary { cursor: pointer; }
 .mx-order button, .mx-order a { margin-right: 10px; }
 .mx-order pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 #profile, #profile-empty { padding: 12px; }

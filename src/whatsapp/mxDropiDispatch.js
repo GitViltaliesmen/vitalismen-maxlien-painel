@@ -1,14 +1,19 @@
+import { findMxDropiOrder } from './mxDropiOrder.js';
+
 const api = 'https://api.dropi.mx/integrations';
 const normalize = (value) => String(value || '').normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase();
 
-export async function sendMxDropiOrder({ journal, reference, key, fetcher = fetch }) {
-    const find = () => journal.all().find((row) => row.reference === reference && row.mxOrder?.country === 'MX');
+export async function sendMxDropiOrder({ journal, reference, preparedAt, key, matchesProfile, fetcher = fetch }) {
+    const find = () => findMxDropiOrder(journal, reference);
     const row = find();
     if (!row) return { status: 404, error: 'Pedido mexicano não localizado.' };
     if (row.dropi?.state === 'accepted') return { id: row.dropi.id };
     const blocked = { status: 409, error: 'Consulte a referência na Dropi antes de repetir este envio.' };
     if (row.dropi) return blocked;
     if (!key) return { status: 503, error: 'A chave de integração da Dropi México ainda não foi configurada.' };
+    if (!row.approvedAt) return { status: 409, error: 'Confira e aprove o pedido antes de enviar.' };
+    const changed = { status: 409, error: 'A ficha mudou. Prepare e aprove o pedido novamente antes de enviar.' };
+    if (!Number.isSafeInteger(preparedAt) || row.at !== preparedAt || !matchesProfile(row)) return changed;
     const order = row.mxOrder;
     if (order.quantity !== 1) return { status: 422, error: 'A validação do envio direto está limitada à oferta de 1 frasco.' };
     const request = (path, options = {}) => fetcher(`${api}${path}`, {
@@ -34,6 +39,7 @@ export async function sendMxDropiOrder({ journal, reference, key, fetcher = fetc
 
     const current = find();
     if (current !== row || current.dropi) return blocked;
+    if (!matchesProfile(current)) return changed;
     const attempt = journal.save({ ...row, dropi: { state: 'pending' } });
     try {
         const response = await request('/orders/myorders', { method: 'POST', body: JSON.stringify({

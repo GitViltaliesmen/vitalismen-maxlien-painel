@@ -8,7 +8,7 @@ import { Browsers, fetchLatestBaileysVersion, makeWASocket, normalizeMessageCont
 import { archiveMxDevice, createMxInboundCapture, createMxJournal, listMxChats, markMxChatRead, MX_OWNER, MX_QA, MX_QA_LEGACY, mxConnectionAfterClose, mxDeviceOwner, mxPhone } from './mxInbox.js';
 import { buildMxOffer, buildMxWelcome, deliverMxWelcome, isFreshMxCheckout, MX_HOW_TO_USE, MX_PROOF_KEYS, MX_WELCOME_GAP_MS, mxCustomerChanges, mxCustomerProfile, mxOpeningId, mxOpeningReply, mxWelcomePlan, nextMxProof, readMxCheckout, registerMxManualCustomer, runMxWelcome } from './mxCustomerWorkflow.js';
 import { MX_LIBRARY_TEXTS, runMxFunnelSelection, selectMxFunnelItems } from './mxManualFunnel.js';
-import { listMxDropiOrders, prepareMxDropiOrder } from './mxDropiOrder.js';
+import { approveMxDropiOrder, listMxDropiOrders, mxDropiOrderMatchesProfile, prepareMxDropiOrder, simulateMxDropiOrder } from './mxDropiOrder.js';
 import { sendMxDropiOrder } from './mxDropiDispatch.js';
 
 const dataDir = process.env.MX_INBOX_STATE_DIR;
@@ -330,15 +330,19 @@ app.post('/api/mx-inbox/customers', (req, res) => {
 });
 app.get('/api/mx-inbox/orders', (req, res) => res.json(listMxDropiOrders(journal)));
 app.get('/api/mx-inbox/orders/dropi-status', (req, res) => res.json({ configured: Boolean(dropiKey) }));
+const matchesMxOrderProfile = (row) => mxDropiOrderMatchesProfile(row, journal, postalCatalog, dropiProducts);
+app.post('/api/mx-inbox/orders/:reference/approve', (req, res) => {
+    const result = approveMxDropiOrder({ journal, reference: req.params.reference, preparedAt: req.body?.preparedAt,
+        matchesProfile: matchesMxOrderProfile });
+    res.status(result.status || 200).json(result);
+});
 app.post('/api/mx-inbox/orders/:reference/send-dropi', async (req, res) => {
-    const result = await sendMxDropiOrder({ journal, reference: req.params.reference, key: dropiKey });
+    const result = await sendMxDropiOrder({ journal, reference: req.params.reference, preparedAt: req.body?.preparedAt,
+        key: dropiKey, matchesProfile: matchesMxOrderProfile });
     res.status(result.status || 200).json(result);
 });
 app.post('/api/mx-inbox/orders/simulate', (req, res) => {
-    const location = postalCatalog['64000']?.find(({ city, region }) => city === 'Monterrey' && region === 'Nuevo León');
-    const sample = { ...location, country: 'MX', hasRecord: true, name: 'Cliente Simulado', phone: '528100000000', email: '',
-        postalCode: '64000', address: 'Calle de Simulación 100', quantity: '1', payment: 'cod' };
-    const { order, error } = prepareMxDropiOrder(sample, postalCatalog, dropiProducts, req.body?.reserve === true);
+    const { order, error } = simulateMxDropiOrder(req.body?.customer, postalCatalog, dropiProducts, req.body?.reserve === true);
     if (error) return res.status(422).json({ error });
     res.json({ order, state: 'simulated' });
 });

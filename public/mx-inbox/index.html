@@ -5,10 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex,nofollow">
     <title>Vitalismen | Atendimento México</title>
-    <link rel="stylesheet" href="./inbox.css?v=17">
+    <link rel="stylesheet" href="./inbox.css?v=19">
     <script defer src="./inbox.js?v=18"></script>
     <script defer src="./funnel-library.js?v=14"></script>
-    <script defer src="./orders.js?v=15"></script>
+    <script defer src="./orders.js?v=19"></script>
 </head>
 <body>
     <header class="panel-header">
@@ -200,8 +200,25 @@
         </div>
         <div class="orders-actions">
             <input id="orders-search" type="search" placeholder="Buscar pedido, cliente ou telefone" aria-label="Buscar pedido, cliente ou telefone">
-            <button type="button" id="simulate-mx-order">Simular pedido Dropi</button>
+            <button type="button" id="simulate-mx-order" aria-controls="mx-order-simulation">Simular pedido Dropi</button>
         </div>
+        <form id="mx-order-simulation" aria-labelledby="mx-simulation-title" hidden>
+            <h3 id="mx-simulation-title">Dados da simulação</h3>
+            <p>Use dados fictícios para conferir o CEP, o produto e o valor do pedido.</p>
+            <div class="order-simulation-fields">
+                <label>Nome completo<input name="name" value="Cliente Simulado" maxlength="160" required></label>
+                <label>Celular México (+52)<input name="phone" type="tel" value="8100000000" maxlength="24" required></label>
+                <label>E-mail (opcional)<input name="email" type="email" maxlength="254"></label>
+                <label>Código postal<input name="postalCode" inputmode="numeric" pattern="[0-9]{5}" value="64000" maxlength="5" required></label>
+                <label>Colônia<input name="colonia" value="La Finca" maxlength="100" required></label>
+                <label>Município ou alcaldía<input name="city" value="Monterrey" maxlength="80" required></label>
+                <label>Estado<input name="region" value="Nuevo León" maxlength="80" required></label>
+                <label>Endereço completo<input name="address" value="Calle de Simulación 100" minlength="6" maxlength="240" required></label>
+                <label>Quantidade<select name="quantity"><option value="1">1 frasco</option><option value="3">3 frascos</option><option value="6">6 frascos</option></select></label>
+                <label>Forma de pagamento<select name="payment"><option value="cod">Contraentrega</option><option value="card">Cartão</option></select></label>
+            </div>
+            <button type="submit" class="primary">Validar pedido simulado</button>
+        </form>
         <p id="orders-status" role="status"></p>
         <div id="orders-list"></div>
     </dialog>
