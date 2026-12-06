@@ -5,18 +5,25 @@ import { proto } from '@whiskeysockets/baileys';
 
 const MAX_BYTES = 1024 * 1024;
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
-const fileName = (id) => `${crypto.createHash('sha256').update(String(id)).digest('hex')}.pb`;
+const folder = 'outbound-retry';
+export const linkedDirectAddress = (value) => String(value || '').match(/^(\d{5,24})(?::\d{1,4})?@(s\.whatsapp\.net|lid)$/)?.slice(1).join('@') || '';
+const fileName = (key) => {
+    const id = String(key?.id || '').trim();
+    const address = linkedDirectAddress(key?.remoteJid);
+    if (key?.fromMe !== true || !address || !/^[a-zA-Z0-9_-]{1,160}$/.test(id)) return '';
+    return `${crypto.createHash('sha256').update(`${address}\n${id}`).digest('hex')}.pb`;
+};
 
 export const saveLinkedRetryMessage = async (authDir, response) => {
-    const id = String(response?.key?.id || '').trim();
-    if (!id || !response?.key?.fromMe || !response?.message) return false;
+    const name = fileName(response?.key);
+    if (!name || !response?.message) return false;
     const payload = Buffer.from(proto.Message.encode(response.message).finish());
     if (!payload.length || payload.length > MAX_BYTES) return false;
-    const dir = path.join(authDir, 'outbound-retry');
+    const dir = path.join(authDir, folder);
     await fs.mkdir(dir, { recursive: true, mode: 0o700 });
     if (process.platform !== 'win32') await fs.chmod(dir, 0o700);
-    const file = path.join(dir, fileName(id));
-    const temp = path.join(dir, `${fileName(id)}.${crypto.randomBytes(8).toString('hex')}.tmp`);
+    const file = path.join(dir, name);
+    const temp = path.join(dir, `${name}.${crypto.randomBytes(8).toString('hex')}.tmp`);
     try {
         await fs.writeFile(temp, payload, { flag: 'wx', mode: 0o600 });
         await fs.rename(temp, file);
@@ -28,9 +35,9 @@ export const saveLinkedRetryMessage = async (authDir, response) => {
 };
 
 export const loadLinkedRetryMessage = async (authDir, key) => {
-    const id = String(key?.id || '').trim();
-    if (!id) return undefined;
-    const file = path.join(authDir, 'outbound-retry', fileName(id));
+    const name = fileName(key);
+    if (!name) return undefined;
+    const file = path.join(authDir, folder, name);
     try {
         const stat = await fs.stat(file);
         if (!stat.isFile() || stat.size < 1 || stat.size > MAX_BYTES || Date.now() - stat.mtimeMs > MAX_AGE_MS) return undefined;
@@ -42,7 +49,7 @@ export const loadLinkedRetryMessage = async (authDir, key) => {
 };
 
 export const pruneLinkedRetryMessages = async (authDir) => {
-    const dir = path.join(authDir, 'outbound-retry');
+    const dir = path.join(authDir, folder);
     const entries = await fs.readdir(dir, { withFileTypes: true }).catch((error) => {
         if (error.code === 'ENOENT') return [];
         throw error;

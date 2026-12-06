@@ -249,7 +249,7 @@ export const startWhatsApp = async (sessionId = DEFAULT_SESSION_ID) => {
             auth: state,
             printQRInTerminal: false,
             logger: pino({ level: 'error' }),
-            getMessage: (key) => loadLinkedRetryMessage(authDir, key),
+            getMessage: (key) => loadLinkedRetryMessage(authDir, key).catch(() => undefined),
             browser: ['Enterprise Funnel Bot', `Session ${session.sessionId}`, '1.0.0']
         });
 
