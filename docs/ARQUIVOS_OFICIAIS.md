@@ -1694,3 +1694,19 @@ nenhuma alteração realizada no VPS.
   a remoção das etiquetas, a leitura e a ordem das entradas comerciais.
   `nginx -t` passou. O health confirmou uma sessão WhatsApp conectada e o
   PM2 continuou no release `a857f8b2`.
+
+### Primeira resposta manual aos pré-cadastros México — 2026-12-06
+
+- A caixa de texto do atendimento México está disponível para um pré-cadastro
+  VSL já gravado, inclusive sem entrada no WhatsApp. **Preencher saudação**
+  insere um rascunho editável. O operador autenticado usa **Enviar** para
+  iniciar a conversa. O serviço confirma o destinatário no WhatsApp e usa
+  a mesma fila e registro de recibos das demais respostas manuais.
+- Runtime `/opt/vitalismen-mx-inbox/v26-prelead-reply/` e
+  `zzzzzzzz-prelead-reply-v26.conf`. HTML, CSS e JavaScript conferidos no
+  HTTPS público, com CSS e JavaScript na versão 21. O aparelho 8416 voltou
+  conectado. Passaram 40 testes MX e a simulação de primeira resposta
+  repetida com os arquivos públicos. A simulação usou API fictícia.
+- Backup em `/var/backups/vitalismen-mx-prelead-reply.KRgVzWlh/`. Para
+  rollback, repor os três arquivos do painel, arquivar o drop-in v26,
+  recarregar o systemd e reiniciar somente o serviço México.

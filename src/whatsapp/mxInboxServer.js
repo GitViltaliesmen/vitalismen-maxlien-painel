@@ -601,7 +601,10 @@ app.post('/api/mx-inbox/chats/:phone', async (req, res) => {
     const phone = mxPhone(req.params.phone);
     if (!phone || (qaOnly && phone !== MX_QA)) return res.status(403).json({ error: 'Envio pelo painel disponível somente para QA nesta etapa.' });
     const inbound = lastInbound(phone);
-    if (!inbound && !mxCustomerProfile(journal, phone).manualEntry) return res.status(404).json({ error: 'Ficha não localizada.' });
+    if (!inbound) {
+        const customer = mxCustomerProfile(journal, phone);
+        if (!customer.manualEntry && !customer.awaitingWhatsApp) return res.status(404).json({ error: 'Ficha não localizada.' });
+    }
     const body = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
     const mediaKey = req.body?.mediaKey;
     const attachment = media.find(({ key }) => key === mediaKey);

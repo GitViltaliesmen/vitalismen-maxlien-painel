@@ -61,6 +61,8 @@ small { display: block; font-size: .75rem; color: var(--muted); margin-top: 4px;
 .bubble img, .bubble audio { display: block; max-width: 100%; width: min(280px, 100%); border-radius: 6px; margin: 6px 0; }
 .empty { text-align: center; color: var(--muted); padding: 14px; }
 #reply { position: relative; display: flex; gap: 8px; align-items: center; padding: 9px; background: var(--panel); border-top: 1px solid var(--line); }
+#prelead-reply { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 10px; background: var(--panel); color: var(--muted); }
+#prelead-reply p { flex: 1 1 240px; }
 #reply textarea { resize: vertical; border-radius: 20px; }
 .funnel-library-toggle { flex: none; padding-inline: 10px; }
 .funnel-library-toggle[aria-expanded="true"] { background: #d7f4dc; border-color: #b6e6c3; }

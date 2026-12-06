@@ -232,6 +232,7 @@ function openChat(phone, name, initials = name.slice(0, 2).toUpperCase()) {
     el('contact-avatar').textContent = initials;
     el('conversation').replaceChildren();
     for (const id of ['reply', 'profile', 'chat-controls', 'dropi-panel']) el(id).hidden = true;
+    if (el('prelead-reply')) el('prelead-reply').hidden = true;
     el('dropi-panel').open = false;
     el('dropi-use-reserve').open = false;
     el('quick-actions').open = false;
@@ -314,7 +315,8 @@ function showProfile(result, phone) {
     el('opening-empty').hidden = canOpen;
     el('opening-empty').textContent = 'Aguardando uma conversa elegível.';
     el('send-opening').textContent = phone === qaPhone ? 'Simulação 8637' : 'Enviar abertura completa';
-    el('reply').hidden = !customer.hasRecord || (customer.awaitingWhatsApp && !customer.manualEntry);
+    el('reply').hidden = !customer.hasRecord;
+    if (el('prelead-reply')) el('prelead-reply').hidden = !customer.awaitingWhatsApp;
     updateComposer();
     clearPostalResults();
     postalApplied.clear();
@@ -472,6 +474,12 @@ function setAttachment(item) {
 }
 
 el('remove-attachment').addEventListener('click', () => setAttachment());
+el('prelead-greeting')?.addEventListener('click', () => {
+    const input = el('text');
+    if (input.disabled) return;
+    if (!input.value.trim()) input.value = 'Hola, soy Ana Lopes de Plusmen. Vi tu solicitud y estoy aquí para ayudarte. ¿Tienes alguna pregunta?';
+    input.focus();
+});
 el('media').addEventListener('click', () => {
     el('quick-actions').open = false;
     el('template-title').textContent = 'Mídias do funil Turkesterone';
