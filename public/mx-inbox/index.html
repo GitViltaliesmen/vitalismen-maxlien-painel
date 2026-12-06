@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex,nofollow">
+    <title>Vitalismen | Atendimento México</title>
+    <link rel="stylesheet" href="./inbox.css?v=21">
+    <script defer src="./inbox.js?v=21"></script>
+    <script defer src="./funnel-library.js?v=14"></script>
+    <script defer src="./orders.js?v=22"></script>
+</head>
+<body>
+    <header class="panel-header">
+        <div class="brand"><span aria-hidden="true">VA</span><h1>Painel Integrado<br>Vitalismen</h1></div>
+        <nav aria-label="Painel">
+            <a href="./" aria-current="page">Atendimento</a>
+            <button id="open-orders" type="button">Pedidos México</button>
+            <button id="connections" type="button" aria-expanded="false" aria-controls="connection">Conexões</button>
+        </nav>
+        <label class="country-switch">País do atendimento
+            <select id="countryFilter"><option value="EC">Equador</option><option value="MX" selected>México</option></select>
+        </label>
+        <div class="connection-status" data-tone="waiting">
+            <p id="status" role="status">Consultando o WhatsApp México, final 8416…</p>
+            <button id="open-connections" type="button" aria-controls="connection" hidden>Abrir Conexões</button>
+        </div>
+        <button id="refresh" type="button">Atualizar</button>
+    </header>
+    <main>
+        <section id="connection" aria-labelledby="connection-title" hidden>
+            <h2 id="connection-title" tabindex="-1">WhatsApp México · final 8416</h2>
+            <button id="connect" type="button" hidden>Conectar WhatsApp final 8416</button>
+            <p id="qr-instructions" hidden>No WhatsApp Business do 8416, abra <strong>Aparelhos conectados</strong> e leia o QR.</p>
+            <img id="qr" alt="QR de vínculo exclusivo do WhatsApp México" hidden>
+            <div id="connection-feedback" role="status"></div>
+            <a href="/qr.html?retorno=mx" id="login" hidden>Entrar para voltar ao México</a>
+        </section>
+        <section id="inbox" aria-label="Atendimento México" hidden>
+            <aside class="chat-sidebar">
+                <div class="sidebar-heading"><h2>WhatsApp</h2><span id="chat-count"></span></div>
+                <div class="search-row">
+                    <input id="search" type="search" placeholder="Buscar nome ou número" aria-label="Buscar nome ou número">
+                    <button id="add-customer" class="primary" type="button">Adicionar</button>
+                </div>
+                <div id="chats"></div>
+            </aside>
+            <article class="chat-main">
+                <div class="chat-header">
+                    <div class="identity"><span id="contact-avatar" class="avatar" aria-hidden="true"></span><h2 id="chat-title">Selecione um cliente</h2></div>
+                    <div id="chat-controls" hidden>
+                        <button type="button" id="toggle-profile" aria-expanded="false" aria-controls="customer-panel">Ficha</button>
+                    </div>
+                </div>
+                <div id="conversation" aria-label="Mensagens"><p class="empty">Nenhuma conversa selecionada.</p></div>
+                <div id="prelead-reply" hidden>
+                    <p>Cadastro pela VSL. O cliente ainda não enviou uma mensagem. Você pode iniciar o atendimento abaixo.</p>
+                    <button id="prelead-greeting" type="button">Preencher saudação</button>
+                </div>
+                <div id="attachment" hidden><span id="attachment-label"></span><button id="remove-attachment" type="button">Remover</button></div>
+                <form id="reply" hidden>
+                    <details id="quick-actions">
+                        <summary>Funil</summary>
+                        <div class="funnel-actions" role="group" aria-label="Atalhos do funil">
+                            <button type="button" id="preview-opening">Ver sequência</button>
+                            <button type="button" id="welcome">Boas-vindas</button>
+                            <button type="button" id="offer">Preços</button>
+                            <button type="button" id="next-proof">Próximo testemunho</button>
+                            <button type="button" id="media">Mídias</button>
+                            <button type="button" id="usage">Modo de uso</button>
+                            <button type="button" id="automation" hidden>Liberar auto QA</button>
+                        </div>
+                    </details>
+                    <button class="funnel-library-toggle" id="open-full-funnel" type="button" aria-controls="funnel-library" aria-expanded="false">Funil completo</button>
+                    <label class="sr-only" for="text">Resposta</label>
+                    <textarea id="text" rows="2" placeholder="Digite a resposta ao cliente" maxlength="4000" required></textarea>
+                    <button id="send" class="primary" type="submit">Enviar</button>
+                </form>
+                <section id="funnel-quick" aria-labelledby="funnel-quick-title">
+                    <strong id="funnel-quick-title">Funil rápido</strong>
+                    <p id="opening-empty">Selecione um cliente.</p>
+                    <div id="opening-block" hidden>
+                        <ol aria-label="Minutagem aproximada da abertura">
+                            <li>Saudação <span>Agora</span></li>
+                            <li>Prova social <span data-opening-delay="1"></span></li>
+                            <li>Frasco <span data-opening-delay="2"></span></li>
+                            <li>Preços <span data-opening-delay="3"></span></li>
+                        </ol>
+                        <button id="send-opening" class="primary" type="button">Enviar abertura completa</button>
+                    </div>
+                </section>
+                <p id="feedback" role="status"></p>
+            </article>
+            <aside id="customer-panel" class="customer-panel" hidden>
+                <section id="funnel-library" aria-labelledby="funnel-library-title" hidden>
+                    <div class="sidebar-heading">
+                        <h2 id="funnel-library-title" tabindex="-1">Funil completo</h2>
+                        <button id="close-full-funnel" type="button">Voltar à ficha</button>
+                    </div>
+                    <div class="library-tools">
+                        <label class="sr-only" for="funnel-search">Buscar na biblioteca</label>
+                        <input type="search" id="funnel-search" placeholder="Buscar mensagem, áudio ou bloco">
+                        <label class="funnel-source">Catálogo
+                            <select id="funnel-source"><option value="MX">Turkesterone México</option><option value="EC">Equador · referência</option></select>
+                        </label>
+                        <fieldset class="library-filters"><legend class="sr-only">Tipo de item</legend>
+                            <button type="button" data-library-kind="all" aria-pressed="true">Todos</button>
+                            <button type="button" data-library-kind="audio" aria-pressed="false">Áudio</button>
+                            <button type="button" data-library-kind="text" aria-pressed="false">Texto</button>
+                            <button type="button" data-library-kind="media" aria-pressed="false">Mídia</button>
+                            <button type="button" data-library-kind="block" aria-pressed="false">Blocos</button>
+                        </fieldset>
+                        <p id="library-count" role="status"></p>
+                    </div>
+                    <section id="library-batch" class="library-batch" aria-labelledby="library-batch-title">
+                        <h3 id="library-batch-title">Bloco manual</h3>
+                        <ol id="library-selection"></ol>
+                        <label>Intervalo após cada aceite <input id="library-delay" type="number" min="5" max="90" step="1" value="15"> s</label>
+                        <button id="library-send" class="primary" type="button" disabled>Enviar itens selecionados</button>
+                        <p id="library-progress" role="status"></p>
+                    </section>
+                    <audio id="library-player" controls preload="none" hidden></audio>
+                    <ul id="library-list"></ul>
+                </section>
+                <div id="profile-view">
+                <div class="sidebar-heading"><h2>Ficha do cliente</h2></div>
+                <p id="profile-empty">Selecione um cliente para preencher a ficha.</p>
+                <form id="profile" hidden>
+                    <p id="profile-origin" hidden></p>
+                    <div class="profile-status">
+                        <label>Status <select name="status"><option value="novo">Novo</option><option value="atendimento">Em atendimento</option><option value="pendente">Pendente</option><option value="concluido">Concluído</option></select></label>
+                        <button type="submit" class="primary">Salvar ficha</button>
+                    </div>
+                    <fieldset><legend>Dados de contato</legend>
+                        <label>Nombre completo<input name="name" autocomplete="name" maxlength="160"></label>
+                        <label><span id="profile-phone-title">Número de celular (+52)</span><input id="profile-phone" type="tel" readonly></label>
+                        <label>Correo electrónico<input name="email" type="email" maxlength="254" autocomplete="email"></label>
+                    </fieldset>
+                    <fieldset><legend>Dirección de entrega</legend>
+                        <div class="field-grid">
+                            <label>Código postal<input name="postalCode" type="text" inputmode="numeric" autocomplete="postal-code" maxlength="5" pattern="[0-9]{5}" placeholder="Ej. 06000" aria-describedby="postal-status"></label>
+                            <label>Colonia<input name="colonia" maxlength="100"></label>
+                            <label>Municipio o alcaldía<input name="city" maxlength="80" autocomplete="address-level2"></label>
+                            <label>Estado<input name="region" maxlength="80" autocomplete="address-level1"></label>
+                        </div>
+                        <label id="postal-options" hidden>Colonia del catálogo<select id="postal-matches"></select></label>
+                        <p id="postal-status" role="status"></p>
+                        <label>Dirección completa<textarea name="address" rows="2" maxlength="240" autocomplete="street-address" placeholder="Calle, número y complemento"></textarea></label>
+                    </fieldset>
+                    <fieldset><legend>Forma de pago</legend>
+                        <label class="payment"><input type="radio" name="payment" value="card">Pagar con tarjeta</label>
+                        <label class="payment"><input type="radio" name="payment" value="cod">Pagar al recibir</label>
+                    </fieldset>
+                    <fieldset><legend>Produto</legend>
+                        <div class="product"><img src="./assets/bottle.png" alt="Frasco de Turkesterone"><strong>Turkesterone México</strong></div>
+                        <label>Presentación <select name="quantity"><option value="">Selecione</option><option value="1">1 frasco · MXN 705.86</option><option value="3">3 frascos · MXN 1,588.43</option><option value="6">6 frascos · MXN 2,902.48</option></select></label>
+                    </fieldset>
+                    <p id="profile-feedback" role="status"></p>
+                </form>
+                <details id="dropi-panel" hidden>
+                    <summary>Dropi México</summary>
+                    <div id="dropi-workspace">
+                        <button type="button" id="prepare-mx-order">Preparar pedido</button>
+                        <a id="dropi-preferred" target="_blank" rel="noopener noreferrer">32712 · Preferencial</a>
+                        <details id="dropi-use-reserve">
+                            <summary>32712 esgotou</summary>
+                            <button type="button" id="prepare-mx-reserve">Preparar com a reserva</button>
+                            <a id="dropi-reserve" target="_blank" rel="noopener noreferrer">53306 · Abrir reserva</a>
+                        </details>
+                        <p id="dropi-feedback" role="status"></p>
+                    </div>
+                </details>
+                </div>
+            </aside>
+        </section>
+    </main>
+    <dialog id="new-customer" aria-labelledby="new-customer-title">
+        <form id="new-customer-form">
+            <h2 id="new-customer-title">Adicionar cliente México</h2>
+            <label>Nombre completo<input name="name" required maxlength="160" autocomplete="name"></label>
+            <label>Número de celular (+52)<input name="phone" required type="tel" maxlength="24" placeholder="+52 81 1234 5678" autocomplete="tel"></label>
+            <div class="field-grid">
+                <label>Municipio o alcaldía<input name="city" maxlength="80" autocomplete="address-level2"></label>
+                <label>Estado<input name="region" maxlength="80" autocomplete="address-level1"></label>
+            </div>
+            <label>Referência de origem (opcional)<input name="sourceReference" maxlength="41" placeholder="TKMX-…" autocomplete="off"></label>
+            <p id="new-customer-feedback" role="status"></p>
+            <div class="dialog-actions">
+                <button id="cancel-customer" type="button">Cancelar</button>
+                <button id="save-new-customer" type="submit" class="primary">Salvar cliente</button>
+            </div>
+        </form>
+    </dialog>
+    <dialog id="template-dialog" aria-labelledby="template-title">
+        <h2 id="template-title"></h2>
+        <textarea id="template-preview" rows="8" readonly aria-label="Texto em espanhol" hidden></textarea>
+        <div id="template-media" hidden></div>
+        <form class="dialog-actions" method="dialog"><button>Fechar</button></form>
+    </dialog>
+    <dialog id="mx-orders" aria-labelledby="orders-title">
+        <div class="orders-header">
+            <h2 id="orders-title">Pedidos México</h2>
+            <form method="dialog"><button>Fechar</button></form>
+        </div>
+        <div class="orders-actions">
+            <input id="orders-search" type="search" placeholder="Buscar pedido, cliente ou telefone" aria-label="Buscar pedido, cliente ou telefone">
+            <button type="button" id="simulate-mx-order" aria-controls="mx-order-simulation">Simular pedido Dropi</button>
+            <button type="button" id="connect-mx-dropi" hidden>Verificar sessão Dropi</button>
+        </div>
+        <form id="mx-order-simulation" aria-labelledby="mx-simulation-title" hidden>
+            <h3 id="mx-simulation-title">Dados da simulação</h3>
+            <p>Use dados fictícios para conferir o CEP, o produto e o valor do pedido.</p>
+            <div class="order-simulation-fields">
+                <label>Nome completo<input name="name" value="Cliente Simulado" maxlength="160" required></label>
+                <label>Celular México (+52)<input name="phone" type="tel" value="8100000000" maxlength="24" required></label>
+                <label>E-mail (opcional)<input name="email" type="email" maxlength="254"></label>
+                <label>Código postal<input name="postalCode" inputmode="numeric" pattern="[0-9]{5}" value="64000" maxlength="5" required></label>
+                <label>Colônia<input name="colonia" value="La Finca" maxlength="100" required></label>
+                <label>Município ou alcaldía<input name="city" value="Monterrey" maxlength="80" required></label>
+                <label>Estado<input name="region" value="Nuevo León" maxlength="80" required></label>
+                <label>Endereço completo<input name="address" value="Calle de Simulación 100" minlength="6" maxlength="240" required></label>
+                <label>Quantidade<select name="quantity"><option value="1">1 frasco</option><option value="3">3 frascos</option><option value="6">6 frascos</option></select></label>
+                <label>Forma de pagamento<select name="payment"><option value="cod">Contraentrega</option><option value="card">Cartão</option></select></label>
+            </div>
+            <button type="submit" class="primary">Validar pedido simulado</button>
+        </form>
+        <p id="orders-status" role="status"></p>
+        <div id="orders-list"></div>
+    </dialog>
+</body>
+</html>

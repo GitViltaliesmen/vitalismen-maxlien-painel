@@ -3,26 +3,29 @@ import fs from 'fs';
 
 const mediaPath = (...parts) => path.join(process.cwd(), 'public', 'media', 'sales', ...parts);
 
+export const SHARED_NICHE_TESTIMONIAL_CAPTION =
+    'Le compartimos un testimonio general de clientes de este sector. El producto utilizado no está identificado en este relato.';
+
 const CATALOG = {
     social_01: {
         key: 'social_01',
         path: mediaPath('shared', 'social_01.jpeg'),
-        caption: 'Mire estos clientes que ya usaron el producto y hablaron muy bien de su resultado.'
+        caption: SHARED_NICHE_TESTIMONIAL_CAPTION
     },
     social_02: {
         key: 'social_02',
         path: mediaPath('shared', 'social_02.jpeg'),
-        caption: 'Le comparto otra prueba social real para que vea como otros clientes mejoraron con el tratamiento.'
+        caption: SHARED_NICHE_TESTIMONIAL_CAPTION
     },
     social_03: {
         key: 'social_03',
         path: mediaPath('shared', 'social_03.jpeg'),
-        caption: 'Aqui tiene otra referencia de cliente satisfecho para darle mas tranquilidad.'
+        caption: SHARED_NICHE_TESTIMONIAL_CAPTION
     },
     social_04: {
         key: 'social_04',
         path: mediaPath('shared', 'social_04.jpeg'),
-        caption: 'Le comparto una prueba social adicional para que vea continuidad en los resultados.'
+        caption: SHARED_NICHE_TESTIMONIAL_CAPTION
     },
     testimonial_audio: {
         key: 'testimonial_audio',

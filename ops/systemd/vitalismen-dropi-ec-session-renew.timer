@@ -1,0 +1,10 @@
+[Unit]
+Description=Verifica o vencimento da sessão Dropi Equador a cada cinco minutos
+
+[Timer]
+OnBootSec=1min
+OnUnitInactiveSec=5min
+AccuracySec=15s
+
+[Install]
+WantedBy=timers.target

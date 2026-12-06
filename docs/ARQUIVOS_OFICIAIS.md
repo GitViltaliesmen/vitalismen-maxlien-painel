@@ -1412,3 +1412,301 @@ nenhuma alteração realizada no VPS.
   `docs/freeze/ec-buy-later-operational-v162-20260915.json`,
   `scripts/guard-buy-later-operational-v162.mjs` e
   `tests/buy-later-operational-v162.test.mjs`.
+
+## Fila comercial e pendências do WhatsApp EC — 2026-12-05
+
+### Revisão atual de Novos e Marcar como lidas
+
+- O operador aprovou o congelamento da revisão publicada. A cópia íntegra do HTML e da configuração Nginx está em `/var/backups/vitalismen-painel-freeze-20261205.6Q2EFX/`, com `SHA256SUMS`. O manifesto `docs/freeze/ec-panel-triagem-v277-r7-approved-20261205.json` liga a cópia à tag `freeze-ec-painel-triagem-20261205`. A regra de escopo fica em `AGENTS.md`.
+- O HTML público `v277-r7-fila-lidas` está em `/var/www/vitalismen-panel-lidas-v277-r7/qr.html`, com SHA-256 `8a1b9ec27375db60ebbb82a246044af523070e9e0876505105df985a9ddda29b`. A visão **Novos** usa a data do status operacional de atendimento do pedido para excluir entradas antigas anteriores ao fechamento. Uma entrada posterior ainda pode voltar a **Novos** enquanto aguarda resposta.
+- **Marcar como lidas** fica no topo e usa a rota de leitura existente para as conversas comerciais com não lidas. As conversas de Aquecimento e QA ficam fora da ação. O filtro **Não lidas** usa apenas o contador de leitura da API. O backup imediatamente anterior fica em `/var/backups/vitalismen-painel-lidas.QlzSxJ/`. Para rollback, restaurar o vhost desse diretório, executar `nginx -t` e recarregar o Nginx.
+- As 70 verificações direcionadas passaram. O teste Chromium com o arquivo servido em HTTPS confirmou a exclusão de devolvidos antigos, a exibição de um devolvido que escreveu depois do fechamento e a leitura em lote sem remover a espera de resposta em **Novos**. Nenhuma conversa real foi marcada durante os testes.
+
+### Revisão de Novos e Pendentes
+
+- O painel público passou a servir `v277-r7-fila-triagem` de `/var/www/vitalismen-panel-triagem-v277-r7/qr.html`, SHA-256 `ae5bbd8b33aeb8c6402180b75e6e0975a3b2087f0c0ffe0a980fcac987730af1`. **Novos** lista automaticamente conversas aguardando resposta. **Pendentes** usa as marcações explícitas do operador, salvas localmente no navegador. Uma conversa em ambas as condições aparece nos dois atalhos. O filtro **Não lidas** fica em **Filtros**.
+- O backup da revisão imediatamente anterior está em `/var/backups/vitalismen-painel-triagem.8Akdnw/`. O rollback restaura `ec.maxlien.shop.clean.conf.before`, com validação e recarga do Nginx. Passaram 70 verificações direcionadas e o teste Chromium com o HTML servido em HTTPS, incluindo recarga, isolamento por operador e retirada da marcação manual. O health confirmou uma sessão WhatsApp ativa.
+
+### Revisão anterior
+
+- A versão `v277-r7-fila-pendentes` de `/qr.html` está em `/var/www/vitalismen-panel-pendentes-v277-r7/qr.html` no Hostinger. O vhost `/etc/nginx/sites-enabled/ec.maxlien.shop.clean.conf` serve o arquivo pelo bloco exato de `/qr.html`. SHA-256 `b2695c3661e3d9df1d9e08dce7699a4d30a51221e2db56fba14c73ac65e151e8`.
+- A visão **Tudo** reúne as filas comerciais. **Pendentes** compara o horário da entrada com o da resposta, mesmo quando a leitura zera os contadores da API. O menu **Filtros** identifica a fila ativa. Testes e Aquecimento têm acesso separado. A lista exclui grupos, broadcasts e IDs LID sem telefone válido. O nome do operador de uma mensagem de saída pode ser substituído pelo nome comprovado da ficha ou pelo telefone. A origem Turkesterona usa o produto da VSL registrado na ficha.
+- O backup `/var/backups/vitalismen-painel-pendentes.WHUizM/` contém a configuração anterior `ec.maxlien.shop.clean.conf.before` e o HTML anterior. Para voltar, restaurar essa configuração, testar com `nginx -t`, recarregar o Nginx e conferir o cabeçalho `v277-r7-fila-comercial` em HTTPS.
+- O Nginx aprovou a configuração, e origem e HTTPS público serviram o mesmo hash. Passaram 70 testes direcionados, incluindo a simulação da lista no Chromium. O teste de tela passou também com os bytes baixados do HTTPS. O PM2 executava o release `dd69fc8` e o health confirmou uma sessão WhatsApp conectada. A suíte `senior:check` não concluiu no Windows por falta de módulo selado e, no VPS, parou na divergência preexistente de `.github/workflows/ec-panel-quality.yml`. A implantação foi do HTML estático.
+
+## Turkesterone México — prévia publicada em 2026-12-05
+
+- `https://plusmen.shop/turkesterona-mx/` usa `public/turkesterona-mx/index.html` e `lead-entry.js`. No Contabo, o vhost `/etc/nginx/sites-available/plusmen.shop` serve esses arquivos de `/var/www/plusmen-turkesterona-mx-v1/`. A imagem `turkesterone.png` é uma cópia da foto aprovada em `public/media/sales/ec/turkesterone.png`.
+- A página usa o player mexicano `6b11b741e9f9000bd87b4d01`. O botão aparece aos **36:00**, conforme a decisão do operador. O fim do vídeo continua abrindo o formulário. A mensagem pré-preenchida leva os dados opcionais e a referência `TKMX-*` ao WhatsApp final 8416 quando o visitante toca em **Enviar**.
+- O Nginx validou a configuração. Origem e HTTPS público serviram os arquivos esperados. O HTML público é o mesmo para desktop e Android. As simulações em desktop, Android e iPhone verificaram a liberação do formulário, os preços MXN e o destino da mensagem. `/tex`, `/turkesterona-ec/` e `/turkesterona-ec/anuncio/` mantiveram os hashes de origem. O painel EC confirmou uma sessão ativa no final 2958.
+- A entrega real no 8416 está pendente. A página está em prévia para atendimento manual. O formulário prepara a mensagem no navegador, sem registro de pré-lead no painel, sessão MX ou eventos Meta.
+- A cópia anterior do vhost está em `/var/backups/plusmen-turkesterona-mx.MJOw55/plusmen.shop.before`. Para retirar a prévia, reverter os quatro blocos exatos `/turkesterona-mx` e subcaminhos usando essa cópia de referência, validar com `nginx -t` e recarregar o Nginx.
+
+### Seletor Equador e México no atendimento
+
+- A revisão `v277-r7-fila-lidas-mx-switch-v1` serve o painel de `/var/www/vitalismen-panel-mx-switch-v1/qr.html`, SHA-256 `c3759629f9b57ea805de16786fa994f9767d409811dd25052d31261ea3f78dd2`. A adição de México no seletor abre `/mx-inbox/`. O HTML de origem congelado continua em `/var/www/vitalismen-panel-lidas-v277-r7/qr.html`.
+- O serviço `vitalismen-mx-inbox.service` executa `/opt/vitalismen-mx-inbox/v1/mxInboxServer.js` no loopback `5068`, com usuário dinâmico, dependências separadas e dados em `/var/lib/vitalismen-mx-inbox/`. A API requer um usuário administrador autenticado. A sessão aceita exclusivamente a conta 8416. As novas entradas de números mexicanos e do QA autorizado vão para a fila MX. O conteúdo aparece apenas no centro da conversa.
+- O QR de vínculo aparece na tela autenticada do México. Na publicação, o WhatsApp mexicano ainda aguardava vínculo. A resposta de texto pelo painel está limitada a QA. Sem confirmação do número, da entrada real e da resposta persistida, manter atendimento manual no celular e tráfego pago pendente. O serviço não importa conversas antigas, não envia mensagens automaticamente e não tem integração com pedidos, Dropi ou Meta.
+- Foram validados os quatro testes direcionados, o seletor e a fila com dados simulados no Chromium, o bloqueio HTTP 401 sem autenticação ou com credencial inválida e o HTTPS público. O PM2 EC manteve o mesmo processo e release, com uma sessão conectada. O guard de produto EC passou no Hostinger. A suíte `senior:check` local parou por falta do módulo selado. No release EC ativo, a suíte parou na divergência preexistente de `.github/workflows/ec-panel-quality.yml`.
+- O backup do Nginx está em `/var/backups/vitalismen-mx-switch.qYs31w/vhost.before`, junto do HTML anterior. Para retirar o MX, restaurar o vhost, validar com `nginx -t`, recarregar o Nginx e parar somente `vitalismen-mx-inbox.service`. Preservar o diretório de estado do México.
+
+### Recuperação do vínculo México após encerramento
+
+- A tela MX usa `/var/www/vitalismen-panel-mx-relink-v2/`. O serviço MX usa `/opt/vitalismen-mx-inbox/v2/mxInboxServer.js`, selecionado por `/etc/systemd/system/vitalismen-mx-inbox.service.d/relink-v2.conf`. O HTML Equador, o processo PM2 e a sessão EC permaneceram ativos com a mesma versão.
+- A identidade 8416 havia sido gravada após o QR, mas a tentativa de recuperação da credencial anterior recebeu código 401. A revisão reconhece a identidade de dispositivo gravada no pareamento, trata a retomada exigida pelo provedor e publica **Gerar novo QR para o final 8416** quando o vínculo é encerrado. A ação exige administrador e arquiva apenas a sessão MX no diretório privado `device-retired`, preservando `messages.ndjson`.
+- Passaram seis testes direcionados e a simulação de recuperação no Chromium. Por HTTPS, o JavaScript publicado coincidiu com o candidato e a operação de re-vínculo sem credencial retornou 401. O operador leu o novo QR e o runtime retomou após o código 515. Em 05/12, às 02:24:06 no horário de São Paulo, o servidor confirmou a sessão conectada ao final 8416. O teste de mensagem de QA continua pendente.
+- Backup restrito em `/var/backups/vitalismen-mx-relink.tS1XvQ/`. O rollback restaura `vhost.before`, valida e recarrega o Nginx, desabilita o drop-in `relink-v2.conf` e reinicia somente o serviço MX. O estado do novo vínculo ativo e o histórico devem ser preservados.
+
+### Checkout aos 36:00 e captura da fila México
+
+- O JavaScript publicado em `/var/www/plusmen-turkesterona-mx-v1/lead-entry.js` está em `e822636bcfae26046c5443a1af4e529caa7b0f9589ec9958f4e0b558035f5c12` (SHA-256). O backup está em `/var/backups/plusmen-mx-36.yXw0Y1/lead-entry.js.before`. A troca foi restrita ao arquivo estático. O HTML do México, `/tex` e a Turkesterona EC seguiram com os mesmos hashes na origem.
+- O serviço MX usa `/opt/vitalismen-mx-inbox/v3/mxInboxServer.js` e a interface está em `/var/www/vitalismen-panel-mx-ingress-v3/`. O drop-in instalado em `vitalismen-mx-inbox.service.d/relink-v2.conf` corresponde a `ops/systemd/vitalismen-mx-inbox-ingress-v3.conf`. O único teste brasileiro é o final 8637, fixo na fila MX com a marca **Teste autorizado**. O serviço reconhece esse mesmo número na representação legada do WhatsApp e aceita LID somente associado a um telefone permitido pelo próprio provedor. A sincronização aceita mensagens recentes de QA ou formulários MX com referência válida. Grupos, remetentes sem identidade e histórico antigo ficam fora da lista.
+- O provedor resolveu a identidade do 8637 e o 8416 retomou a sessão com a revisão nova. Passaram oito testes direcionados e simulações com os arquivos HTTPS publicados para o checkout e o painel. Em 05/12 às 08:33:49 em São Paulo, o runtime persistiu uma única mensagem real do formulário do 8637, com referência `TKMX-*` e ID do provedor. A saída pelo painel segue restrita a QA.
+- Backup restrito da revisão MX em `/var/backups/vitalismen-mx-ingress.QaKaCL/`. Para voltar, restaurar o `vhost.before` e o `unit.before`, validar e recarregar Nginx, recarregar os arquivos do systemd e reiniciar somente o serviço MX. Preservar o estado atual da sessão e `messages.ndjson`.
+
+### Painel de atendimento e ficha México
+
+- O painel de três colunas está em `/var/www/vitalismen-panel-mx-profile-v4/`, na rota `/mx-inbox/`. O runtime isolado fica em `/opt/vitalismen-mx-inbox/v4/`, com override registrado em `ops/systemd/vitalismen-mx-inbox-profile-v4.conf`. A página pública e o checkout aos 36:00 continuam servidos no Plusmen.
+- A ficha segue os campos do checkout GIRA21X México conferidos com o print do operador. Após selecionar um contato verificado, preenche nome, município e estado a partir do lead TKMX e permite salvar e-mail, código postal com cinco dígitos, colônia, endereço, preferência de pagamento e apresentação. O telefone vem do WhatsApp. As opções de pagamento são campos da ficha. O operador pode salvar um rascunho incompleto e consultar a ficha depois.
+- A abertura MX reaproveita a saudação do Equador com preços MXN, o áudio inicial e a prova social genérica. A foto usa o frasco publicado na VSL do México. O **Modo de uso** prepara no compositor o texto aprovado sobre seguir o rótulo do frasco. No QA, **Liberar auto QA** arma o robô somente para uma nova mensagem TKMX. Um estado persistido por etapa protege contra repetição e interrompe a sequência quando a tentativa fica incerta. O atendimento automático de clientes reais e as integrações de pedido, cobrança e logística estão fora desta publicação.
+- A validação direcionada, a simulação Chromium, o HTTP 401 sem autenticação e as mídias por HTTPS passaram. Os dois canais permaneceram ativos, com o mesmo PM2 e HTML para Equador. O guard de produto EC e o `senior:check` legado no VPS passaram. O `senior:check` no Windows requer o módulo selado do VPS. A cadência foi simulada e ainda precisa de recibo em um teste novo no WhatsApp.
+- Backup restrito em `/var/backups/vitalismen-mx-profile.bim3Al/`, com `vhost.before`, `unit.before` e cópias do vínculo e do jornal. O rollback restaura a configuração web e do serviço, valida Nginx e reinicia apenas o serviço MX. Preservar dados registrados depois do backup.
+
+### Estilos do painel e prioridade Dropi México
+
+- O vhost Hostinger `/etc/nginx/sites-enabled/ec.maxlien.shop.clean.conf` serve `/mx-inbox/` de `/var/www/vitalismen-panel-mx-dropi-v5/`. A rota permite `style-src 'self'` para o próprio `inbox.css`. Antes da correção o navegador bloqueava o CSS externo. O Chromium confirmou em HTTPS o estilo ativo, o layout em três colunas e a ficha responsiva. O HTML e o PM2 do Equador permaneceram iguais e o serviço MX permaneceu no v4, sem reinício.
+- A área **Dropi México** na ficha usa `public/mx-inbox/dropi-products.json`. O código 32712 é o preferencial. O link do 53306 fica na ação **32712 esgotou**. O operador dispensou a conferência de estoque na ficha. Os atalhos abrem os produtos na Dropi para operação manual e não criam pedido. Na consulta autenticada da Dropi em 05/12 foram observadas 423 unidades do 32712 e 415 do 53306. Esses números são registro da consulta e não alimentam o painel.
+- Backup do vhost antes da correção CSS em `/var/backups/vitalismen-mx-css.0UXfqZ/vhost.before`. Para voltar à interface anterior mantendo a correção de CSS, usar `/var/backups/vitalismen-mx-dropi.q8WRff/vhost.before`, validar com `nginx -t` e recarregar o Nginx.
+
+### Cadastro manual no Atendimento México
+
+- O botão **Adicionar** está ao lado da busca. A UI usa `/var/www/vitalismen-panel-mx-customer-v6/` e o runtime `/opt/vitalismen-mx-inbox/v6/`. `POST /api/mx-inbox/customers` requer administrador autenticado, valida o telefone mexicano e abre a ficha existente quando o número já consta na fila. O override do serviço está registrado em `ops/systemd/vitalismen-mx-inbox-customer-v6.conf`.
+- A ficha manual não cria mensagem de entrada, pedido ou disparo. A referência de origem `TKEC-*` fica separada da eventual entrada `TKMX-*`. Boas-vindas, modo de uso e mídias estão disponíveis na ficha manual para revisão. A saída automática continua no QA já autorizado e depende de mensagem nova do checkout MX.
+- Passaram 12 testes direcionados e a simulação Chromium de cadastro e modelos. A ficha real solicitada foi criada uma vez pelo painel autenticado e verificada após recarregar. A verificação no VPS confirmou origem EC e ausência de saída para a ficha criada. O endpoint de cadastro sem autenticação devolveu HTTP 401. A VSL do México continuou em HTTPS, com o checkout aos 36:00. O release e o processo PM2 do Equador permaneceram os mesmos.
+- Backup restrito em `/var/backups/vitalismen-mx-customer.CqOBJH/`. Para rollback, restaurar `vhost.before` e `unit.before`, validar e recarregar o Nginx e reiniciar somente o serviço MX. Preservar o jornal atual, que contém fichas reais criadas depois do backup.
+
+### Lista única e leitura persistida no México
+
+- `/mx-inbox/` usa `/var/www/vitalismen-panel-mx-read-v7/` e o serviço MX opera em `/opt/vitalismen-mx-inbox/v7/`, com configuração em `ops/systemd/vitalismen-mx-inbox-read-v7.conf`. A navegação principal fica em duas colunas, com pesquisa e **Adicionar**. **Ficha** abre ou recolhe o cadastro lateral e **Funil** reúne os atalhos de atendimento.
+- As conversas ficam na mesma lista, com o teste fixo e prioridade às mensagens não lidas. O contador conta entradas únicas do WhatsApp, sem considerar a criação manual de ficha. A leitura é persistida no jornal do México até o ID da última entrada exibida. A marcação não atinge mensagens recebidas depois desse ID e não envia recibo ao WhatsApp. A abertura da conversa não altera a ficha. O Equador segue com o mesmo processo, instalação e HTML.
+- Passaram 14 testes direcionados, incluindo releitura, entradas fora de ordem e persistência após reabertura do jornal. Passaram as verificações de navegação e contador em Chromium com a UI publicada em HTTPS e dados simulados. A rota de leitura devolveu HTTP 401 sem sessão de administrador. O backup em `/var/backups/vitalismen-mx-read.5ipTG5/` contém o vhost e a unidade anteriores. Para rollback, restaurar `vhost.before` e `unit.before`, validar Nginx e reiniciar somente o serviço MX. Preservar o jornal atual.
+
+### Compositor, abertura QA e código postal no México
+
+- A revisão MX v8 usa `/var/www/vitalismen-panel-mx-composer-v8/` e `/opt/vitalismen-mx-inbox/v8/`. O HTML público em HTTPS tem SHA-256 `63f356e88a4cef37d1e032044209f55e3852dad46e3bfeebf74374749b728ab2`. O override corresponde a `ops/systemd/vitalismen-mx-inbox-composer-v8.conf`. O compositor aparece em ficha existente. No primeiro envio a cadastro manual sem entrada, o serviço valida o telefone mexicano no WhatsApp antes de transmitir. As mídias verificadas ficam em **Funil → Mídias** para seleção manual.
+- O catálogo de Correos de México foi importado em 05/12/2026 por `scripts/import-mx-postal-catalog.mjs`, com 31.852 códigos, 158.567 registros e 32 entidades federativas. O arquivo `/opt/vitalismen-mx-inbox/v8/postal-catalog.json` tem SHA-256 `102f4f135fec71d25843eb6ecd9adfbb668b56ee174df6af42484bfe37f7d03d` e é consultado por código de cinco dígitos na API autenticada. A ficha sugere município ou alcaldía, estado e colonia. Rua, número e complemento são coletados na ficha.
+- Passaram 14 testes direcionados e duas simulações Chromium. A simulação da página pública verificou o minuto 36, o número 8416, a associação da referência `TKMX-*` e a abertura única no bot. No painel autenticado em produção, foi verificado o compositor da ficha manual e o CEP `06000`. O teste controlado de abertura usou a entrada já registrada do 8637. Quatro itens foram aceitos pelo dispositivo e gravados com quatro IDs. A nova chamada retornou os mesmos resultados e o jornal provou ausência de reenvio. A aceitação registrada não representa recibo de entrega ao destinatário. O disparo automático por nova entrada segue restrito ao QA.
+- O backup `/var/backups/vitalismen-mx-composer.hQbwUhf4/` contém `vhost.before` e `override.before`. Para reverter o MX, restaurar esses dois arquivos, validar Nginx, recarregar Nginx, executar `systemctl daemon-reload` e reiniciar somente `vitalismen-mx-inbox.service`. Preservar o jornal e a sessão MX ativos. O Equador continuou com o HTML anterior e o PM2 no release `20261205T015354Z_production-20261205-dd69fc8`. O guard de produção em `/root/wa_wpp` passou. A suíte selada no Windows parou por dependência externa indisponível e o guard EC de microcamada parou por falta de `axios` no diretório do release EC.
+- Na ficha, **Pagar al recibir** registra a escolha de contraentrega e **Pagar con tarjeta** registra a preferência por cartão. A cobrança de cartão é uma etapa futura. O plano é testar um Stripe Payment Link em MXN para 1 frasco de Turkesterone a MXN 705,86, associar uma referência opaca da negociação via `client_reference_id` e confirmar o pagamento por evento Stripe autenticado antes de marcar a ficha como paga. A origem pública do lead continua sendo o envio do formulário pelo próprio usuário no WhatsApp. Abrir o WhatsApp e sair antes de **Enviar** ainda não produz entrada MX.
+
+### Funil no rodapé e ficha automática no México
+
+- A revisão MX v9 usa `/var/www/vitalismen-panel-mx-funnel-v9/` e `/opt/vitalismen-mx-inbox/v9/`. O HTML em HTTPS tem SHA-256 `451bf722c2203481322959f0c4cb06a333b05cbbb78faecc5d4b8d589c356b9e`. O override está em `ops/systemd/vitalismen-mx-inbox-funnel-v9.conf`. O botão **Funil** fica ao lado do compositor e a ficha abre ao selecionar o contato.
+- A abertura usa o horário da entrada em `America/Mexico_City`. Na ausência de entrada, o modelo manual usa o horário atual. A sequência envia saudação com nome, um dos quatro testemunhos gerais, foto do frasco e oferta em MXN. O áudio universal fica na biblioteca. O jornal fixa a prova da abertura por contato e o atalho **Próximo testemunho** prepara a seguinte com base no histórico. O operador inicia a abertura completa nas conversas reais com entrada no México. A abertura automática segue no 8637.
+- Passaram 15 testes direcionados e as simulações Chromium em 1200px e 390px. A prévia com os quatro itens, o rodapé e a ficha foram conferidos no painel autenticado publicado. A abertura v8 do 8637 foi reconhecida na produção, com zero novas saídas no jornal após o teste. As rotas de prévia e envio devolveram HTTP 401 sem sessão. O WhatsApp MX reconectou no 8416 e o Equador permaneceu conectado no release anterior.
+- Backup em `/var/backups/vitalismen-mx-funnel.75xn8tCk/`. Para voltar à v8, restaurar `vhost.before` e `override.before`, validar e recarregar Nginx, recarregar as unidades do systemd e reiniciar somente `vitalismen-mx-inbox.service`. Preservar o jornal e a sessão atuais.
+
+### Cadência e interrupção da abertura no México
+
+- A revisão MX v10 roda em `/opt/vitalismen-mx-inbox/v10/`, serve o painel de `/var/www/vitalismen-panel-mx-cadence-v10/` e usa `ops/systemd/vitalismen-mx-inbox-cadence-v10.conf`. O HTML servido tem SHA-256 `3645a670a580642dae277ba3ae3241b9b8e6e78be3b74871d68ff2710c375e25`. O ambiente da unidade ativa confirmou `MX_AUTO_CHECKOUT_WELCOME=true`.
+- Apenas a entrada nova e recente do checkout MX com referência `TKMX-*` inicia a abertura comercial em conversa elegível. O histórico, a sincronização e os cadastros manuais não iniciam essa automação. A saudação começa sem espera programada. A prova, a foto e os preços aguardam 15 segundos após a aceitação de cada etapa anterior. Uma nova entrada durante a abertura cancela os itens ainda não iniciados, atende uma pergunta comercial compatível com as regras e mantém as demais consultas visíveis para o operador. O registro da abertura interrompida impede retomar a sequência automaticamente.
+- Os tempos reais do simulador com transporte injetado foram 6 ms, 15.016 ms, 30.027 ms e 45.034 ms. Uma pergunta simulada aos 4,1 s cancelou prova, foto e preço programado, com resposta de preço isolada. Passaram 17 testes direcionados, a simulação Chromium do controle de envio e o guard de produção EC. O QA final 8637 registrou entradas às 10:56:36 e 10:57:17 no horário de Brasília. A abertura anterior permaneceu protegida, sem novas saídas nesse teste. O México ficou conectado no 8416 e o processo PM2 do Equador seguiu no release anterior.
+- Backup em `/var/backups/vitalismen-mx-cadence.qVkRZdRk/`. Restaurar `vhost.before` e `override.before` para voltar à v9, validar e recarregar Nginx, recarregar as unidades do systemd e reiniciar somente o serviço MX. Preservar o jornal e a sessão ativos.
+
+### Prova de aprovação do funil México no 8637
+
+- Em 05/12/2026, o operador aprovou a sequência inicial da revisão MX v11, fixada no commit `c79a20cb`, após a prova no 8637. A aprovação cobre a saudação personalizada, um testemunho em rodízio, a foto do frasco e a oferta com pergunta de quantidade, com pausa dos itens pendentes quando o cliente responde.
+- A revisão MX v11 usa `/opt/vitalismen-mx-inbox/v11/`, `/var/www/vitalismen-panel-mx-qa-v11/` e `ops/systemd/vitalismen-mx-inbox-qa-v11.conf`. O HTML em HTTPS tem SHA-256 `84372077dc1eda58f1a9387aa1d2e18682db541f3834a3efe88ea13072bde4cc`. O botão **Enviar simulação ao 8637** requer administrador autenticado e uma entrada mexicana anterior do número autorizado. O gatilho é uma amostra local e o bot usa o mesmo fluxo cronometrado e o WhatsApp vinculado. O registro separado autoriza uma única prova real desta versão e preserva a trava das aberturas comuns.
+- A prova de 05/12/2026 começou às 11:38:26, horário de Brasília. O WhatsApp aceitou saudação, testemunho 2, foto e oferta em 0,179 s, 15,959 s, 31,983 s e 47,143 s, com quatro IDs distintos. O painel registra **Simulação QA**. O resultado documenta aceite pelo WhatsApp. Entrega e leitura no aparelho são verificações do destinatário. Passaram 18 testes e a rota da prova retornou 401 sem sessão.
+- Backup em `/var/backups/vitalismen-mx-qa.3CWsl1P0/`. Para voltar à v10, restaurar `vhost.before` e `override.before`, testar e recarregar Nginx, recarregar as unidades do systemd e reiniciar somente o MX. O jornal do teste e a sessão devem ser preservados.
+
+### Exibição das provas sociais no histórico mexicano
+
+- Na prova do 8637, o WhatsApp aceitou `social_02.jpeg` com ID do provedor. O painel anterior mostrava somente a legenda porque a exibição só reconhecia o arquivo da primeira prova. A v12 exibe as três outras imagens aceitas via API de administrador. O histórico original e a sequência de envio foram preservados.
+- A revisão usa `/opt/vitalismen-mx-inbox/v12/`, `/var/www/vitalismen-panel-mx-proof-views-v12/` e `ops/systemd/vitalismen-mx-inbox-proof-views-v12.conf`. O HTML em HTTPS tem SHA-256 `3b073dea447e450033738e53cc287a71c77f8f1abe4b69c3aceb308a815b34b9`. O testemunho nº 2 aparece no registro original do 8637 em 05/12/2026 às 11:38:41. O teste Chromium decodificou as quatro imagens e a API privada retornou HTTP 401 sem sessão. Passaram 19 testes e o jornal confirmou ausência de reenvio do QA.
+- Backup em `/var/backups/vitalismen-mx-proof-views.RJZ4XPM5/`. Para voltar à v11, restaurar `vhost.before` e `override.before`, validar e recarregar Nginx, recarregar as unidades do systemd e reiniciar somente o serviço MX. Preservar o jornal e a sessão ativos.
+
+### Funil rápido horizontal e abertura manual no México
+
+- A revisão MX v13 usa `/opt/vitalismen-mx-inbox/v13/`, `/var/www/vitalismen-panel-mx-quick-funnel-v13/` e `ops/systemd/vitalismen-mx-inbox-quick-funnel-v13.conf`. O HTML público tem SHA-256 `98f6668610807eeff56e24916bdb1effbf037a629d07f90348e892afc42e758f`. Os atalhos do botão **Funil** ocupam uma fileira rolável. A faixa **Funil rápido** fica abaixo do compositor com a cadência e o botão **Enviar abertura completa**.
+- O operador inicia os quatro itens com um clique. O relógio da interface deriva do intervalo do serviço. O fluxo usa saudação imediata e 15 segundos após cada aceite para a prova, o frasco e a oferta. O botão usa o registro único de abertura por conversa, com interrupção por nova mensagem. Para cadastro manual sem mensagem recebida, o serviço verifica o número mexicano no WhatsApp antes de iniciar.
+- Passaram 19 testes e a simulação Chromium do bloco em 1440px e 390px. A simulação de cadastro manual confirmou quatro etapas e a mesma resposta registrada após repetição. A interface em produção foi conferida na ficha manual sem acionar o envio. A rota respondeu 401 sem sessão. Backup em `/var/backups/vitalismen-mx-quick-funnel.w07WZEJt/`. Para voltar à v12, restaurar `vhost.before` e `override.before`, validar e recarregar Nginx, recarregar unidades do systemd e reiniciar somente o MX. Preservar o jornal e a sessão atuais.
+
+### Funil completo e pedidos do México
+
+- A revisão MX v14 usa `/opt/vitalismen-mx-inbox/v14/`, `/var/www/vitalismen-panel-mx-library-v14/` e `ops/systemd/vitalismen-mx-inbox-library-v14.conf`. O HTML em HTTPS tem SHA-256 `a3e9eb5270a41670e7f9036b6f8f1b77dedc960e99c444c9b598f5e6e3c5950c`. O botão **Funil completo** abre a biblioteca na coluna direita. Os 14 itens mexicanos têm busca, filtro, prévia de áudio e seleção em bloco. O intervalo vai de 5 a 90 segundos após o aceite da etapa anterior. Uma nova entrada interrompe as próximas etapas, com registro no jornal. O catálogo padrão do Equador é uma referência de leitura. O **Funil rápido** mantém a abertura na cadência aprovada.
+- **Pedidos México** usa o registro independente do México. A ficha valida telefone mexicano, CEP, colônia, município, estado, endereço e quantidade, aplica o total da oferta em MXN e prepara contraentrega com o produto Dropi 32712. O 53306 fica como escolha manual de reserva. A fila oferece cópia dos dados e link oficial do produto para o cadastro manual na Dropi. A integração direta com a plataforma e a baixa de cartão não foram configuradas nesta revisão.
+- Os 21 testes direcionados passaram. A simulação em Chromium validou a biblioteca, a prévia de áudio e o bloco manual em 1440px e 390px. No painel autenticado em produção, a biblioteca abriu na lateral e a simulação de pedido retornou CEP 06000, 3 frascos, MXN 1.588,43 e produto 32712. O teste não transmitiu pedido à Dropi. As APIs responderam 401 sem sessão. O WhatsApp MX final 8416 reconectou após o deploy. O hash do HTML e o release do Equador foram conferidos antes e depois.
+- Backup operacional em `/var/backups/vitalismen-mx-library.S953UBFk/`. Para voltar à v13, restaurar `vhost.before` e `override.before`, rodar `nginx -t`, recarregar Nginx e as unidades do systemd e reiniciar somente `vitalismen-mx-inbox.service`. Preservar o jornal e a sessão ativos.
+
+### Envio direto para a Dropi México em validação
+
+- A revisão MX v15 usa `/opt/vitalismen-mx-inbox/v15/`, `/var/www/vitalismen-panel-mx-dropi-v15/` e `ops/systemd/vitalismen-mx-inbox-dropi-v15.conf`. O HTML em HTTPS tem SHA-256 `ddbf9c76c20a53f3ee71c85ba0f77732a2e5dee302f258ed5075db680c8466b1`.
+- O transporte usa o [contrato oficial da API da Dropi México](https://api.dropi.mx/integrations/documentation), busca o identificador de cidade no estado correspondente e só registra aceite se receber `order_id` com resposta de sucesso. O bloqueio é gravado antes do POST. Uma resposta incerta exige conciliação pelo operador antes de repetir. O envio direto está limitado a 1 frasco. A chave `dropi-mx-key` deve ser fornecida ao serviço via credencial protegida do systemd. Sem ela o botão permanece desabilitado.
+- Passaram 22 testes direcionados, incluindo o envio com resposta simulada, concorrência e resultado incerto. A amostra de Monterrey usa CEP 64000, 1 frasco a MXN 705,86 e o produto 32712. O ambiente de testes consultado retornou HTTP 503. A produção respondeu 401 à consulta sem chave. Não foi criado pedido na Dropi nem houve mudança na ficha do cliente. As novas rotas administrativas continuam autenticadas.
+- Backup em `/var/backups/vitalismen-mx-dropi.9iL1dLj1/`. Para voltar à v14, restaurar `vhost.before` e `override.before`, validar e recarregar Nginx e reiniciar somente a unidade MX após recarregar o systemd. Preservar o jornal e a sessão ativos.
+
+### Recuperação de sessão WhatsApp México após código 500
+
+- Em 05/12/2026, no horário de Brasília, o serviço antigo registrou `401` às 02:22, recuperou automaticamente um `428` às 03:59 e classificou os códigos `500` das 04:49 e 14:10 como `logged_out`. Na versão Baileys 6.7.24 instalada, `500` também serve de código padrão para erros de stream sem motivo mapeado. Os logs antigos não registraram o motivo interno desses dois eventos. Após novo pareamento do operador, a v15 conectou às 15:22:06.
+- A v16, commit `03fc8482`, executa `/opt/vitalismen-mx-inbox/v16/mxInboxServer.js` pelo drop-in `session-recovery-v16.conf`. Para a identidade verificada do final 8416, um `500` permite uma tentativa de recuperação da mesma sessão após 10 segundos. O intervalo mínimo entre tentativas desse código é de 15 minutos por processo. Durante o intervalo, uma repetição fica como desconectada, sem registrar logout. A v16 registra a classe da falha e a decisão de tentativa sem incluir a mensagem bruta da biblioteca. O `401` continua exigindo novo vínculo e os bloqueios `403`, `411` e `440` permanecem ativos.
+- Passaram 22 testes focados MX no Windows, 10 testes do candidato no Hostinger e o `senior:check` de `/root/wa_wpp`. O `senior:check` no Windows não iniciou por falta do módulo selado do VPS. A v16 reconectou às 15:26:30 após reinício somente da unidade MX com a sessão existente. O painel autenticado exibiu `WhatsApp México conectado, final 8416` e a API sem sessão retornou 401. O processo EC permaneceu no release `dd69fc8` e o health confirmou uma sessão ativa. A resposta real a um novo código 500 fica para observação em uso.
+- Backup operacional em `/var/backups/vitalismen-mx-session-v16.ranmNU1h/`. Para voltar à v15, retirar somente `/etc/systemd/system/vitalismen-mx-inbox.service.d/session-recovery-v16.conf`, executar `systemctl daemon-reload` e reiniciar somente `vitalismen-mx-inbox.service`. Manter o drop-in `relink-v2.conf`, o vínculo e o jornal na pasta de estado ativa.
+
+### Seletor de país e aviso de conexão no painel México
+
+- A publicação estática de `ac5fb6d9` usa `/var/www/vitalismen-panel-mx-connection-v17/`. A revisão anterior omitira `country-switch.js` na raiz servida em `/mx-inbox/`. O `/qr.html` carregava o script dessa rota e recebia 404, deixando o seletor mudar visualmente sem abrir a operação México. O script foi restaurado no novo diretório. Publicações futuras dessa rota devem incluir `public/mx-inbox/country-switch.js` e conferir HTTP 200 para o arquivo.
+- O topo do painel MX destaca a desconexão do 8416 e mostra **Abrir Conexões**. A recuperação em andamento aparece separadamente. Quando o vínculo foi encerrado, a emissão do QR ocorre ao clicar em **Gerar novo QR para o final 8416** em **Conexões**. A consulta de status não inicia pareamento e o QR sai da interface quando a sessão conecta.
+- O teste autenticado da URL pública selecionou México no Equador e abriu `/mx-inbox/` com a fila MX, a ficha de QA com código postal e ofertas em MXN, Pedidos México e status conectado do 8416. A troca inversa abriu `/qr.html`. Passaram 23 testes MX, incluindo a simulação de reconexão, desconexão, QR e retorno a conectado, e o teste de regressão da triagem EC. O Nginx validou; os hashes públicos coincidiram com a publicação, o `/qr.html` manteve seu hash e o serviço MX v16 manteve o processo durante a troca estática.
+- Backup do vhost em `/var/backups/vitalismen-mx-panel-status.HsZMG7Gh/vhost.before`. Em rollback, restaurar somente o alias MX anterior e, para manter a navegação entre países, servir `country-switch.js` do commit aprovado na raiz MX. Validar com `nginx -t` antes de recarregar Nginx.
+
+### Atualização e retorno ao painel do país
+
+- A publicação estática `23ba5fe3` serve `/mx-inbox/` de `/var/www/vitalismen-panel-mx-navigation-v18/`. O botão **Atualizar** consulta os dados da página atual, e o recarregamento usa a URL da própria aba. O seletor México só sai da página quando o operador escolhe **Equador**.
+- Diante de HTTP 401, o México oferece **Entrar para voltar ao México**, com destino ao login compartilhado `/qr.html?retorno=mx`. O `country-switch.js` verifica a sessão de administrador em `/api/auth/me` e retorna a `/mx-inbox/`. O parâmetro reconhece somente o destino fixo MX e nenhuma preferência global de país é gravada. O erro 403 informa a restrição de acesso.
+- Passaram 24 testes MX e o teste da triagem EC. A simulação cobriu sessão expirada, retorno ao México e independência entre abas. No navegador autenticado, **Atualizar** e o recarregamento conservaram os dois países, e a rota com `retorno=mx` voltou ao painel mexicano. Os arquivos públicos corresponderam aos hashes instalados, `/qr.html` manteve o mesmo hash, o Nginx validou e o processo MX v16 conservou o PID `1858261`.
+- Backup em `/var/backups/vitalismen-mx-country-refresh.eyd1zHoz/vhost.before`. Para rollback, restaurar o alias `/mx-inbox/` da v17, rodar `nginx -t` e recarregar Nginx.
+
+### Revisão e simulação de pedidos México
+
+- A revisão `6639fbbe` executa `/opt/vitalismen-mx-inbox/v17/mxInboxServer.js` pelo drop-in `z-order-review-v17.conf`. O alias `/mx-inbox/` aponta para `/var/www/vitalismen-panel-mx-order-review-v19/`. SHA-256 do HTML de origem `c94ab14ae82ed463fe037a4af73efeb467fee776decda6c295bba627c6880be2`. Os assets `orders.js` e `inbox.css` usam `v=19` e correspondem ao conteúdo servido em HTTPS.
+- **Simular pedido Dropi** abre um formulário editável e valida a oferta e a localização com o mesmo catálogo da ficha. A simulação fica fora do jornal e da Dropi. Em produção, o CEP fictício `00000` foi rejeitado e `64000` com La Finca, Monterrey, Nuevo León passou para 1 frasco a MXN 705.86 e produto 32712.
+- Para pedido real, salve a ficha, prepare o pedido, confira os dados e aprove a versão preparada. O envio revalida a ficha e exige a chave `dropi-mx-key`. Se a ficha mudou, prepare e aprove novamente. A chave segue ausente e o envio externo permanece bloqueado. A cobertura do transporte atual é de 1 frasco. O teste da revisão usou provedor simulado e não criou pedido externo.
+- Passaram 28 testes de México e de regressão da triagem EC. O guard oficial do VPS passou. O HTTPS de Equador continuou com o mesmo conteúdo de origem e o PM2 permaneceu no release `dd69fc8`. O serviço mexicano voltou conectado ao final 8416 após a ativação.
+- Backup em `/var/backups/vitalismen-mx-order-review.XzpRYhvl/`. Para rollback, restaurar `vhost.before`, validar e recarregar Nginx, retirar apenas `z-order-review-v17.conf`, executar `systemctl daemon-reload` e reiniciar somente `vitalismen-mx-inbox.service`. Preservar a sessão e o jornal ativos.
+
+### Envio Dropi México pelo navegador autenticado
+
+- `79be4bad` introduziu o envio mexicano pela interface Dropi, com as mesmas etapas de autorização do projeto. `b7bcfc74` executa `/opt/vitalismen-mx-inbox/v19/mxInboxServer.js` pelos drop-ins `zz-browser-v18.conf` e `zz-order-charge-v19.conf`. O alias aponta para `/var/www/vitalismen-panel-mx-browser-v21/`. HTML SHA-256 `8f27cb649c7871d9c800eb664792c729341c74b5893fd1fab04ad666a328581b`.
+- O login usa exclusivamente a conta mexicana e Chromium headless reaproveitado em caminho dedicado. `ops/provision-mx-dropi-browser.ps1` oferece entrada mascarada e grava as credenciais criptografadas por SSH com `systemd-creds`. O serviço MX carrega pelo drop-in `zz-dropi-credentials.conf`. **Verificar sessão Dropi** autentica sem abrir pedido. A sessão fica no diretório de estado com modo 0600. Nenhuma credencial fica no Git.
+- O navegador aceita o produto e o endereço da ficha aprovada, verifica a cobrança, registra a tentativa antes de confirmar e exige ID inequívoco para registrar o envio. Endereço de simulação impede confirmação. A autorização de MXN 705,00 quando o formulário exigir peso inteiro aplica-se somente à referência aprovada de 1 frasco do produto 32712 e aparece na revisão do pedido. O formulário oficial aceitou 705,00 no teste sem submissão.
+- Passaram os testes do Chromium no VPS e os testes da revisão de pedidos. O painel do México respondeu em HTTPS com WhatsApp final 8416 conectado. A sessão Dropi ainda aguarda as credenciais mexicanas. A integração não criou pedido externo nesta publicação.
+- Backups em `/var/backups/vitalismen-mx-dropi-browser.2A6axGDU/` e `/var/backups/vitalismen-mx-dropi-charge.7redyw2H/`. Para voltar à revisão v18, restaurar o `vhost.before` do segundo backup e retirar o drop-in `zz-order-charge-v19.conf`. Para v17, restaurar o `vhost.before` do primeiro backup e também retirar `zz-browser-v18.conf`. Validar Nginx, recarregar unidades e reiniciar somente o serviço MX, preservando o jornal e as sessões.
+
+#### Resultado do vínculo em 2026-12-05
+
+- As credenciais mexicanas foram instaladas por formulário local de uso único e carregadas pelo systemd a partir do armazenamento criptografado. A etapa de login da Dropi retornou HTTP 200 após o autenticador e a identidade retornada correspondeu à conta cadastrada.
+- A candidata `0a6a7a45` passou em 33 testes locais e foi materializada em `/opt/vitalismen-mx-inbox/v20`, mas ficou fora de produção. A Dropi retornou HTTP 403 no preflight do Chromium headless do VPS, inclusive para o catálogo. O mesmo preflight com `curl` normal retornou 204 e com o agente original do Chromium headless reproduziu 403. A ativação exige acesso ao formulário da Dropi a partir do VPS. O serviço online permanece na v19. Nenhuma sessão automatizada foi marcada como válida e nenhum pedido foi criado no teste.
+- No navegador normal, o produto mexicano 32712 abriu o formulário nativo **Crear Orden**. A ficha de teste permanece sem tentativa de envio. Backup dos marcadores de Equador e da candidata em `/var/backups/vitalismen-mx-dropi-login.0nG3C7oD/`.
+
+### Caixa de entrada do Equador com Tudo e Não lidas — 2026-12-05
+
+- O Hostinger serve `/qr.html` de `/var/www/vitalismen-panel-ec-inbox-v1/qr.html`. SHA-256 do arquivo local e do HTTPS público `73854457fe8511f66320edd08cd485224bf8368f23d15b30e2b9d9c557031c02`. O patch `ops/publications/ec-panel-inbox-v1.patch` reproduz esse HTML sobre a revisão pública anterior `c3759629f9b57ea805de16786fa994f9767d409811dd25052d31261ea3f78dd2`, que inclui as camadas estáticas de produção. `public/qr.html` contém a mesma correção no código versionado.
+- **Tudo** mostra o histórico comercial, com não lidas primeiro e ordem pela última entrada em cada grupo. **Não lidas** conta conversas e cada linha mostra quantas mensagens faltam ler. A abertura tira a conversa da fila imediatamente e a API salva a leitura. Falha ao salvar devolve a conversa à fila. Uma mensagem nova traz o contato de volta. **Novos** e **Pendentes** continuam em **Filtros**.
+- Passaram sete testes direcionados locais e o cenário Chromium com os bytes do HTTPS público, usando conversas e API simuladas. A verificação cobriu resposta atrasada da API, falha de persistência, recarga, nova entrada em contato antigo e ausência de texto de mensagens na lista. O guard oficial do VPS passou. O PM2 manteve o processo do release `dd69fc8`, o health confirmou uma sessão WhatsApp conectada e os hashes de México e `/tex` coincidiram antes e depois.
+- Backup do HTML e do vhost em `/var/backups/vitalismen-ec-inbox.34ayqxkq/`, com checksums conferidos. Para rollback, restaurar `vhost.before` no vhost `ec.maxlien.shop.clean.conf`, rodar `nginx -t`, recarregar Nginx e verificar o SHA-256 público anterior.
+
+### VSL da Turkesterone só em celular no Equador e no México — 2026-12-05
+
+- O Contabo mantém os endereços `/turkesterona-ec/anuncio/` e `/turkesterona-mx/`. O celular monta o player VTurb. Computador e tablet exibem a página informativa da oferta local e abrem o formulário pelo botão de consulta. A apresentação usa a imagem, a identificação e o WhatsApp do mesmo produto divulgado no anúncio.
+- O EC é gerado por `ops/publications/turkesterona-ec-layout/render-ad.mjs` e publicado em `/var/www/plusmen-turkesterona-ec/public/turkesterona-ec/anuncio.html`. SHA-256 `f19e569fce1f494a51902daad7e227008c44138338cf512d1648c2e506681795`. O MX usa `public/turkesterona-mx/index.html` e `lead-entry.js`, publicados em `/var/www/plusmen-turkesterona-mx-v1/`. SHA-256 `9eceec75c5b364e0f3d4244ae4562a31d136a45ebf4700df85bbd0cbe2d60cfc` e `dc0d8bfc32847a2e226c2d07d649c01fcf633fc22306344c2e0bef8bf32835ec`.
+- Sete testes Chromium passaram com o HTML público e serviços simulados. Foram conferidos desktop, tablet, o CTA móvel aos 37:00 no EC e aos 36:00 no MX, o consentimento de medição e o destino WhatsApp de cada país. Desktop e tablet não solicitaram recursos VTurb. A origem manteve os mesmos hashes em `/tex` e `/turkesterona-ec/` nos dois perfis consultados.
+- Backup em `/var/backups/plusmen-vsl-device.w847qwnp/`, com SHA-256 das origens. Para rollback, restaurar `ec-anuncio.html.before`, `mx-index.html.before` e `mx-lead-entry.js.before` para seus respectivos caminhos. A troca é estática e não exige recarregar o Nginx.
+
+### Recuperação do WhatsApp México após o erro 405 — 2026-12-05
+
+- A consulta de versão do Baileys 6.7.24 retornou 404 e o fallback `2.3000.1043857760` recebeu 405 na conexão. A consulta de versão do WhatsApp Web retornou `2.3000.1057574009`. A v22 consulta o WhatsApp Web primeiro, com timeout, e conserva o fallback do Baileys.
+- O serviço `vitalismen-mx-inbox` usa `/opt/vitalismen-mx-inbox/v22-whatsapp-compat/mxInboxServer.js`, SHA-256 `164f0123c14a59f6e292767619439ae6eefcb5ba28a30ab33514abb391fe22e9`. O aparelho 8416 reconectou às 19:54:52 de São Paulo com o vínculo existente. Passaram 12 testes direcionados de conexão e caixa de entrada. A comprovação desta intervenção é da conexão. A entrega e a resposta de um lead novo exigem teste próprio.
+- O drop-in publicado fica em `/etc/systemd/system/vitalismen-mx-inbox.service.d/zzzz-whatsapp-compat.conf`. O backup em `/var/backups/vitalismen-mx-whatsapp-compat.4w1Bqk51/` registra a origem e a configuração anterior. Para voltar à v21, arquivar esse drop-in fora do diretório de configuração, executar `systemctl daemon-reload` e reiniciar apenas `vitalismen-mx-inbox`. A v21 permanece no VPS.
+
+### Recuperação e indicação de conexão do WhatsApp Equador — 2026-12-05
+
+- O canal 2958 registrava recusas 405 com a mesma versão de fallback identificada no México. A revisão selada `a857f8b2` aplicou a consulta do WhatsApp Web antes do fallback, preservando o vínculo existente. O PM2 executa `/opt/vitalismen-automacao/releases/20261205T225755Z_production-20261205-a857f8b`. SHA-256 de `src/whatsapp/connection.js` `8b96b0858ea70c1c761a662e444ebe8ba69ce51fae7fd5257df704e5c2677f4b`.
+- Passaram o guard de produto, 41 testes direcionados, 2 de mídia em isolamento e as 15 etapas de `senior:check` no servidor, com baterias de 43, 482 e 22 testes. A API de produção e o painel confirmaram uma sessão conectada às 20:24:54 de São Paulo. A recuperação manteve os aparelhos vinculados. Evidências e backup do release anterior em `/var/lib/vitalismen-deploy/ec-turkesterona-v277-r8-whatsapp/`.
+- O painel EC mostra **Sessão ativa para receber e responder mensagens** com o vínculo conectado. O aviso de QR pertence aos estados de conexão pendente. A origem `/var/www/vitalismen-panel-ec-inbox-v1/qr.html` tem SHA-256 `1b6a375cb56b48942d535081a13df6c8f3851da9468f6cf8fd2015f22b8073b0`. O patch `ops/publications/ec-panel-connection-notice.patch` usa LF e pode ser aplicado ao HTML normalizado para LF. Restaurar CRLF para reproduzir os bytes de produção. O teste de triagem passou com o HTML oficial via HTTPS e a indicação conectada foi conferida no painel autenticado. Backup do HTML e vhost em `/var/backups/vitalismen-ec-panel-connection-notice.6MfJGLNR/`. O rollback consiste em repor `qr.html.before` atomicamente na origem.
+
+### Prova de entrada Plusmen até o WhatsApp de cada país — 2026-12-05
+
+- Nos dois destinos públicos, o navegador emulado como iPhone recebeu o evento `player:ready` e HTTP 200 para o script VTurb e `main.m3u8`. Os CTAs foram verificados com relógio simulado em 37:00 no EC e 36:00 no MX. Em cada rota, três carregamentos consecutivos em computador e três em tablet exibiram a página informativa com CTA disponível, sem requisições VTurb. Sete testes automatizados com o HTML publicado passaram.
+- **Equador.** O formulário registrou o pré-lead `TKEC-972fdb32-ab23-4665-900c-7b22552d2d59` por HTTP 200. O envio efetivo do QA final 8637 para o 2958 chegou às 20:48 em São Paulo, com os três campos, e o backend vinculou mensagem e pré-lead. A abertura anterior deste contato já estava marcada como enviada, com `sentAt` de 04/12 às 15:16 em São Paulo. Nenhuma nova resposta ou evento Meta apareceu para essa referência.
+- **México.** O envio do 8637 para o 8416 registrou `TKMX-b0916766-21e1-42ef-babb-c3706356bca3` no painel às 20:49 em São Paulo, com os três campos. A ficha de QA estava em atendimento manual. Após habilitar temporariamente o automático só para essa ficha, a nova entrada `TKMX-535e51d9-1f5a-4279-aed8-97359dc24921` foi gravada uma vez, às 20:54, sem nova saudação. O jornal já tinha boas-vindas aceitas para o 8637 e registro da simulação anterior com quatro saídas aceitas. O modo anterior foi restaurado. O primeiro cadastro MX hoje nasce da mensagem efetivamente enviada no WhatsApp.
+- A prova desta rodada confirma o recebimento e a preservação dos campos das referências enviadas. A abertura automática de uma primeira conversa sem histórico foi exercitada em simulação. A prova de uma nova saudação de produção permanece pendente porque o número autorizado já tinha aberturas registradas nos dois países.
+
+### Pré-cadastro e recuperação de entradas da VSL México — 2026-12-05
+
+- A varredura encontrou oito eventos anteriores aguardando identidade do remetente. O log registra contagens, sem telefone, conteúdo ou referência, e as filas em memória pertenciam a processos anteriores. Uma mensagem confirmada no aparelho estava ausente do jornal. A referência TKMX foi anexada pelo painel à ficha recuperada, com as quatro saídas anteriormente aceitas pelo dispositivo. Nenhuma entrada histórica foi recriada como mensagem do provedor.
+- O formulário agora grava o celular mexicano, os dados opcionais e a referência TKMX antes de abrir o WhatsApp. A ficha fica na lista como **VSL, aguardando WhatsApp** e a mesma referência pode ser submetida novamente sem duplicar o registro. Se o cadastro estiver indisponível, o link para enviar pelo WhatsApp continua disponível. Para um remetente temporariamente identificado só por LID, o cadastro fornece uma hipótese de telefone. O bot aceita o vínculo após confirmar o mesmo LID e telefone no WhatsApp. Uma mensagem recente verificada pode iniciar o fluxo inclusive se chegar pela sincronização, com o mesmo bloqueio de reenvio persistido.
+- O serviço `/opt/vitalismen-mx-inbox/v23-vsl-lead/mxInboxServer.js` foi ativado com `zzzzz-vsl-lead-v23.conf`. SHA-256 `7bcf92a24fa377d07097bf1d7e9087e8f4a02f297ba0e2cd33f44d056934ffed`. Os arquivos `index.html` e `inbox.js` em `/var/www/vitalismen-panel-mx-meta-v22/` foram atualizados, com `inbox.js?v=19`. O WhatsApp 8416 reconectou na mesma sessão às 22:43:44 de São Paulo.
+- O Contabo usa o vhost `zz-plusmen.shop` e os arquivos em `/var/www/plusmen-turkesterona-mx-v1/`, com o script `lead-entry.js?v=3`. O novo bloco `ops/publications/turkesterona-mx-lead-nginx.conf` usa o IP de origem oficial do backend e mantém SNI e verificação para `ec.maxlien.shop`. A mesma origem e profundidade de cadeia TLS foram aplicadas apenas a `/turkesterona-mx/measurement`, que havia retornado 504 ao tentar o upstream IPv6. As duas rotas passaram a responder 422 para requisição vazia da origem autorizada. O pré-cadastro retornou 403 para outra origem. Nenhuma dessas provas HTTP criou lead ou evento Meta.
+- Passaram 36 testes MX e a jornada Chromium repetida com o HTML e o JavaScript publicados, usando WhatsApp, Dropi e Meta simulados. A jornada confirmou persistência anterior ao WhatsApp, abertura única do bot e oferta. A confirmação do primeiro novo lead real e da entrega da resposta no WhatsApp continua pendente. Os hashes públicos de `/tex` e das duas rotas EC foram conferidos, assim como o health e o caminho real do processo PM2 do Equador. O guard legado `/root/wa_wpp` passou. O `senior:check` no release EC herdado parou na verificação de `.github/workflows/ec-panel-quality.yml`, fora do escopo da publicação MX.
+- Backup Plusmen em `/var/backups/plusmen-mx-entrada.aeEPXLLp/`, com inventário e validação dos vhosts. Backup MX em `/var/backups/vitalismen-mx-vsl-lead.lanHg0gi/`. Para rollback, restaurar primeiro `index.before`, `script.before` e `vhost.before` no Plusmen e executar `nginx -t` antes de recarregar. No Hostinger, restaurar `panel-index.before` e `panel-inbox.before`, arquivar o drop-in v23, executar `systemctl daemon-reload` e reiniciar somente `vitalismen-mx-inbox.service`. Preservar o jornal e o vínculo do aparelho.
+
+### Recibos e retentativa de transporte WhatsApp EC e MX — 2026-12-05
+
+- Os quatro envios comerciais afetados no México tinham ID de aceitação e nenhum recibo persistido. As mensagens apareciam no aparelho como **Aguardando mensagem**. O México v24 registra o ID e o destinatário antes do envio, acompanha os recibos do WhatsApp e recupera o envelope original de saída quando a biblioteca solicita. A busca no cache exige o mesmo ID, destinatário direto e sessão. A abertura ou bloco em andamento é interrompido diante de falha explícita do mesmo envio.
+- O MX opera em `/opt/vitalismen-mx-inbox/v24-delivery/`, com `zzzzzz-delivery-v24.conf` e `inbox.js?v=20`. Backup em `/var/backups/vitalismen-mx-delivery.ZVSXiJhD/`. Para rollback, restaurar o HTML e o JavaScript do painel do backup, arquivar apenas o drop-in v24, executar `systemctl daemon-reload` e reiniciar o serviço MX. O dispositivo e o jornal são compartilhados com a v23 e devem ser preservados.
+- O teste manual `MX-ENTREGA-V24-01` foi enviado uma única vez ao QA autorizado final 8637 às 23:09:11 de São Paulo. O painel autenticado exibiu **Entregue** e o recibo foi persistido para o ID do envio. Os quatro envios comerciais antigos aparecem com entrega não confirmada. Uma entrada comercial nova já havia vinculado o formulário e a mensagem recebida em aproximadamente dois segundos. As quatro etapas da abertura dessa entrada foram aceitas no transporte anterior à v24 e não têm recibo de entrega.
+- A revisão Equador `c0bc50d4176d35ec7ba454c157a769d7c80ea142`, baseada no release ativo `a857f8b2`, passou em 15 testes de recibos, cache e deduplicação também no Linux, em ambiente sem rede. O helper oficial baixou e conferiu o commit e a árvore, mas recusou a identidade da candidata porque a autorizada no verificador genérico é `fe32da042617335d11b9fcde2e5dc0d4519c9915`. A candidata incompleta foi retirada pelo próprio helper. A publicação do Equador fica pendente da qualificação e autorização da revisão exata pelo processo selado. O serviço ativo segue acessível com uma sessão vinculada.
+- Referências técnicas: [aviso de sincronização do WhatsApp](https://faq.whatsapp.com/3398056720476987/) e [FAQ de retentativa do Baileys](https://github.com/WhiskeySockets/docs/blob/main/faq.mdx). Aplicar o procedimento permanente em `AGENTS.md` para diferenciar aceitação, falha, entrega e leitura e evitar reenvio comercial diante de resultado incerto.
+
+### Cadência WhatsApp e auditoria de entradas Turkesterone — 2026-12-05
+
+- México v25 ativo em `/opt/vitalismen-mx-inbox/v25-turns/` com
+  `zzzzzzz-turns-v25.conf`. Depois da publicação, o PID 2008049 executava do
+  diretório v25 e o diário do systemd registrava `MX connection connected`.
+  Backup em `/var/backups/vitalismen-mx-turns.JAaaI70L/`. Para voltar à v24,
+  arquivar o drop-in v25, recarregar o systemd e reiniciar somente o serviço
+  México. Preservar o vínculo e o jornal compartilhado.
+- Passaram os 39 testes do México e a jornada Chromium usando o HTML e o
+  JavaScript públicos. O envio externo foi simulado nessa jornada. A simulação
+  de dez conversas registrou os inícios em 0, 2, 4, 6, 8, 10, 12, 14, 16 e
+  18 segundos. A mesma conversa conserva as quatro etapas com 15 segundos
+  entre tentativas. Na leitura após a publicação ainda não havia nova
+  abertura comercial v25 para medir com recibo real.
+- Em 24 horas do jornal México havia uma conversa comercial com formulário
+  TKMX e recibo de uma resposta subsequente no mesmo contato. A abertura
+  anterior iniciou em aproximadamente 1,7 segundo. O contato recuperado
+  final 0825 continua no painel. A contagem cobre os registros disponíveis
+  no servidor e não prova cobertura de conversas ausentes do jornal.
+- Equador final 0808 recebeu o formulário às 23:33 de São Paulo. A
+  correlação do formulário retornou `no_unique_exact_visit` com zero
+  candidatos. O roteador enviou o contato para Revisar e não abriu o
+  atendimento automático. Uma tentativa manual falhou e o registro posterior
+  contém três respostas manuais lidas e uma entregue. A consulta das últimas
+  24 horas encontrou dois contatos com o texto do formulário e marca de
+  revisão. Ambos tinham recibo de uma saída posterior. Não houve disparo de
+  recuperação.
+- A candidata EC usa o formulário do WhatsApp verificado para escolher
+  Turkesterone quando a ficha carece de produto e o pedido ativo não impõe
+  outra rota. A correlação canônica com Meta continua exigindo o pré-cadastro.
+  Foram aprovados 18 testes focados no Linux sem rede, o guard de produto e
+  seis testes de checkout. O PM2 ainda executava o release ativo `a857f8b2`.
+  O helper verificou o commit `8460fc76` e a árvore candidata, recusou a
+  identidade no preload fixado em `fe32da0` e removeu o estágio incompleto.
+  A validação da candidata cobre a rota automática e precisa de promoção
+  com autoridade selada para esse commit e prova de produção.
+
+### Painel EC sem fila Revisar para conversas — 2026-12-06
+
+- `public/qr.html` apresenta a classificação histórica `review` em
+  **Atendimento**. O contato continua em **Tudo**, mesmo sem nome, produto
+  ou endereço. O painel removeu o filtro e as ações visíveis de revisão de
+  conversa e esconde as etiquetas técnicas correspondentes. Os códigos e
+  classificações persistidos continuam disponíveis para compatibilidade.
+- Origem oficial `/var/www/vitalismen-panel-ec-inbox-v1/qr.html`. O HTML foi
+  atualizado sobre os bytes da revisão pública, que também contém controles
+  de QA. SHA-256 público e de origem
+  `d5499581eff1db86d8e4a1c20bc4a3c08ca8f8ee174cb693ae1598f8c5c10f51`.
+  Backup de HTML e vhost em `/var/backups/vitalismen-ec-panel-atendimento.hP0ZIRDG/`.
+  Para rollback, repor atomicamente `qr.html.before` no mesmo destino.
+- `tests/panel-chat-attention.test.mjs` passou com os bytes obtidos por HTTPS
+  e respostas de API simuladas. O teste cobre a conversa sem nome e produto,
+  a remoção das etiquetas, a leitura e a ordem das entradas comerciais.
+  `nginx -t` passou. O health confirmou uma sessão WhatsApp conectada e o
+  PM2 continuou no release `a857f8b2`.
+
+### Primeira resposta manual aos pré-cadastros México — 2026-12-06
+
+- A caixa de texto do atendimento México está disponível para um pré-cadastro
+  VSL já gravado, inclusive sem entrada no WhatsApp. **Preencher saudação**
+  insere um rascunho editável. O operador autenticado usa **Enviar** para
+  iniciar a conversa. O serviço confirma o destinatário no WhatsApp e usa
+  a mesma fila e registro de recibos das demais respostas manuais.
+- Runtime `/opt/vitalismen-mx-inbox/v26-prelead-reply/` e
+  `zzzzzzzz-prelead-reply-v26.conf`. HTML, CSS e JavaScript conferidos no
+  HTTPS público, com CSS e JavaScript na versão 21. O aparelho 8416 voltou
+  conectado. Passaram 40 testes MX e a simulação de primeira resposta
+  repetida com os arquivos públicos. A simulação usou API fictícia.
+- Backup em `/var/backups/vitalismen-mx-prelead-reply.KRgVzWlh/`. Para
+  rollback, repor os três arquivos do painel, arquivar o drop-in v26,
+  recarregar o systemd e reiniciar somente o serviço México.

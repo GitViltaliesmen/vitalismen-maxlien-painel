@@ -192,7 +192,10 @@ export const sendText = async (jid, text, quotedMsg = null, options = {}) => {
     if (finalText !== humanizedText) {
         console.warn(`[TEXT-GUARD] marcador tecnico removido antes do envio -> ${targetJid}`);
     }
-    if (await operatorNoAutoResendForTarget({ jid: targetJid, recipientDigits, sendMode: options.sendMode || '' })) {
+    if (await operatorNoAutoResendForTarget({
+        jid: targetJid, recipientDigits, sendMode: options.sendMode || '',
+        turkesteroneQaInboundMessageId: options.turkesteroneQaInboundMessageId
+    })) {
         console.log(`[LOG_SEND_BLOCKED] texto bloqueado por protecao manual anti-reenvio -> ${targetJid}`);
         return false;
     }

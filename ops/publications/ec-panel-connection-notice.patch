@@ -1,0 +1,13 @@
+--- a/qr.html
++++ b/qr.html
+@@ -10742,7 +10742,9 @@
+                 <div class="meta">Sessao: ${escapeHtml(linked.status || 'desconhecida')}</div>
+                 ${qrCode
+                     ? `<img class="connection-qr-image" src="${escapeHtml(qrCode)}" alt="QR para vincular WhatsApp Business"><div class="meta">Leia este QR em WhatsApp Business - Aparelhos conectados. Se expirar, clique Atualizar.</div>`
+-                    : '<div class="meta">Aguardando um QR novo da sessao. Clique Atualizar em alguns segundos.</div>'}
++                    : connected
++                        ? '<div class="meta">Sessão ativa para receber e responder mensagens.</div>'
++                        : '<div class="meta">Aguardando um QR novo da sessão. Clique Atualizar em alguns segundos.</div>'}
+             </article>`;
+             el('connectionsUpdatedAt').textContent = `atualizado ${new Date().toLocaleTimeString('pt-BR')}`;
+             setConnectionOpsPanel(sessions, connectionWorkloadBySession());

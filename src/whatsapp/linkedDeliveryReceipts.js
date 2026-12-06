@@ -25,11 +25,12 @@ export const verifiedLinkedReceiptContext = ({ socket, sessionId, providerMessag
 // The panel uses 1=accepted, 2=delivered, 3=read. Baileys uses
 // 2=server ack, 3=delivery ack, 4/5=read/played. Never store its raw value.
 const statusFromBaileys = (status) => ({
+    0: { ack: 0, deliveryStatus: 'failed', providerStatus: 'send_failed' },
     2: { ack: 1, deliveryStatus: 'sent', providerStatus: 'server_ack' },
     3: { ack: 2, deliveryStatus: 'delivered', providerStatus: 'delivery_ack' },
     4: { ack: 3, deliveryStatus: 'read', providerStatus: 'read' },
     5: { ack: 3, deliveryStatus: 'read', providerStatus: 'played' }
-})[Number(status)] || null;
+})[Number.isInteger(status) ? status : -1] || null;
 
 const receiptDate = (value) => {
     const seconds = Number(value);
@@ -65,15 +66,16 @@ export const applyLinkedDeliveryReceipt = async ({ key, update, receipt, socket,
 
     const filter = {
         provider: 'baileys', providerMessageId, isFromMe: true,
-        $or: [{ ack: { $exists: false } }, { ack: { $lt: status.ack } }]
+        $or: [{ ack: { $exists: false } }, { ack: { $lt: status.ack || 2 } }]
     };
+    if (status.ack === 1) filter.providerStatus = { $ne: 'send_failed' };
     if (context) filter.sessionId = context.linkedReceipt.sessionId;
     const at = receiptDate(hasRead ? receipt.readTimestamp : hasDelivery ? receipt.receiptTimestamp : null);
     const fields = {
         ack: status.ack,
         deliveryStatus: status.deliveryStatus,
         providerStatus: status.providerStatus,
-        sendError: ''
+        sendError: status.ack === 0 ? 'O WhatsApp informou falha para este envio.' : ''
     };
     if (status.ack >= 2) fields.deliveredAt = at;
     if (status.ack >= 3) fields.readAt = at;

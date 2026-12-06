@@ -1,0 +1,37 @@
+{
+  "freezeId": "ec-panel-triagem-v277-r7-approved-20261205",
+  "status": "operator_approved",
+  "date": "2026-12-05",
+  "timezone": "America/Sao_Paulo",
+  "scope": "Lista comercial, triagem e leitura do WhatsApp no painel Vitalismen EC",
+  "gitTag": "freeze-ec-painel-triagem-20261205",
+  "sourceFiles": [
+    "public/qr.html",
+    "tests/panel-chat-attention.test.mjs"
+  ],
+  "production": {
+    "url": "https://ec.maxlien.shop/qr.html?v=20261112-v206",
+    "revision": "v277-r7-fila-lidas",
+    "runtimeRelease": "20261205T015354Z_production-20261205-dd69fc8",
+    "html": "/var/www/vitalismen-panel-lidas-v277-r7/qr.html",
+    "htmlSha256": "8a1b9ec27375db60ebbb82a246044af523070e9e0876505105df985a9ddda29b",
+    "nginxConfig": "/etc/nginx/sites-enabled/ec.maxlien.shop.clean.conf",
+    "nginxConfigSha256": "83bcf997290bccdbba4fee4fc6299bddb2297cbfa818c6e33eee45b2f291879b",
+    "approvedSnapshot": "/var/backups/vitalismen-painel-freeze-20261205.6Q2EFX",
+    "previousRevisionBackup": "/var/backups/vitalismen-painel-lidas.QlzSxJ"
+  },
+  "approvedBehavior": {
+    "tudo": "Conversas comerciais, com as que ainda aguardam resposta no topo.",
+    "novos": "Conversas aguardando resposta mesmo após leitura. Histórico anterior ao status do pedido fica em Tudo. Uma nova entrada após o encerramento pode voltar a Novos.",
+    "pendentes": "Marcação manual, persistida no navegador e isolada por operador.",
+    "naoLidas": "Conversas comerciais com contador de não lidas positivo. Abrir a conversa ou usar Marcar como lidas atualiza a leitura.",
+    "lista": "Aquecimento e QA isolados. Grupos, broadcasts e LID sem telefone válido ficam fora da lista comercial. O conteúdo das mensagens aparece na conversa central."
+  },
+  "validation": {
+    "publicHtmlHashMatched": true,
+    "approvedSnapshotChecksumsPassed": true,
+    "publishedHtmlBrowserTestPassed": true,
+    "browserTestMode": "Chromium com respostas de API simuladas e bytes do HTTPS público",
+    "whatsappConnectedSessions": 1
+  }
+}

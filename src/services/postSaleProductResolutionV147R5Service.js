@@ -21,12 +21,13 @@ const identifiers = (row = {}, item = false) => [
 
 const keysFor = (values) => {
     // Aliases e IDs vêm do catálogo oficial; nenhum catálogo ou produto padrão novo.
-    const aliases = values.flatMap((value) => products.filter((product) => (
+    const identifiersPresent = values.filter((value) => normalized(value));
+    const aliases = identifiersPresent.flatMap((value) => products.filter((product) => (
         [product.key, product.name, product.dropiName, ...(product.dropiAliases || [])]
             .some((alias) => normalized(alias) === normalized(value))
         || (clean(value) && product.dropiUrl?.match(/product-details\/(\d+)\//)?.[1] === clean(value))
     )).map((product) => product.key));
-    return validateExplicitEcuadorProductSelection({ identifiers: [...values, ...aliases] }).detectedKeys;
+    return validateExplicitEcuadorProductSelection({ identifiers: [...identifiersPresent, ...aliases] }).detectedKeys;
 };
 
 export const samePostSaleOrderV147R5 = (shipment, order) => {

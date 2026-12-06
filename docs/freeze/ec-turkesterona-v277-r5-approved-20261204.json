@@ -1,0 +1,42 @@
+{
+  "approval": {
+    "operatorApproved": true,
+    "date": "2026-12-04",
+    "timezone": "America/Sao_Paulo",
+    "scope": "Captação Turkesterona EC no site Plusmen e primeira resposta com mídias pelo WhatsApp vinculado"
+  },
+  "production": {
+    "release": "20261204T172817Z_production-20261204-4463785",
+    "commit": "4463785990e54cb972b3d2256de27a17aed45408",
+    "tree": "d48a97690702b85717e384036bcc5b2ca40f070c",
+    "tag": "production-20261204-4463785",
+    "authoritySha256": "f25489aaa761896a7170ed304c113acdf52331b562a694721e982c578ae65b5e",
+    "qualificationReceipt": "/var/lib/vitalismen-deploy/ec-turkesterona-v277-r5/qualification-cutover-proof.json",
+    "backup": "/var/lib/vitalismen-deploy/ec-turkesterona-v277-r5/cutover-4463785",
+    "rollbackRelease": "20261204T130321Z_production-20261204-270bc25"
+  },
+  "page": {
+    "url": "https://plusmen.shop/turkesterona-ec/",
+    "formVersion": "20261204-form2",
+    "playerId": "vid-6b11b336ddd68e68476bef23",
+    "formStartsAtSeconds": 2220,
+    "publicMobileHtmlSha256Utf8": "59107613f19898d2711da92b6a50593dd524b88eb32cc6cf38cde56cfe10f7e6",
+    "publicFormScriptSha256Utf8": "5aa5ffadd58ef9d8a302a3d5f39868dbf313e4b21ceac6bfeff6239b35365237",
+    "texRegressionMobileHtmlSha256Utf8": "653c7e4b4d5db15fbed3cd5158ce7ff4010a50909c912fd26f7feee8e98e57aa",
+    "originBackup": "/var/backups/plusmen-turkesterona-form.U4Chtz"
+  },
+  "whatsappQa": {
+    "senderLastFour": "8637",
+    "businessLastFour": "2958",
+    "product": "turkesterone_ec",
+    "matchingInbound": 1,
+    "visitLinkedToQa": true,
+    "capturedFields": ["name", "city", "province"],
+    "outboundSequence": ["personalized_greeting_and_prices", "universal_audio", "general_testimonial", "product_photo"],
+    "distinctProviderReceipts": 4,
+    "confirmedOnQaDeviceByOperator": true,
+    "completedAt": "2026-12-04T18:18:10.013Z",
+    "ordersDuringTest": 0,
+    "visitMetaEventRecorded": false
+  }
+}

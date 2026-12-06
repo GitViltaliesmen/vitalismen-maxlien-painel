@@ -1286,20 +1286,25 @@
             flex: 0 0 auto;
             align-items: center;
             justify-content: center;
-            width: 16px;
-            height: 16px;
+            min-height: 17px;
+            padding: 1px 6px;
             border-radius: 999px;
-            background: #d97706;
-            color: #fff;
-            font-size: 11px;
-            font-weight: 900;
-            line-height: 1;
+            background: #fff1cf;
+            color: #754500;
+            font-size: 10px;
+            font-weight: 800;
+            line-height: 1.2;
         }
 
-        /* Mesmo sinal visual do WhatsApp: numero verde = mensagem real do
-           cliente ainda sem resposta. Laranja permanece apenas para VSL. */
         .chat-phone-attention.customer-message {
-            background: #25d366;
+            background: #d9fdd3;
+            color: #00634e;
+        }
+
+        .chat-phone-attention.manual-pending,
+        #manualPendingToggleBtn[aria-pressed="true"] {
+            background: #fff1cf;
+            color: #754500;
         }
 
         .chat-entry-line {
@@ -4122,7 +4127,7 @@
         }
 
         .mark-visible-read-btn {
-            display: none;
+            display: inline-flex;
             align-items: center;
             min-height: 26px;
             border: 1px solid #a7d7c9;
@@ -4134,10 +4139,6 @@
             font-weight: 900;
             line-height: 1;
             white-space: nowrap;
-        }
-
-        .mark-visible-read-btn.has-unread {
-            display: inline-flex;
         }
 
         .mark-visible-read-btn:hover:not(:disabled),
@@ -4258,6 +4259,39 @@
 
         .message-filter-tabs {
             padding-top: 4px;
+        }
+
+        .chat-filters {
+            margin: 0 10px 4px;
+        }
+
+        .chat-filters summary {
+            width: fit-content;
+            max-width: 100%;
+            padding: 3px 9px;
+            border-radius: 999px;
+            color: #3b4a54;
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .chat-filters.has-active-filter summary {
+            background: #d9fdd3;
+            color: #006c55;
+        }
+
+        .shell.module-all .chat-filters .tabs {
+            flex-wrap: wrap;
+        }
+
+        .message-filter-tabs button .tab-unread-count {
+            background: #087e52;
+        }
+
+        .chat-item.has-unanswered .chat-time {
+            color: #087e52;
+            font-weight: 800;
         }
 
         .contact-actions {
@@ -7690,8 +7724,10 @@
             <label class="country-switch main-country">País do atendimento
                 <select id="countryFilter">
                     <option value="EC" selected>Equador</option>
+                    <option value="MX">México</option>
                 </select>
             </label>
+            <script src="/mx-inbox/country-switch.js" defer></script>
             <div class="top-actions">
                 <span id="operatorBadge" class="badge">sem login</span>
                 <span id="waBadge" class="badge">...</span>
@@ -7778,27 +7814,31 @@
                                 <span>conversas</span>
                                 <em id="chatUnreadCounterValue">0</em>
                             </span>
-                            <button id="markVisibleReadBtn" class="mark-visible-read-btn" type="button" title="Marca como lidas as mensagens antigas visiveis, sem apagar conversas">✓ Marcar lidas</button>
+                            <button id="markVisibleReadBtn" class="mark-visible-read-btn" type="button" title="Marcar as mensagens não lidas das conversas comerciais como lidas">✓ Marcar como lidas</button>
                         </div>
                     </div>
                     <img id="qrcode" class="qr-image" src="" alt="QR Code WhatsApp">
                     <div id="qrHelp" class="meta hidden">Use Aparelhos conectados no celular para ler o QR.</div>
                 </div>
 
-                <div class="tabs operational-bucket-tabs" aria-label="Filas operacionais">
-                    <button class="active" data-operational-bucket="attendance" type="button">ATENDIMENTO <span id="bucketAttendanceCount" class="bucket-count">0</span></button>
-                    <button id="bucketEngagementBtn" data-operational-bucket="engagement" type="button">AQUECIMENTO <span id="bucketEngagementCount" class="bucket-count">0</span><span id="bucketEngagementUnreadCount" class="bucket-unread-count" aria-label="Conversas não lidas no aquecimento">0</span></button>
-                    <button data-operational-bucket="orders" type="button">PEDIDOS <span id="bucketOrdersCount" class="bucket-count">0</span></button>
-                    <button data-operational-bucket="review" type="button">REVISAR <span id="bucketReviewCount" class="bucket-count">0</span></button>
+                <div class="tabs message-filter-tabs" aria-label="Visão das conversas">
+                    <button class="active" data-chat-filter="all" type="button" aria-pressed="true">Tudo</button>
+                    <button id="newMessagesFilterBtn" data-chat-filter="unread" type="button" aria-pressed="false">Não lidas <span id="chatUnreadTabCount" class="tab-unread-count">0</span></button>
                 </div>
-                <div class="tabs message-filter-tabs">
-                    <button class="active" data-chat-filter="all" type="button">Tudo</button>
-                    <button id="newMessagesFilterBtn" data-chat-filter="unread" type="button" title="Mostra mensagens novas de todas as filas comerciais, sem incluir AQUECIMENTO">Novas <span id="chatUnreadTabCount" class="tab-unread-count">0</span></button>
-                    <button id="readMessagesFilterBtn" type="button" title="Marcar todas as mensagens atuais como lidas e limpar Novas">Lidas</button>
-                    <button data-chat-filter="favorites" type="button">Favoritas</button>
-                    <button data-chat-filter="groups" type="button">Grupos</button>
-                    <button data-chat-filter="labels" type="button">Etiquetas</button>
-                </div>
+                <details id="chatFilters" class="chat-filters">
+                    <summary><span id="chatFiltersLabel">Filtros</span></summary>
+                    <div class="tabs operational-bucket-tabs" aria-label="Filas operacionais">
+                        <button data-operational-bucket="attendance" type="button">ATENDIMENTO <span id="bucketAttendanceCount" class="bucket-count">0</span></button>
+                        <button id="bucketEngagementBtn" data-operational-bucket="engagement" type="button">AQUECIMENTO <span id="bucketEngagementCount" class="bucket-count">0</span><span id="bucketEngagementUnreadCount" class="bucket-unread-count" aria-label="Conversas não lidas no aquecimento">0</span></button>
+                        <button data-operational-bucket="orders" type="button">PEDIDOS <span id="bucketOrdersCount" class="bucket-count">0</span></button>
+                    </div>
+                    <div class="tabs secondary-chat-filters" aria-label="Outros filtros e ações">
+                        <button id="newContactsFilterBtn" data-chat-filter="new" type="button" aria-pressed="false" title="Conversas que ainda precisam de resposta, mesmo depois da leitura">Novos <span id="chatNewTabCount" class="tab-unread-count">0</span></button>
+                        <button id="pendingMessagesFilterBtn" data-chat-filter="pending" type="button" aria-pressed="false" title="Conversas que você marcou como pendentes neste navegador">Pendentes <span id="chatPendingTabCount" class="tab-unread-count">0</span></button>
+                        <button data-chat-filter="tests" type="button" title="Contato permanente de teste; separado dos clientes reais">Testes</button>
+                        <button data-chat-filter="labels" type="button">Etiquetas</button>
+                    </div>
+                </details>
                 <div class="care-summary">
                     <div class="care-metric">
                         <strong id="careMetricEntered">0</strong>
@@ -7835,8 +7875,8 @@
                             <option value="attendance">Atendimento</option>
                             <option value="engagement">Aquecimento</option>
                             <option value="orders">Pedidos</option>
-                            <option value="review">Revisar</option>
                         </select>
+                        <button id="manualPendingToggleBtn" type="button" aria-pressed="false" disabled>Marcar pendente</button>
                         <select id="chatActionSelect" class="action-select" disabled>
                             <option value="">Marcar ação feita</option>
                             <option value="atendimento_iniciado">Atendimento iniciado</option>
@@ -7850,7 +7890,6 @@
                             <option value="enviado_dropi">Enviado Dropi</option>
                             <option value="guia_enviada">Guia enviada</option>
                             <option value="resolvido">Resolvido</option>
-                            <option value="revisar">Revisar</option>
                         </select>
                         <button id="commandStatusBtn" class="command-status-button panel-pulse-bot" type="button" disabled>BOT ONLINE</button>
                         <button id="claimBtn" class="primary" type="button" disabled>Assumir</button>
@@ -7963,7 +8002,7 @@
                         <summary>
                             <span>Funil rapido</span>
                             <strong id="salesQuickFunnelTitle">Selecione um cliente Tex Ultra EC</strong>
-                            <em>revisar</em>
+                            <em>Sem produto</em>
                         </summary>
                         <div class="sales-quick-funnel-menu" aria-label="Atalhos manuais do Tex Ultra Ecuador" tabindex="0" title="Role horizontalmente para ver todos os atalhos">
                             <figure class="sales-quick-funnel-product">
@@ -8340,16 +8379,18 @@
                         <div class="customer-form-title">Detalhes do pedido</div>
                         <label>Produto desta negociacao
                             <select id="customerProductInput">
-                                <option value="">Não definido / revisar</option>
+                                <option value="">Produto não definido</option>
                                 <option value="tex_ultra_ec">Tex Ultra Ecuador</option>
                                 <option value="nitrix_ec">Nitrix Oxide Ecuador</option>
                                 <option value="vit_power_ec">Vit Power Ecuador</option>
+                                <option value="turkesterone_ec">Turkesterone Ecuador</option>
                             </select>
                         </label>
                         <div class="customer-product-quick-grid" aria-label="Trocar produto desta negociacao">
                             <button class="customer-product-quick" data-customer-product-key="tex_ultra_ec" type="button" disabled>Tex Ultra</button>
                             <button class="customer-product-quick" data-customer-product-key="nitrix_ec" type="button" disabled>Nitrix Oxide</button>
                             <button class="customer-product-quick" data-customer-product-key="vit_power_ec" type="button" disabled>Vit Power</button>
+                            <button class="customer-product-quick" data-customer-product-key="turkesterone_ec" type="button" disabled>Turkesterone</button>
                         </div>
                         <div id="customerProductOriginHint" class="customer-product-origin-hint">A VSL define o produto de origem. Troque aqui somente se a negociacao atual for de outro produto.</div>
                         <div class="form-grid three">
@@ -8851,14 +8892,6 @@
                         </div>
                         <button type="button" data-command-code="#RESOLVIDO">Usar</button>
                     </div>
-                    <div class="command-code-item">
-                        <div class="command-code-command">#REVISAR</div>
-                        <div class="command-code-text">
-                            <strong>Revisar</strong>
-                            <span>Marca o cliente para revisão posterior da equipe.</span>
-                        </div>
-                        <button type="button" data-command-code="#REVISAR">Usar</button>
-                    </div>
                 </div>
                 <div class="meta">Todos estes códigos são internos do painel. Eles registram ação, pausam/liberam bot ou catalogam aquecimento sem enviar o texto ao cliente.</div>
             </div>
@@ -8947,7 +8980,7 @@
             selectedChat: null,
             customerProfile: null,
             chatFilter: 'all',
-            conversationBucketFilter: 'attendance',
+            conversationBucketFilter: '',
             activeModule: 'all',
             dashboardMetrics: null,
             chatSignature: '',
@@ -9399,14 +9432,14 @@
             const isNitrix = productKey.includes('nitrix') || productKey === 'nx_ec';
             const isTexUltra = productKey.includes('tex_ultra') || productKey.includes('tex ultra');
             if (cameFromVsl) {
+                const originProduct = String(chat.vslProductKey || draft.vslProductKey || '').toLowerCase();
+                const name = originProduct === 'turkesterone_ec' ? 'Turkesterona'
+                    : isTexUltra ? 'Tex Ultra' : isNitrix ? 'Nitrix'
+                    : productKey.includes('vit_power') ? 'Vit Power' : '';
                 return {
-                    badge: isTexUltra ? 'VSL · Tex Ultra' : isNitrix ? 'VSL · Nitrix' : productKey.includes('vit_power') ? 'VSL · Vit Power' : 'VSL · revisar',
+                    badge: name ? `VSL · ${name}` : 'VSL',
                     className: 'vsl',
-                    title: isTexUltra
-                        ? 'Entrada registrada pela VSL Tex Ultra EC'
-                        : isNitrix
-                        ? 'Entrada registrada pela VSL Nitrix EC'
-                        : 'Entrada registrada pela VSL Vit Power EC'
+                    title: name ? `Entrada registrada pela VSL ${name} EC` : 'Entrada registrada pela VSL'
                 };
             }
             const entry = chatEntryInfo(chat);
@@ -9791,6 +9824,7 @@
         };
 
         const setAuth = (token) => {
+            if (state.token !== (token || '')) chatReadMarkers.clear();
             state.token = token || '';
             if (state.token) {
                 localStorage.setItem(tokenKey, state.token);
@@ -10763,7 +10797,13 @@
         ];
         const customerPricePresetsByCountry = {
             EC: customerPricePresetsEc,
-            EC_TEX_ULTRA: customerPricePresetsEc
+            EC_TEX_ULTRA: customerPricePresetsEc,
+            EC_TURKESTERONE: [
+                ['1', '35.99', 'USD 35.99', '1 frasco'],
+                ['2', '70.00', 'USD 70.00', '2 frascos'],
+                ['3', '80.99', 'USD 80.99', '3 frascos'],
+                ['6', '147.99', 'USD 147.99', '6 frascos']
+            ]
         };
         const setSelectOptions = (select, options = []) => {
             if (!select) return;
@@ -10798,7 +10838,11 @@
             if (el('customerTotalLabel')) el('customerTotalLabel').textContent = 'Valor USD';
             if (el('customerTotalInput')) el('customerTotalInput').placeholder = '39.99';
             const productKey = String(el('customerProductInput')?.value || '').toLowerCase();
-            const presets = customerPricePresetsByCountry[productKey === 'tex_ultra_ec' ? 'EC_TEX_ULTRA' : 'EC'];
+            const presets = customerPricePresetsByCountry[
+                productKey === 'tex_ultra_ec' ? 'EC_TEX_ULTRA'
+                    : productKey === 'turkesterone_ec' ? 'EC_TURKESTERONE'
+                        : 'EC'
+            ];
             document.querySelectorAll('[data-price-preset]').forEach((button, index) => {
                 const preset = presets[index];
                 button.hidden = !preset;
@@ -10867,8 +10911,13 @@
             return /^user[_-]?\d{11,}$/i.test(raw) || /^chat[_-]?\d{11,}$/i.test(raw);
         };
         const chatDisplayName = (chat = {}) => {
-            const name = String(chat.name || chat.customerDraft?.name || chat.profileName || '').trim();
-            if (name && !looksLikeInternalNameId(name)) return compact(name, 'Cliente');
+            const operatorNames = [chat.human?.assignedName, state.user?.name, state.user?.email]
+                .map((label) => String(label || '').trim().toLowerCase()).filter(Boolean);
+            const name = [chat.officialOrderName, chat.name, chat.customerDraft?.name, chat.profileName]
+                .map((label) => String(label || '').trim())
+                .find((label) => label && !looksLikeInternalNameId(label)
+                    && (chat.lastMessage?.isFromMe !== true || !operatorNames.includes(label.toLowerCase())));
+            if (name) return compact(name, 'Cliente');
             const phone = String(chat.phone || chat.id || '').trim();
             return compact(phone || name, 'Cliente');
         };
@@ -11291,24 +11340,22 @@
                 return chatDigits === digits || chatDigits.endsWith(tail) || digits.endsWith(chatDigits.slice(-9));
             }) || null;
         };
-        const setPanelMessageFilter = (filter = 'all') => {
-            const next = window.VitalismenGlobalNewMessagesV44?.messageFilterState?.({
-                filter,
-                conversationBucketFilter: state.conversationBucketFilter
-            }) ?? {
-                chatFilter: filter,
-                conversationBucketFilter: filter === 'unread'
-                    ? ''
-                    : (state.conversationBucketFilter || 'attendance')
-            };
-            state.chatFilter = next.chatFilter;
-            state.conversationBucketFilter = next.conversationBucketFilter;
-            document.querySelectorAll('[data-chat-filter]').forEach((button) => {
-                button.classList.toggle('active', button.dataset.chatFilter === state.chatFilter);
+        const setPanelMessageFilter = (filter = 'all', bucket = '') => {
+            state.chatFilter = filter;
+            state.conversationBucketFilter = bucket;
+            const filterButtons = [...document.querySelectorAll('[data-chat-filter], [data-operational-bucket]')];
+            const activeButton = filterButtons.find((button) => bucket
+                ? button.dataset.operationalBucket === bucket : button.dataset.chatFilter === filter);
+            filterButtons.forEach((button) => {
+                button.classList.toggle('active', button === activeButton);
+                button.setAttribute('aria-pressed', String(button === activeButton));
             });
-            document.querySelectorAll('[data-operational-bucket]').forEach((button) => {
-                button.classList.toggle('active', button.dataset.operationalBucket === state.conversationBucketFilter);
-            });
+            const extraFilter = Boolean(activeButton?.closest('#chatFilters'));
+            el('chatFilters').classList.toggle('has-active-filter', extraFilter);
+            el('chatFiltersLabel').textContent = extraFilter
+                ? `Filtros · ${activeButton.firstChild.textContent.trim()}`
+                : 'Filtros';
+            el('chatFilters').open = false;
         };
         const setChatFilterAll = () => setPanelMessageFilter('all');
         const findChatByAlertTarget = ({ phone = '', chatId = '', orderId = '' } = {}) => {
@@ -11693,8 +11740,9 @@
             nitrix_ec: 'Nitrix EC',
             vit_power_ec: 'Vit Power EC',
             tex_ultra_ec: 'Tex Ultra EC',
+            turkesterone_ec: 'Turkesterone EC',
             fallback: 'Geral'
-        }[agent] || 'Não definido / revisar');
+        }[agent] || 'Produto não definido');
 
         const EC_PRODUCT_CATALOG = {
             nitrix_ec: {
@@ -11711,18 +11759,24 @@
                 key: 'tex_ultra_ec',
                 name: 'Tex Ultra Ecuador',
                 media: '/media/sales/ec/tex_ultra.png'
+            },
+            turkesterone_ec: {
+                key: 'turkesterone_ec',
+                name: 'Turkesterone Ecuador',
+                media: '/media/sales/ec/turkesterone.png'
             }
         };
         const normalizeCustomerProductKey = (value = '', fallback = '') => {
             const raw = String(value || '').trim().toLowerCase();
             if (raw === 'tex_ultra_ec' || /tex[\s_-]*ultra|texultra/.test(raw)) return 'tex_ultra_ec';
+            if (raw === 'turkesterone_ec' || /turkesterone|turkesterona/.test(raw)) return 'turkesterone_ec';
             if (raw === 'vit_power_ec' || /vit[\s_-]*power/.test(raw)) return 'vit_power_ec';
             if (raw === 'nitrix_ec' || raw === 'nx_ec' || /nitrix|nitric|oxido\s+nitric|nitrico|oxide/.test(raw)) return 'nitrix_ec';
             return EC_PRODUCT_CATALOG[fallback] ? fallback : '';
         };
         const productInfoForKey = (key = '') => EC_PRODUCT_CATALOG[normalizeCustomerProductKey(key)] || {
             key: '',
-            name: 'Não definido / revisar',
+            name: 'Produto não definido',
             media: ''
         };
         const productKeyFromChat = (chat = state.selectedChat || {}) => normalizeCustomerProductKey(
@@ -11763,9 +11817,11 @@
             if (tags.includes('TEX_ULTRA_EC')) return 'tex_ultra_ec';
             if (tags.includes('NITRIX_EC')) return 'nitrix_ec';
             if (tags.includes('VIT_POWER_EC')) return 'vit_power_ec';
+            if (tags.includes('TURKESTERONE_EC')) return 'turkesterone_ec';
             const path = String(chat.vslPath || '').trim().toLowerCase();
             if (path.startsWith('/n')) return 'tex_ultra_ec';
             if (path.startsWith('/m')) return 'vit_power_ec';
+            if (path.startsWith('/turkesterona-ec')) return 'turkesterone_ec';
             return '';
         };
         const renderCustomerProductSelection = (chat = state.selectedChat) => {
@@ -12036,6 +12092,10 @@
             const search = String(options.search || '').trim();
             return dedupeChatsForPanel(panelChatsIncludingRemoteSearch()).filter((chat) => {
                 if (isUncontactableVslPrelead(chat)) return false;
+                if (isBrazilAllowedTestRecord(chat) && options.includeTests !== true) return false;
+                const chatId = String(chat.id || '');
+                if (chat.isGroup || /@(?:g\.us|broadcast)$/i.test(chatId)) return false;
+                if (/@lid$/i.test(chatId) && !/^(?:593[2-79]\d{8}|5515998038637)$/.test(digitsOnlyText(chat.phone))) return false;
                 const chatPhone = digitsOnlyText(chat.phone || chat.id || '');
                 const matchesSearch = chatMatchesSearch(chat, search);
                 if (ownZapiPhone && chatPhone && (chatPhone === ownZapiPhone || chatPhone.endsWith(ownZapiPhone) || ownZapiPhone.endsWith(chatPhone)) && !matchesSearch) return false;
@@ -12050,32 +12110,35 @@
 
         const chatConversationBucket = (chat = {}) => {
             const resolved = window.VitalismenEngagementPanelV42?.resolveConversationBucket?.(chat);
-            if (resolved) return resolved;
-            const stored = String(chat.conversationBucket?.value || '').trim().toLowerCase();
-            if (['attendance', 'engagement', 'orders', 'review'].includes(stored)) return stored;
+            const stored = resolved || String(chat.conversationBucket?.value || '').trim().toLowerCase();
+            if (stored === 'review') return 'attendance';
+            if (['attendance', 'engagement', 'orders'].includes(stored)) return stored;
             const orderStatus = String(chat.orderStatus || chat.customerDraft?.status || '').trim().toLowerCase();
             if (chat.orderId && !['delivered', 'cancelled', 'returned', 'entregue', 'entregado', 'cancelado', 'devolvido', 'devuelto'].includes(orderStatus)) return 'orders';
             const tags = chatTags(chat).map((tag) => String(tag || '').toLowerCase());
-            if (tags.includes('warmup:risk') || tags.includes('conversation:review')) return 'review';
+            if (tags.includes('warmup:risk') || tags.includes('conversation:review')) return 'attendance';
             if (tags.includes('warmup:allowed') || tags.includes('conversation:engagement')) return 'engagement';
             if (tags.includes('conversation:orders')) return 'orders';
             return 'attendance';
         };
 
-        const isNewMessagesChatForPanel = (chat = {}) => {
-            const commercialNew = window.VitalismenEngagementPriorityV43?.isNewMessagesChat?.(chat, {
-                resolveConversationBucket: chatConversationBucket,
-                isVslAwaitingHuman
-            }) ?? (
-                chatConversationBucket(chat) !== 'engagement'
-                && (Number(chat.unreadCount || 0) > 0 || isVslAwaitingHuman(chat))
-            );
-            const manualNewPending = window.VitalismenPanelNewDropiPersistenceV142?.isManualNewContactPending?.(chat) === true;
-            return chatConversationBucket(chat) !== 'engagement' && (commercialNew || manualNewPending);
+        const chatReadMarkers = new Map();
+        const chatLastInboundAt = (chat = {}) => {
+            const message = chat.lastMessage || {};
+            const receivedAt = message.isFromMe === false && message.type !== 'system'
+                ? parsePanelDateMs(message.timestamp) : 0;
+            return Math.max(parsePanelDateMs(chat.lastInboundAt), parsePanelDateMs(chat.firstInboundAt), receivedAt);
         };
+        const chatInboxActivityAt = (chat) => chatLastInboundAt(chat) || parsePanelDateMs(chatEntryAtRaw(chat));
+        const chatInboxUnreadCount = (chat) => {
+            const read = chatReadMarkers.get(chatDedupeKey(chat));
+            return read && chatLastInboundAt(chat) <= read.through ? 0 : Math.max(0, Number(chat.unreadCount || 0));
+        };
+        const isNewMessagesChatForPanel = (chat = {}) => !isBrazilAllowedTestRecord(chat)
+            && chatConversationBucket(chat) !== 'engagement' && chatInboxUnreadCount(chat) > 0;
 
         const renderConversationBucketCounts = (chats = []) => {
-            const counts = { attendance: 0, engagement: 0, orders: 0, review: 0 };
+            const counts = { attendance: 0, engagement: 0, orders: 0 };
             (chats || []).forEach((chat) => {
                 const bucket = chatConversationBucket(chat);
                 if (Object.prototype.hasOwnProperty.call(counts, bucket)) counts[bucket] += 1;
@@ -12083,7 +12146,6 @@
             if (el('bucketAttendanceCount')) el('bucketAttendanceCount').textContent = String(counts.attendance);
             if (el('bucketEngagementCount')) el('bucketEngagementCount').textContent = String(counts.engagement);
             if (el('bucketOrdersCount')) el('bucketOrdersCount').textContent = String(counts.orders);
-            if (el('bucketReviewCount')) el('bucketReviewCount').textContent = String(counts.review);
             const unreadCounts = window.VitalismenEngagementPriorityV43?.bucketUnreadCounts?.(
                 chats,
                 chatConversationBucket
@@ -12137,27 +12199,24 @@
             el('careMetricHuman')?.closest('.care-metric')?.setAttribute('title', `${salesCount} venda(s): confirmado, enviado, entregue, recompra ou finalizado`);
             el('careMetricClosed')?.closest('.care-metric')?.setAttribute('title', `${lostCount} desistente(s): comprar depois, cancelado ou devolvido`);
             el('careMetricReview')?.closest('.care-metric')?.setAttribute('title', `Conversao atual: ${salesCount}/${visibleChats.length || 0}`);
-            const unreadTotal = visibleChats.reduce((total, chat) => total + Math.max(0, Number(chat.unreadCount || 0)), 0);
+            const unreadTotal = visibleChats.reduce((total, chat) => total + chatInboxUnreadCount(chat), 0);
             const commercialNewChats = visibleChats.filter(isNewMessagesChatForPanel);
-            const unreadChats = commercialNewChats.filter((chat) => Number(chat.unreadCount || 0) > 0).length;
-            const vslWaitingChats = commercialNewChats.filter(isVslAwaitingHuman).length;
-            const newUnreadChats = commercialNewChats.length;
+            const unreadChats = commercialNewChats.length;
+            const newChats = visibleChats.filter((chat) => unansweredChatTime(chat) > 0).length;
+            const pendingChats = visibleChats.filter(isManuallyPendingChat).length;
+            el('chatNewTabCount').textContent = newChats > 99 ? '99+' : String(newChats);
+            el('newContactsFilterBtn').classList.toggle('has-unread', newChats > 0);
+            el('chatPendingTabCount').textContent = pendingChats > 99 ? '99+' : String(pendingChats);
+            el('pendingMessagesFilterBtn').classList.toggle('has-unread', pendingChats > 0);
             if (el('chatTotalCounterValue')) el('chatTotalCounterValue').textContent = String(visibleChats.length);
             if (el('chatUnreadCounterValue')) el('chatUnreadCounterValue').textContent = unreadTotal > 99 ? '99+' : String(unreadTotal);
             el('chatTotalCounter')?.classList.toggle('has-unread', unreadTotal > 0);
             el('chatTotalCounter')?.setAttribute('title', `${visibleChats.length} conversa${visibleChats.length === 1 ? '' : 's'} visiveis${unreadTotal ? ` | ${unreadTotal} nao lida${unreadTotal === 1 ? '' : 's'}` : ''}`);
-            el('markVisibleReadBtn')?.classList.toggle('has-unread', unreadChats > 0);
-            el('markVisibleReadBtn')?.setAttribute('title', unreadChats > 0
-                ? `Marcar como lidas ${unreadTotal} mensagen${unreadTotal === 1 ? 'm' : 's'} antiga${unreadTotal === 1 ? '' : 's'} em ${unreadChats} conversa${unreadChats === 1 ? '' : 's'}, sem apagar o historico`
-                : 'Nao ha mensagens antigas para marcar como lidas');
-            if (el('chatUnreadTabCount')) el('chatUnreadTabCount').textContent = newUnreadChats > 99 ? '99+' : String(newUnreadChats);
-            el('newMessagesFilterBtn')?.classList.toggle('has-unread', newUnreadChats > 0);
-            el('newMessagesFilterBtn')?.setAttribute('title', newUnreadChats
-                ? `${newUnreadChats} conversa${newUnreadChats === 1 ? '' : 's'} nova${newUnreadChats === 1 ? '' : 's'} (${unreadChats} com mensagem nao lida e ${vslWaitingChats} entrada${vslWaitingChats === 1 ? '' : 's'} da VSL aguardando atendimento)`
-                : 'Nenhuma mensagem nova');
-            el('readMessagesFilterBtn')?.setAttribute('title', unreadChats > 0
-                ? `Marcar ${unreadTotal} mensagen${unreadTotal === 1 ? 'm' : 's'} como lida${unreadTotal === 1 ? '' : 's'} e limpar Novas`
-                : 'Nenhuma mensagem nova para marcar como lida');
+            el('markVisibleReadBtn').title = unreadChats
+                ? `Marcar como lidas ${unreadTotal} mensagens em ${unreadChats} conversas comerciais`
+                : 'Nenhuma mensagem comercial não lida';
+            el('chatUnreadTabCount').textContent = unreadChats > 99 ? '99+' : String(unreadChats);
+            el('newMessagesFilterBtn').classList.toggle('has-unread', unreadChats > 0);
         };
 
         const renderDashboardMetrics = () => {
@@ -12221,7 +12280,6 @@
             || statusFromChatTags(chat)
             || (chat.human?.mode === 'manual' ? 'atendendo' : 'novo')
         );
-        const isFavoriteChat = (chat) => chatTags(chat).some((tag) => /favorit|favorite|star/i.test(String(tag)));
         const shipmentPanelStatusLabel = (chat) => {
             const shipment = chat?.shipment || {};
             const status = String(shipment.status || '').toUpperCase();
@@ -12279,7 +12337,9 @@
             const fallback = visibleShipmentNoticeLabel(chat);
             return fallback ? [fallback] : [];
         };
-        const hasVisibleLabels = (chat) => chatTags(chat).length > 0 || visibleShipmentNoticeLabels(chat).length > 0;
+        const retiredChatReviewTags = new Set(['product_review_required', 'conversation:review', 'manual:revisar']);
+        const visibleChatTags = (chat) => chatTags(chat).filter((tag) => !retiredChatReviewTags.has(String(tag).trim().toLowerCase()));
+        const hasVisibleLabels = (chat) => visibleChatTags(chat).length > 0 || visibleShipmentNoticeLabels(chat).length > 0;
         const tagLabel = (tag = '') => {
             const value = String(tag || '');
             const labels = {
@@ -12299,7 +12359,6 @@
                 'manual:enviado_dropi': 'Enviado Dropi',
                 'manual:guia_enviada': 'Guia enviada',
                 'manual:resolvido': 'Resolvido',
-                'manual:revisar': 'Revisar',
                 'manual:aquecimento_liberado': 'AQUECE',
                 'manual:aquecimento_vip': 'AQUECE VIP',
                 'manual:aquecimento_removido': 'NAO AQUECE',
@@ -12314,7 +12373,7 @@
             return labels[value] || value.replace(/^manual:/, '').replace(/^auto:/, '').replace(/_/g, ' ');
         };
         const renderChatLabels = (chat) => {
-            const orderedTags = chatTags(chat).sort((a, b) => {
+            const orderedTags = visibleChatTags(chat).sort((a, b) => {
                 const aWarmup = String(a || '').startsWith('warmup:') || String(a || '').includes('aquecimento');
                 const bWarmup = String(b || '').startsWith('warmup:') || String(b || '').includes('aquecimento');
                 return Number(bWarmup) - Number(aWarmup);
@@ -12372,9 +12431,66 @@
             `).join('') || '<div class="empty">Nenhum atendimento humano agora.</div>';
         };
 
+        const manualPendingStoragePrefix = 'vitalismen-ec-manual-pending:';
+        const manualPendingKey = (chat = {}) => {
+            const operator = state.user?.id || state.user?._id;
+            const phone = digitsOnlyText(chat.phone);
+            if (!operator || !/^593[2-79]\d{8}$/.test(phone) || chat.isGroup
+                || chatConversationBucket(chat) === 'engagement') return '';
+            return `${manualPendingStoragePrefix}${operator}:${phone}`;
+        };
+
+        const isManuallyPendingChat = (chat) => {
+            const key = manualPendingKey(chat);
+            return Boolean(key && localStorage.getItem(key) === '1');
+        };
+
+        const renderManualPendingToggle = (chat) => {
+            const button = el('manualPendingToggleBtn');
+            const available = Boolean(manualPendingKey(chat || {}));
+            const pending = available && isManuallyPendingChat(chat);
+            button.disabled = !available;
+            button.setAttribute('aria-pressed', String(pending));
+            button.textContent = pending ? 'Tirar de pendentes' : 'Marcar pendente';
+        };
+
+        const attendedOrderStatuses = new Set(['confirmado', 'pedido_enviado', 'entregue', 'devolvido', 'cancelado']);
+
+        // Ler a conversa pode zerar os contadores da API. Novos continua
+        // mostrando a entrada até existir uma resposta posterior do WhatsApp.
+        const unansweredChatTime = (chat = {}) => {
+            if (isBrazilAllowedTestRecord(chat) || chatConversationBucket(chat) === 'engagement') return 0;
+            const message = chat.lastMessage || {};
+            const latestReceivedMessageAt = message.isFromMe === false && message.type !== 'system'
+                ? parsePanelDateMs(message.timestamp) : 0;
+            const firstInboundAt = parsePanelDateMs(chat.firstInboundAt);
+            const inbound = Math.max(parsePanelDateMs(chat.lastInboundAt), firstInboundAt, latestReceivedMessageAt);
+            const status = authoritativePanelStatusForChat(chat);
+            if (attendedOrderStatuses.has(status)) {
+                const operational = chat.operationalStatus || {};
+                const draft = chat.customerDraft || {};
+                const statusAt = normalizePanelStatus(operational.key) === status
+                    ? parsePanelDateMs(operational.updatedAt) : 0;
+                const draftStatusAt = normalizePanelStatus(draft.status) === status
+                    ? parsePanelDateMs(draft.updatedAt) : 0;
+                const attendedAt = statusAt || draftStatusAt;
+                // Sem data histórica de fechamento, só uma mensagem posterior
+                // observável separa a reentrada da primeira entrada antiga.
+                if (attendedAt ? inbound <= attendedAt : latestReceivedMessageAt <= firstInboundAt) return 0;
+            }
+            const outbound = Math.max(parsePanelDateMs(chat.lastOutboundAt),
+                message.isFromMe === true && message.type !== 'system' ? parsePanelDateMs(message.timestamp) : 0);
+            if (inbound) return inbound > outbound ? inbound : 0;
+            if (Number(chat.unansweredCount || 0) > 0) return chatTimestampValue(chat);
+            return isVslAwaitingHuman(chat) ? parsePanelDateMs(chatEntryAtRaw(chat)) : 0;
+        };
+
         const renderChats = () => {
             const search = el('chatSearch').value.trim().toLowerCase();
             const searchActive = window.VitalismenChatSearchV41?.isSearchActive(search) ?? Boolean(search);
+            const showAllCommercial = !searchActive && state.chatFilter === 'all' && !state.conversationBucketFilter;
+            const showPending = state.chatFilter === 'pending';
+            const showInbox = state.chatFilter === 'unread' || (state.chatFilter === 'all' && !state.conversationBucketFilter);
             const applyOperationalBucketFilter = window.VitalismenGlobalNewMessagesV44?.shouldApplyOperationalBucketFilter?.({
                 searchActive,
                 chatFilter: state.chatFilter,
@@ -12384,7 +12500,13 @@
                 && state.chatFilter !== 'unread'
                 && Boolean(state.conversationBucketFilter)
             );
-            const filtered = visibleOperationalChats({ search }).filter((chat) => {
+            const filtered = visibleOperationalChats({ search, includeTests: true }).filter((chat) => {
+                const qa = isBrazilAllowedTestRecord(chat);
+                if (state.chatFilter === 'tests') return qa && chatMatchesSearch(chat, search);
+                if (qa) return searchActive && state.chatFilter !== 'unread' && !showPending && chatMatchesSearch(chat, search);
+                if (showPending) return isManuallyPendingChat(chat) && chatMatchesSearch(chat, search);
+                if (state.chatFilter === 'new') return unansweredChatTime(chat) > 0 && chatMatchesSearch(chat, search);
+                if (showAllCommercial) return chatConversationBucket(chat) !== 'engagement' && chatMatchesSearch(chat, search);
                 const warmupIsolationDecision = searchActive
                     ? undefined
                     : window.VitalismenPanelWarmupIsolationV118?.isChatVisibleInOperationalView?.({
@@ -12401,11 +12523,15 @@
                     && chatConversationBucket(chat) !== 'engagement') return false;
                 if (warmupIsolationDecision === undefined && applyOperationalBucketFilter && chatConversationBucket(chat) !== state.conversationBucketFilter) return false;
                 if (state.chatFilter === 'unread' && !isNewMessagesChatForPanel(chat)) return false;
-                if (!searchActive && state.chatFilter === 'favorites' && !isFavoriteChat(chat)) return false;
-                if (!searchActive && state.chatFilter === 'groups' && !chat.isGroup) return false;
                 if (!searchActive && state.chatFilter === 'labels' && !hasVisibleLabels(chat)) return false;
                 return chatMatchesSearch(chat, search);
             }).sort((left, right) => {
+                if (showInbox) {
+                    const unreadDifference = Number(chatInboxUnreadCount(right) > 0) - Number(chatInboxUnreadCount(left) > 0);
+                    return unreadDifference || chatInboxActivityAt(right) - chatInboxActivityAt(left);
+                }
+                const pendingDifference = unansweredChatTime(right) - unansweredChatTime(left);
+                if (pendingDifference) return pendingDifference;
                 const activityDifference = chatTimestampValue(right) - chatTimestampValue(left);
                 if (activityDifference) return activityDifference;
                 const unansweredDifference = Number(Number(right.unansweredCount || 0) > 0) - Number(Number(left.unansweredCount || 0) > 0);
@@ -12438,30 +12564,30 @@
                 const bucketInfo = {
                     attendance: { label: 'ATENDIMENTO', className: 'orange' },
                     engagement: { label: 'AQUECIMENTO', className: 'green' },
-                    orders: { label: 'PEDIDOS', className: 'orange' },
-                    review: { label: 'REVISAR', className: 'red' }
+                    orders: { label: 'PEDIDOS', className: 'orange' }
                 }[bucket] || { label: 'ATENDIMENTO', className: 'orange' };
                 const title = chatDisplayName(chat);
-                const lastTime = chat.lastMessage?.timestamp ? formatTime(chat.lastMessage.timestamp).split(', ').pop() : '';
-                const unreadCount = Math.max(0, Number(chat.unreadCount || 0));
+                const inboxAt = chatInboxActivityAt(chat);
+                const lastTime = showInbox ? formatTime(inboxAt) : formatTime(chat.lastMessage?.timestamp).split(', ').pop();
+                const unreadCount = chatInboxUnreadCount(chat);
                 const unreadLabel = unreadCount > 99 ? '99+' : String(unreadCount);
                 const unansweredCount = Math.max(0, Number(chat.unansweredCount || 0));
                 const unansweredLabel = unansweredCount > 99 ? '99+' : String(unansweredCount);
-                const vslWaiting = isVslAwaitingHuman(chat);
-                const needsAttention = vslWaiting || unansweredCount > 0;
-                const attentionTitle = chat.vslPrelead === true
-                    ? 'Entrada VSL registrada; aguardando o primeiro WhatsApp com telefone real'
-                    : unansweredCount > 0
-                    ? `${unansweredLabel} mensagem${unansweredCount === 1 ? '' : 'ns'} do cliente sem resposta`
-                    : 'Cliente da VSL sem atendimento';
-                const attentionLabel = unansweredCount > 0 ? unansweredLabel : '!';
+                const vslWaiting = !isBrazilAllowedTestRecord(chat) && !chat.firstInboundAt && !chat.lastInboundAt
+                    && chat.lastMessage?.isFromMe !== false && isVslAwaitingHuman(chat);
+                const needsAttention = unansweredChatTime(chat) > 0;
+                const manuallyPending = isManuallyPendingChat(chat);
+                const attentionLabel = vslWaiting ? 'Aguardando atendimento' : 'Sem resposta';
+                const attentionTitle = unansweredCount > 0
+                    ? `${unansweredLabel} mensagem${unansweredCount === 1 ? '' : 'ns'} sem resposta`
+                    : 'Esta conversa permanece pendente mesmo após ser lida';
                 const entryInfo = chatEntryInfo(chat);
                 const sourceInfo = chatSourceInfo(chat);
                 const avatar = `<span>${escapeHtml(avatarInitial(title))}</span>${chat.profilePictureUrl
                     ? `<img src="${escapeHtml(chat.profilePictureUrl)}" alt="" loading="lazy" onerror="this.remove()">`
                     : ''}`;
                 return `
-                    <button class="chat-item ${isActive ? 'active' : ''} ${unreadCount ? 'has-unread' : ''} ${unansweredCount ? 'has-unanswered' : ''} ${vslWaiting ? 'has-vsl-waiting' : ''} ${modeClass} ${orderClass}" data-chat-id="${escapeHtml(chat.id)}" type="button">
+                    <button class="chat-item ${isActive ? 'active' : ''} ${unreadCount ? 'has-unread' : ''} ${needsAttention ? 'has-unanswered' : ''} ${vslWaiting ? 'has-vsl-waiting' : ''} ${modeClass} ${orderClass}" data-chat-id="${escapeHtml(chat.id)}" type="button">
                         <div class="chat-row">
                             <div class="chat-avatar ${status.closed ? 'closed' : ''}">${avatar}</div>
                             <div class="chat-main">
@@ -12474,7 +12600,8 @@
                                 </div>
                                 <div class="chat-phone-line">
                                     <span class="chat-phone-value">${escapeHtml(chat.vslPrelead === true ? 'AGUARDANDO WHATSAPP' : (chat.phone || chat.id || 'sem telefone'))}</span>
-                                    ${needsAttention ? `<span class="chat-phone-attention ${unansweredCount > 0 ? 'customer-message' : ''}" title="${escapeHtml(attentionTitle)}" aria-label="${escapeHtml(attentionTitle)}">${escapeHtml(attentionLabel)}</span>` : ''}
+                                    ${needsAttention ? `<span class="chat-phone-attention ${vslWaiting ? '' : 'customer-message'}" title="${escapeHtml(attentionTitle)}" aria-label="${escapeHtml(attentionTitle)}">${escapeHtml(attentionLabel)}</span>` : ''}
+                                    ${manuallyPending ? '<span class="chat-phone-attention manual-pending">Pendente</span>' : ''}
                                 </div>
                                 <div class="chat-entry-line ${escapeHtml(entryInfo.className)}" title="${escapeHtml(entryInfo.title)}">
                                     <span class="entry-badge">${escapeHtml(entryInfo.badge)}</span>
@@ -12485,10 +12612,6 @@
                                     <span class="chat-badges">
                                         <span class="badge ${escapeHtml(bucketInfo.className)}">${escapeHtml(bucketInfo.label)}</span>
                                         ${orderBadge}
-                                        ${vslWaiting ? (chat.vslPrelead === true
-                                            ? '<span class="badge orange" title="Prelead VSL canônico sem telefone inventado; será consolidado quando o WhatsApp chegar">AGUARDANDO WHATSAPP</span>'
-                                            : '<span class="badge orange" title="Entrada registrada pela VSL; nenhum atendente humano assumiu este cliente ainda">VSL · sem atendimento</span>') : ''}
-                                        ${unansweredCount ? `<span class="badge orange" title="${escapeHtml(`${unansweredLabel} mensagem${unansweredCount === 1 ? '' : 'ns'} sem resposta`)}">${escapeHtml(unansweredLabel)} pendente${unansweredCount === 1 ? '' : 's'}</span>` : ''}
                                         <span class="badge ${chat.human?.mode === 'manual' ? 'orange' : 'green'}">${escapeHtml(owner)}</span>
                                     </span>
                                     <span class="chat-status-pill ${status.className}">${escapeHtml(status.label)}</span>
@@ -12566,12 +12689,7 @@
 
         const markActiveChatInList = (chatId) => {
             document.querySelectorAll('#chatList [data-chat-id]').forEach((button) => {
-                const active = button.dataset.chatId === chatId;
-                button.classList.toggle('active', active);
-                if (active) {
-                    const unread = button.querySelector('.chat-unread-count');
-                    if (unread) unread.remove();
-                }
+                button.classList.toggle('active', button.dataset.chatId === chatId);
             });
             renderOperationalMetrics();
         };
@@ -12586,8 +12704,15 @@
                 chat.unansweredCount || 0,
                 chat.orderId || '',
                 chat.orderStatus || '',
+                chat.operationalStatus?.key || '',
+                chat.operationalStatus?.updatedAt || '',
+                chat.customerDraft?.status || '',
+                chat.customerDraft?.updatedAt || '',
                 chat.entryAt || '',
                 chat.firstInboundAt || '',
+                chat.lastInboundAt || '',
+                chat.lastOutboundAt || '',
+                chat.lastMessage?.isFromMe ?? '',
                 chat.lastActivityAt || '',
                 chat.human?.mode || '',
                 chat.human?.assignedName || '',
@@ -12797,17 +12922,6 @@
                         return !(chatPhone && (chatPhone === ownZapiPhone || chatPhone.endsWith(ownZapiPhone) || ownZapiPhone.endsWith(chatPhone)));
                     })
                     : chats;
-                let selectedUnreadObserved = false;
-                if (state.selectedChat) {
-                    const selectedPhone = digitsOnlyText(state.selectedChat.phone || state.selectedChat.id || '');
-                    nextChats = nextChats.map((chat) => {
-                        const chatPhone = digitsOnlyText(chat.phone || chat.id || '');
-                        const isSelected = chat.id === state.selectedChat.id
-                            || (selectedPhone && chatPhone && (chatPhone === selectedPhone || chatPhone.endsWith(selectedPhone) || selectedPhone.endsWith(chatPhone)));
-                        if (isSelected && Number(chat.unreadCount || 0) > 0) selectedUnreadObserved = true;
-                        return isSelected ? { ...chat, unreadCount: 0 } : chat;
-                    });
-                }
                 nextChats = dedupeChatsForPanel(nextChats.map(mergeSavedCustomerDraftIntoChat));
                 const signature = getChatSignature(nextChats);
                 state.chats = nextChats;
@@ -12821,9 +12935,6 @@
                     state.chatSignature = signature;
                     renderChats();
                     renderSelectedDetails();
-                }
-                if (selectedUnreadObserved) {
-                    markSelectedChatRead({ silent: true }).catch(() => null);
                 }
             } finally {
                 state.chatsLoading = false;
@@ -15240,12 +15351,13 @@
             }
         }
 
-        const markSelectedChatRead = async ({ silent = false } = {}) => {
-            const chat = state.selectedChat;
-            if (!state.token || !chat) return false;
-            const identity = chatDedupeKey(chat) || chat.id || chat.phone || '';
-            if (state.markReadPendingIdentity === identity) return false;
-            state.markReadPendingIdentity = identity;
+        const markPanelChatRead = async (chat, { render = true } = {}) => {
+            const identity = chatDedupeKey(chat);
+            const previous = chatReadMarkers.get(identity);
+            if (!state.token || !identity || previous?.pending || !chatInboxUnreadCount(chat)) return false;
+            const read = { through: chatLastInboundAt(chat), pending: true };
+            chatReadMarkers.set(identity, read);
+            if (render) renderChats();
             try {
                 const result = await api('/api/whatsapp/chats/read', {
                     method: 'POST',
@@ -15254,24 +15366,18 @@
                 if (!result?.success || Number(result.matched || 0) < 1) {
                     throw new Error('A conversa nao foi localizada para marcar como lida.');
                 }
-                state.chats.forEach((item) => {
-                    if (sameChatIdentity(chat, item)) {
-                        item.unreadCount = 0;
-                        item.unansweredCount = 0;
-                    }
-                });
-                if (state.selectedChat && sameChatIdentity(chat, state.selectedChat)) {
-                    state.selectedChat.unreadCount = 0;
-                    state.selectedChat.unansweredCount = 0;
-                }
-                renderChats();
-                renderOperationalMetrics();
+                read.through = Math.max(read.through, parsePanelDateMs(result.readThroughTimestamp));
                 return true;
             } catch (error) {
-                if (!silent) showToast(error.message || 'Nao foi possivel marcar a conversa como lida.');
+                if (chatReadMarkers.get(identity) === read) {
+                    if (previous) chatReadMarkers.set(identity, previous);
+                    else chatReadMarkers.delete(identity);
+                    if (render) showToast(error.message || 'Não foi possível marcar a conversa como lida.');
+                }
                 return false;
             } finally {
-                if (state.markReadPendingIdentity === identity) state.markReadPendingIdentity = '';
+                read.pending = false;
+                if (render) renderChats();
             }
         };
 
@@ -15280,20 +15386,20 @@
                 showToast('Entre no painel para marcar mensagens como lidas');
                 return false;
             }
-            const unreadChats = visibleOperationalChats().filter((chat) => Number(chat.unreadCount || 0) > 0);
-            const unreadMessages = unreadChats.reduce((total, chat) => total + Math.max(0, Number(chat.unreadCount || 0)), 0);
+            const unreadChats = visibleOperationalChats().filter(isNewMessagesChatForPanel);
+            const unreadMessages = unreadChats.reduce((total, chat) => total + chatInboxUnreadCount(chat), 0);
             if (!unreadChats.length) {
-                showToast('Nao ha mensagens antigas para marcar como lidas');
+                showToast('Nenhuma mensagem comercial não lida');
                 return true;
             }
             const confirmed = window.confirm(
                 `Marcar ${unreadMessages} mensagen${unreadMessages === 1 ? 'm' : 's'} antiga${unreadMessages === 1 ? '' : 's'} como lida${unreadMessages === 1 ? '' : 's'}?\n\n`+
-                'Nenhuma conversa sera apagada. Clientes sem resposta continuarao identificados em Novas e mensagens novas voltarao a aparecer como nao lidas.'
+                'As conversas sem resposta continuam em Novos.'
             );
             if (!confirmed) return false;
 
             const button = el('markVisibleReadBtn');
-            const originalLabel = button?.textContent || '✓ Marcar lidas';
+            const originalLabel = button?.textContent || '✓ Marcar como lidas';
             if (button) {
                 button.disabled = true;
                 button.textContent = 'Marcando...';
@@ -15303,18 +15409,11 @@
             try {
                 for (let index = 0; index < unreadChats.length; index += 6) {
                     const batch = unreadChats.slice(index, index + 6);
-                    const results = await Promise.allSettled(batch.map((chat) => api('/api/whatsapp/chats/read', {
-                        method: 'POST',
-                        body: JSON.stringify({ chatId: chat.id, phone: chat.phone })
-                    })));
-                    results.forEach((result, resultIndex) => {
-                        if (result.status === 'fulfilled' && Number(result.value?.matched || 0) > 0) {
-                            batch[resultIndex].unreadCount = 0;
-                            markedChats += 1;
-                        } else {
-                            failedChats += 1;
-                        }
-                    });
+                    const updates = batch.map((chat) => markPanelChatRead(chat, { render: false }));
+                    renderChats();
+                    const results = await Promise.all(updates);
+                    markedChats += results.filter(Boolean).length;
+                    failedChats += results.filter((result) => !result).length;
                     renderChats();
                 }
                 await loadChats().catch(() => null);
@@ -15403,7 +15502,6 @@
             state.observerScoringAttendance = false;
             state.observerSavingAttendanceSkill = false;
             renderActionableSamples();
-            chat.unreadCount = 0;
             markActiveChatInList(chat.id);
             el('sendBtn').disabled = false;
             renderSelectedDetails();
@@ -15431,7 +15529,7 @@
                 return;
             }
             el('conversation').innerHTML = '<div class="empty">Carregando mensagens...</div>';
-            if (markRead) markSelectedChatRead().catch(() => null);
+            if (markRead) markPanelChatRead(chat).catch(() => null);
             loadSelectedMessages({ force: true, limit: 60, bypassLoading: true }).catch((error) => showToast(error.message));
             state.selectedChatProfileTimer = window.setTimeout(() => {
                 if (state.selectedChatLoadSeq === loadSeq) loadCustomerProfileForChat(chatKey).catch(() => null);
@@ -15448,6 +15546,7 @@
         }
 
         const renderSelectedDetails = () => {
+            renderManualPendingToggle(state.selectedChat);
             const chat = state.selectedChat;
             if (!chat) {
                 clearReplyToMessage();
@@ -15553,8 +15652,7 @@
             const selectedBucketLabel = {
                 attendance: 'ATENDIMENTO',
                 engagement: 'AQUECIMENTO',
-                orders: 'PEDIDOS',
-                review: 'REVISAR'
+                orders: 'PEDIDOS'
             }[selectedBucket] || 'ATENDIMENTO';
             el('activeName').textContent = displayName;
             const identityContext = chat.identityDiffers && chat.contactName && chat.officialOrderName
@@ -16202,6 +16300,9 @@
 
         const footerDraftFiles = () => ([
             ...(state.customFunnelTexts || []),
+            ...(activeFunnelProductKey() === 'turkesterone_ec' ? [
+                { code: 'TK1', type: 'draft', typeLabel: 'texto', label: 'Turkesterone · Modo de uso', detail: 'Orienta pelo rótulo do frasco recebido', value: 'turkesterone_how_to_use' }
+            ] : []),
             ...(activeFunnelProductKey() === 'tex_ultra_ec' ? [
                 { code: 'TX1', type: 'draft', typeLabel: 'texto', label: 'Tex Ultra · Promocao 1', detail: 'Tabela promocional · 1 frasco desde USD 35.99', value: 'tex_ultra_promotion_1' },
                 { code: 'TX2', type: 'draft', typeLabel: 'texto', label: 'Tex Ultra · Promocao 2 / preco original', detail: 'Tabela original · 1 frasco desde USD 39.99', value: 'tex_ultra_promotion_2' }
@@ -16218,16 +16319,20 @@
             const selectedProductKey = activeFunnelProductKey();
             const isNitrix = selectedProductKey === 'nitrix_ec';
             const isTexUltra = selectedProductKey === 'tex_ultra_ec';
+            const isTurkesterone = selectedProductKey === 'turkesterone_ec';
             const productMedia = isTexUltra
                 ? { label: 'Frasco Tex Ultra', value: '/media/sales/ec/tex_ultra.png' }
                 : isNitrix
                     ? { label: 'Frasco Nitrix', value: '/media/sales/ec/nitrix_bottle.png' }
-                    : { label: 'Frasco Vit Power', value: '/media/sales/ec/vit_power.jpeg' };
-            const alternateProductMedia = isTexUltra
+                    : isTurkesterone
+                        ? { label: 'Frasco Turkesterone', value: '/media/sales/ec/turkesterone.png' }
+                        : { label: 'Frasco Vit Power', value: '/media/sales/ec/vit_power.jpeg' };
+            const alternateProductMedia = isTexUltra || isTurkesterone
                 ? null
                 : isNitrix
                 ? { code: 'M07', type: 'media', typeLabel: 'midia', label: 'Frasco Vit Power', detail: footerFileName('/media/sales/ec/vit_power.jpeg'), value: '/media/sales/ec/vit_power.jpeg' }
                 : { code: 'M07', type: 'media', typeLabel: 'midia', label: 'Frasco Nitrix', detail: footerFileName('/media/sales/ec/nitrix_bottle.png'), value: '/media/sales/ec/nitrix_bottle.png' };
+            if (isTurkesterone) return [{ code: 'M01', type: 'media', typeLabel: 'midia', label: productMedia.label, detail: footerFileName(productMedia.value), value: productMedia.value }];
             return [
                 { code: 'M01', type: 'media', typeLabel: 'midia', label: productMedia.label, detail: footerFileName(productMedia.value), value: productMedia.value },
                 { code: 'M02', type: 'media', typeLabel: 'midia', label: 'Prova 1', detail: footerFileName('/media/sales/shared/social_01.jpeg'), value: '/media/sales/shared/social_01.jpeg' },
@@ -16320,7 +16425,7 @@
         const customFunnelBlockProductKey = (block = {}) => {
             const explicit = String(block.productKey || '').trim().toLowerCase();
             if (explicit === 'all') return 'all';
-            if (['tex_ultra_ec', 'nitrix_ec', 'vit_power_ec'].includes(explicit)) return explicit;
+            if (['tex_ultra_ec', 'nitrix_ec', 'vit_power_ec', 'turkesterone_ec'].includes(explicit)) return explicit;
             if (knownVitPowerCustomBlockValues.has(String(block.value || ''))) return 'vit_power_ec';
             const haystack = [
                 block.label,
@@ -16330,6 +16435,7 @@
             ].filter(Boolean).join(' ').toLowerCase();
             if (/tex[\s_-]*ultra|tex_ultra/.test(haystack)) return 'tex_ultra_ec';
             if (/nitrix|nitric|oxide/.test(haystack)) return 'nitrix_ec';
+            if (/turkesterone|turkesterona/.test(haystack)) return 'turkesterone_ec';
             if (/vit[\s_-]*power|funciona_vit_power|como_se_toma_vit_power/.test(haystack)) return 'vit_power_ec';
             return 'all';
         };
@@ -17093,7 +17199,7 @@
 
         const footerFunnelBlocks = () => {
             const selectedProductKey = activeFunnelProductKey();
-            const defaultBlocks = selectedProductKey === 'nitrix_ec' ? [{
+            const defaultBlocks = selectedProductKey === 'turkesterone_ec' ? [] : selectedProductKey === 'nitrix_ec' ? [{
                     code: 'B01',
                     type: 'block',
                     typeLabel: 'bloco',
@@ -19518,7 +19624,7 @@
         }
 
         async function moveSelectedConversationBucket(bucket) {
-            if (!state.selectedChat || !bucket) return;
+            if (!state.selectedChat || !['attendance', 'engagement', 'orders'].includes(bucket)) return;
             const chat = state.selectedChat;
             const previousBucket = chatConversationBucket(chat);
             try {
@@ -19536,18 +19642,10 @@
                 state.chats = dedupeChatsForPanel(state.chats.map((item) => (
                     sameChatIdentity(item, state.selectedChat) ? { ...item, conversationBucket } : item
                 )));
-                state.conversationBucketFilter = bucket;
-                state.chatFilter = 'all';
-                document.querySelectorAll('[data-operational-bucket]').forEach((button) => {
-                    button.classList.toggle('active', button.dataset.operationalBucket === bucket);
-                });
-                document.querySelectorAll('[data-chat-filter]').forEach((button) => {
-                    button.classList.toggle('active', button.dataset.chatFilter === 'all');
-                });
                 state.chatSignature = '';
                 renderChats();
                 renderSelectedDetails();
-                showToast(`Conversa movida para ${{ attendance: 'ATENDIMENTO', engagement: 'AQUECIMENTO', orders: 'PEDIDOS', review: 'REVISAR' }[bucket] || bucket}`);
+                showToast(`Conversa movida para ${{ attendance: 'ATENDIMENTO', engagement: 'AQUECIMENTO', orders: 'PEDIDOS' }[bucket]}`);
                 loadChats().catch(() => null);
             } catch (error) {
                 el('conversationBucketSelect').value = previousBucket;
@@ -20152,6 +20250,10 @@
         };
 
         const buildDraftTemplate = (kind) => {
+            if (kind === 'turkesterone_how_to_use') {
+                if (activeFunnelProductKey() !== 'turkesterone_ec') return '';
+                return '📄 Modo de uso — Turkesterone\n\n📦 Sigue la porción y las indicaciones de la etiqueta del frasco que recibiste. No excedas la cantidad indicada.\n\n📲 Si la etiqueta no se lee bien o tienes alguna duda, envíame una foto de la parte posterior del frasco. Si tomas medicamentos o tienes dudas sobre si puedes usarlo, consúltalo con un profesional de salud.';
+            }
             const chat = state.selectedChat || {};
             const productInfo = frontendProductInfo();
             const product = productInfo.name;
@@ -20985,6 +21087,25 @@
             loadShipments().catch((error) => showToast(error.message));
             el('shipmentList').scrollIntoView({ behavior: 'smooth', block: 'start' });
         });
+        el('manualPendingToggleBtn').addEventListener('click', () => {
+            const chat = state.selectedChat;
+            const key = manualPendingKey(chat || {});
+            if (!key) return;
+            try {
+                if (isManuallyPendingChat(chat)) localStorage.removeItem(key);
+                else localStorage.setItem(key, '1');
+            } catch {
+                showToast('Não foi possível salvar a pendência neste navegador.');
+                return;
+            }
+            renderManualPendingToggle(chat);
+            renderChats();
+        });
+        window.addEventListener('storage', (event) => {
+            if (event.storageArea !== localStorage || !event.key?.startsWith(manualPendingStoragePrefix)) return;
+            renderManualPendingToggle(state.selectedChat);
+            renderChats();
+        });
         el('chatActionSelect').addEventListener('change', async (event) => {
             const action = event.target.value;
             if (!action) return;
@@ -21057,30 +21178,9 @@
         });
         document.querySelectorAll('[data-operational-bucket]').forEach((button) => {
             button.addEventListener('click', () => {
-                state.conversationBucketFilter = button.dataset.operationalBucket || 'attendance';
-                state.chatFilter = 'all';
-                document.querySelectorAll('[data-operational-bucket]').forEach((item) => item.classList.remove('active'));
-                button.classList.add('active');
-                document.querySelectorAll('[data-chat-filter]').forEach((item) => {
-                    item.classList.toggle('active', item.dataset.chatFilter === 'all');
-                });
+                setPanelMessageFilter('all', button.dataset.operationalBucket);
                 renderChats();
             });
-        });
-        el('readMessagesFilterBtn')?.addEventListener('click', async () => {
-            const button = el('readMessagesFilterBtn');
-            button.disabled = true;
-            let allMarked = false;
-            try {
-                allMarked = await markVisibleChatsRead();
-            } catch (error) {
-                showToast(error.message);
-            } finally {
-                button.disabled = false;
-            }
-            if (!allMarked) return;
-            setChatFilterAll();
-            renderChats();
         });
         el('chatList').addEventListener('click', (event) => {
             const button = event.target.closest('[data-chat-id]');
