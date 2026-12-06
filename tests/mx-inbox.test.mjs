@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { archiveMxDevice, createMxInboundCapture, createMxJournal, listMxChats, markMxChatRead, MX_OWNER, MX_QA, mxConnectionAfterClose, mxDeviceOwner, mxInbound, mxPhone } from '../src/whatsapp/mxInbox.js';
+import { archiveMxDevice, createMxInboundCapture, createMxJournal, listMxChats, markMxChatRead, MX_OWNER, MX_QA, mxConnectionAfterClose, mxDeviceOwner, mxInbound, mxPhone, registerMxVslLead } from '../src/whatsapp/mxInbox.js';
 
 const mx = '525512340001';
 const message = (remoteJid, fields = {}) => ({
@@ -115,6 +115,39 @@ test('sincroniza formulário MX recente com referência válida e ignora histór
     entry.message = { extendedTextMessage: { text: 'Hola\nReferencia: TKMX-e4a18262-2025-440a-b11c-0b3449766db5' } };
     assert.deepEqual(capture.ingest({ type: 'append', messages: [{ ...entry, messageTimestamp: stamp - 90000 }, entry] }), { ignored: 1, stored: 1 });
     assert.equal(journal.all().length, 1);
+});
+
+test('registra a VSL antes do WhatsApp e só libera o LID após confirmação do provedor', (t) => {
+    const folder = mkdtempSync(join(tmpdir(), 'mx-vsl-recovery-'));
+    const file = join(folder, 'messages.ndjson');
+    let journal = createMxJournal(file);
+    t.after(() => { journal.close(); rmSync(folder, { recursive: true, force: true }); });
+    const now = 1796443005000;
+    const reference = 'TKMX-e4a18262-2025-440a-b11c-0b3449766db5';
+    const lead = { phone: mx, reference, name: 'Prueba', city: 'Atlixco', region: 'Puebla' };
+    assert.equal(registerMxVslLead(journal, lead, now), 'saved');
+    assert.equal(registerMxVslLead(journal, lead, now), 'saved');
+    assert.equal(registerMxVslLead(journal, { ...lead, phone: '525512340002' }, now), 'conflict');
+    journal.close();
+    journal = createMxJournal(file);
+    assert.equal(journal.all().length, 1);
+    assert.equal(listMxChats(journal).find((chat) => chat.phone === mx).unreadCount, 0);
+    const hints = [];
+    const handled = [];
+    const capture = createMxInboundCapture(journal, { now: () => now, onNewMessage: (entry) => handled.push(entry),
+        onUnresolvedCheckout: (...pair) => hints.push(pair) });
+    const lid = '123456789012345@lid';
+    const incoming = message(lid);
+    incoming.message.conversation = `Hola, quiero conocer la oferta de Turkesterone México.\nReferencia: ${reference}`;
+    const event = { type: 'append', messages: [incoming] };
+    assert.deepEqual(capture.ingest(event), { awaitingPhone: 1 });
+    assert.deepEqual(hints, [[mx, lid]]);
+    assert.equal(handled.length, 0);
+    assert.equal(capture.learn(lid, `${mx}@s.whatsapp.net`), 1);
+    assert.deepEqual(capture.ingest({ ...event, type: 'notify' }), { duplicate: 1 });
+    assert.equal(handled.length, 1);
+    assert.equal(handled[0].address, lid);
+    assert.equal(listMxChats(journal).find((chat) => chat.phone === mx).unreadCount, 1);
 });
 
 test('leitura persistida limpa só as mensagens exibidas, inclusive com entradas fora de ordem', (t) => {

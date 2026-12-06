@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { chromium, devices } from 'playwright';
-import { createMxInboundCapture, createMxJournal, listMxChats } from '../src/whatsapp/mxInbox.js';
+import { createMxInboundCapture, createMxJournal, listMxChats, registerMxVslLead } from '../src/whatsapp/mxInbox.js';
 import { MX_PROOF_KEYS, mxCustomerChanges, mxCustomerProfile, runMxWelcome } from '../src/whatsapp/mxCustomerWorkflow.js';
 import { approveMxDropiOrder, mxDropiOrderMatchesProfile, prepareMxDropiOrder } from '../src/whatsapp/mxDropiOrder.js';
 import { confirmMxMetaSale, createMxMetaSender, recordMxMetaCheckout, mxVslUrl } from '../src/whatsapp/mxMetaConversions.js';
@@ -48,6 +48,9 @@ test('VSL mexicana, mensagem, atendimento, pedido e conversões compartilham a m
         }));
         let checkout;
         let handoff;
+        let finishHandoff;
+        const handedOff = new Promise((resolve) => { finishHandoff = resolve; });
+        const phone = '528100000000';
         await context.route('**/*', async (route) => {
             const url = route.request().url();
             if (url === target) return route.fulfill({ contentType: 'text/html', body: html });
@@ -58,8 +61,13 @@ test('VSL mexicana, mensagem, atendimento, pedido e conversões compartilham a m
                 checkout = recordMxMetaCheckout(events, route.request().postDataJSON());
                 return route.fulfill({ status: 202 });
             }
+            if (url === `${mxVslUrl}lead-entry`) {
+                assert.equal(registerMxVslLead(orders, route.request().postDataJSON()), 'saved');
+                return route.fulfill({ status: 202 });
+            }
             if (url.startsWith('https://wa.me/')) {
                 handoff = new URL(url);
+                finishHandoff();
                 return route.fulfill({ status: 204 });
             }
             if (url.startsWith('https://scripts.converteai.net/') && url.endsWith('/v4/player.js')) {
@@ -80,16 +88,19 @@ test('VSL mexicana, mensagem, atendimento, pedido e conversões compartilham a m
         assert.equal(events.all().length, 0);
         const form = page.locator('#lead-form');
         await form.locator('[name=name]').fill('Luz de Prueba');
+        await form.locator('[name=phone]').fill('81 0000 0000');
         await form.locator('[name=city]').fill('Monterrey');
         await form.locator('[name=state]').fill('Nuevo León');
         await page.locator('#allow-measurement').click();
         await page.getByRole('button', { name: 'Medición permitida' }).waitFor();
         await form.locator('button[type=submit]').click();
+        await handedOff;
         assert.equal(handoff.pathname, '/5515991418416');
         const body = handoff.searchParams.get('text');
         assert.ok(body.endsWith(checkout.id.replace('mx-meta:InitiateCheckout:', '')));
 
-        const phone = '528100000000';
+        assert.equal(listMxChats(orders).find((chat) => chat.phone === phone).unreadCount, 0);
+        assert.equal(mxCustomerProfile(orders, phone).awaitingWhatsApp, true);
         const arrival = Date.now();
         let inbound;
         const capture = createMxInboundCapture(orders, { onNewMessage: (record) => { inbound = record; } });
@@ -97,6 +108,7 @@ test('VSL mexicana, mensagem, atendimento, pedido e conversões compartilham a m
             messageTimestamp: Math.floor(arrival / 1000), message: { conversation: body } }] };
         assert.deepEqual(capture.ingest(received), { stored: 1 });
         assert.deepEqual(capture.ingest(received), { duplicate: 1 });
+        assert.equal(mxCustomerProfile(orders, phone).awaitingWhatsApp, false);
         assert.equal(listMxChats(orders).find((chat) => chat.phone === phone).unreadCount, 1);
         const media = [...MX_PROOF_KEYS, 'bottle'].map((key) => ({ key, file: `${key}.jpeg` }));
         const deliveries = [];

@@ -5,7 +5,7 @@ import express from 'express';
 import pino from 'pino';
 import QRCode from 'qrcode';
 import { Browsers, fetchLatestBaileysVersion, fetchLatestWaWebVersion, makeWASocket, normalizeMessageContent, useMultiFileAuthState } from '@whiskeysockets/baileys';
-import { archiveMxDevice, createMxInboundCapture, createMxJournal, listMxChats, markMxChatRead, MX_OWNER, MX_QA, MX_QA_LEGACY, mxConnectionAfterClose, mxDeviceOwner, mxPhone } from './mxInbox.js';
+import { archiveMxDevice, createMxInboundCapture, createMxJournal, listMxChats, markMxChatRead, MX_OWNER, MX_QA, MX_QA_LEGACY, mxConnectionAfterClose, mxDeviceOwner, mxPhone, registerMxVslLead } from './mxInbox.js';
 import { buildMxOffer, buildMxWelcome, deliverMxWelcome, isFreshMxCheckout, MX_HOW_TO_USE, MX_PROOF_KEYS, MX_WELCOME_GAP_MS, mxCustomerChanges, mxCustomerProfile, mxOpeningId, mxOpeningReply, mxWelcomePlan, nextMxProof, readMxCheckout, registerMxManualCustomer, runMxWelcome } from './mxCustomerWorkflow.js';
 import { MX_LIBRARY_TEXTS, runMxFunnelSelection, selectMxFunnelItems } from './mxManualFunnel.js';
 import { approveMxDropiOrder, listMxDropiOrders, mxDropiOrderMatchesProfile, prepareMxDropiOrder, simulateMxDropiOrder } from './mxDropiOrder.js';
@@ -20,7 +20,8 @@ const blockFile = join(authDir, 'pairing-blocked');
 mkdirSync(authDir, { recursive: true, mode: 0o700 });
 const journal = createMxJournal(join(dataDir, 'messages.ndjson'));
 const metaJournal = createMxJournal(join(dataDir, 'meta-events.ndjson'));
-const inbound = createMxInboundCapture(journal, { normalizeContent: normalizeMessageContent, onNewMessage: onMxMessage });
+const inbound = createMxInboundCapture(journal, { normalizeContent: normalizeMessageContent, onNewMessage: onMxMessage,
+    onUnresolvedCheckout: resolveCheckoutIdentity });
 let auth = await useMultiFileAuthState(authDir);
 const qaOnly = process.env.MX_ALLOW_CUSTOMER_REPLIES !== 'true';
 const autoCheckout = !qaOnly && process.env.MX_AUTO_CHECKOUT_WELCOME === 'true';
@@ -75,6 +76,20 @@ const welcomeReady = [...MX_PROOF_KEYS, 'bottle'].every((key) => media.some((ass
 const available = (client) => Boolean(client && client === socket && connection === 'connected');
 const lastInbound = (phone) => journal.all().findLast((item) => item.phone === phone && item.direction === 'in');
 const openingRuns = new Map();
+const checkoutLookups = new Set();
+
+function resolveCheckoutIdentity(phone, lid) {
+    const client = socket;
+    if (!available(client) || checkoutLookups.has(lid) || checkoutLookups.size >= 10) return;
+    checkoutLookups.add(lid);
+    void client.onWhatsApp(phone, `521${phone.slice(2)}`).then((peers) => {
+        if (!available(client)) return;
+        const peer = peers?.find(({ exists, jid, lid: peerLid }) => exists && mxPhone(jid) === phone
+            && (peerLid === lid || `${peerLid}@lid` === lid));
+        if (peer) inbound.learn(lid, peer.jid);
+    }).catch(() => console.info('MX: consulta da identidade do checkout indisponível'))
+        .finally(() => checkoutLookups.delete(lid));
+}
 
 async function lookupManualAddress(client, phone) {
     const peers = await client.onWhatsApp(phone, `521${phone.slice(2)}`);
@@ -258,6 +273,19 @@ async function connect() {
     });
 }
 
+let leadMinute = 0;
+let leadRequests = 0;
+app.post('/api/mx-inbox/lead-entry', express.json({ limit: '2kb' }), (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    if (req.get('origin') !== 'https://plusmen.shop') return res.status(403).end();
+    const minute = Math.floor(Date.now() / 60000);
+    if (minute !== leadMinute) { leadMinute = minute; leadRequests = 0; }
+    if (leadRequests >= 60) return res.status(429).end();
+    leadRequests += 1;
+    const result = registerMxVslLead(journal, req.body);
+    return res.status({ saved: 202, conflict: 409, invalid: 422 }[result]).end();
+});
+
 let measurementMinute = 0;
 let measurementRequests = 0;
 app.post('/api/mx-inbox/checkout-measurement', express.json({ limit: '2kb' }), (req, res) => {
@@ -351,7 +379,7 @@ app.get('/api/mx-inbox/chats', (req, res) => {
 });
 app.post('/api/mx-inbox/customers', (req, res) => {
     const result = registerMxManualCustomer(journal, req.body);
-    if (!result) return res.status(400).json({ error: 'Informe um nome, um celular mexicano válido e, se houver, uma referência TKEC válida.' });
+    if (!result) return res.status(400).json({ error: 'Informe um nome, um celular mexicano válido e, se houver, uma referência TKMX ou TKEC válida.' });
     res.status(result.created ? 201 : 200).json(result);
 });
 app.get('/api/mx-inbox/orders', (req, res) => res.json(listMxDropiOrders(journal).map((order) => {

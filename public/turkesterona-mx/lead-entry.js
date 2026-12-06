@@ -39,18 +39,46 @@ measureButton?.addEventListener('click', async () => {
   }
 });
 
-form.addEventListener('submit', (event) => {
+const phoneField = form.elements.namedItem('phone');
+phoneField.addEventListener('input', () => phoneField.setCustomValidity(''));
+const submit = form.querySelector('button[type=submit]');
+
+form.addEventListener('submit', async (event) => {
   event.preventDefault();
+  if (submit.disabled) return;
   const data = new FormData(form);
+  const digits = phoneField.value.replace(/\D/g, '');
+  const phone = digits.length === 10 ? `52${digits}` : digits.replace(/^521(?=\d{10}$)/, '52');
+  if (!/^[+\d ()-]+$/.test(phoneField.value.trim()) || !/^52\d{10}$/.test(phone)) {
+    phoneField.setCustomValidity('Escribe un celular mexicano de 10 dígitos.');
+    phoneField.reportValidity();
+    return;
+  }
   reference ||= `TKMX-${crypto.randomUUID()}`;
-  const details = [['Nombre', 'name'], ['Ciudad o municipio', 'city'], ['Estado', 'state']]
-    .map(([label, field]) => [label, String(data.get(field) || '').trim()])
+  const name = String(data.get('name') || '').trim();
+  const city = String(data.get('city') || '').trim();
+  const region = String(data.get('state') || '').trim();
+  const details = [['Nombre', name], ['Ciudad o municipio', city], ['Estado', region]]
     .filter(([, value]) => value)
     .map(([label, value]) => `${label}: ${value}`);
   const message = ['Hola, quiero conocer la oferta de Turkesterone México.', ...details, `Referencia: ${reference}`].join('\n');
   const url = `https://wa.me/${businessPhone}?text=${encodeURIComponent(message)}`;
   document.querySelector('#wa-reopen').href = url;
   document.querySelector('#entry-status').hidden = false;
+  const feedback = document.querySelector('#entry-feedback');
+  feedback.textContent = 'Guardando tu solicitud…';
+  submit.disabled = true;
+  try {
+    const saved = await fetch('./lead-entry', { method: 'POST', keepalive: true,
+      signal: AbortSignal.timeout(4500), headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reference, phone, name, city, region }) });
+    if (saved.status !== 202) throw new Error('Solicitud sin recibo');
+    feedback.textContent = 'Solicitud guardada. Envía el mensaje en WhatsApp para iniciar el chat.';
+  } catch {
+    feedback.textContent = 'Puedes completar tu solicitud enviando el mensaje en WhatsApp.';
+  } finally {
+    submit.disabled = false;
+  }
   window.location.assign(url);
 });
 

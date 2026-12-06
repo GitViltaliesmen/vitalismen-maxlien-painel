@@ -67,7 +67,7 @@
         <dt>3 frascos</dt><dd>MXN 1,588.43</dd>
         <dt>6 frascos</dt><dd>MXN 2,902.48</dd>
       </dl>
-      <p>Los datos son opcionales y se incluirán en el mensaje que envíes al equipo de atención.</p>
+      <p>Guardaremos tu número y los datos que compartas para que nuestro equipo pueda atender tu consulta.</p>
       <p id="ad-measurement" class="privacy" hidden>
         Podemos informar a Meta que abriste este formulario y, si confirmas un pedido, el importe de la compra.
         Usamos el identificador del clic del anuncio. Tu nombre, teléfono y mensajes solo se usan para la atención.
@@ -75,6 +75,9 @@
       </p>
       <label>Nombre
         <input name="name" autocomplete="name" maxlength="100">
+      </label>
+      <label>Celular de WhatsApp en México
+        <input name="phone" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="24" placeholder="Ej. 55 1234 5678" required>
       </label>
       <label>Ciudad o municipio
         <input name="city" autocomplete="address-level2" maxlength="80">
@@ -84,10 +87,10 @@
       </label>
       <button type="submit">Continuar por WhatsApp</button>
       <p class="privacy">Cuando se abra la conversación, toca <strong>Enviar</strong> en WhatsApp.</p>
-      <p id="entry-status" class="privacy" role="status" hidden>Tu mensaje está listo. <a id="wa-reopen" target="_blank" rel="noopener noreferrer">Volver a abrir WhatsApp</a></p>
+      <p id="entry-status" class="privacy" role="status" hidden><span id="entry-feedback"></span> <a id="wa-reopen" target="_blank" rel="noopener noreferrer">Volver a abrir WhatsApp</a></p>
     </form>
     <noscript><p><a href="https://wa.me/5515991418416">Consultar Turkesterone México por WhatsApp</a></p></noscript>
   </main>
-  <script src="./lead-entry.js?v=2" defer></script>
+  <script src="./lead-entry.js?v=3" defer></script>
 </body>
 </html>

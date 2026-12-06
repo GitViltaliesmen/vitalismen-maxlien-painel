@@ -5,6 +5,19 @@ import { join } from 'node:path';
 export const MX_OWNER = '5515991418416';
 export const MX_QA = '5515998038637';
 export const MX_QA_LEGACY = '551598038637';
+const mxCheckoutReference = /^TKMX-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export function registerMxVslLead(journal, input, now = Date.now()) {
+    const { reference, phone, name = '', city = '', region = '' } = input || {};
+    if (typeof reference !== 'string' || !mxCheckoutReference.test(reference)
+        || typeof phone !== 'string' || !/^52\d{10}$/.test(phone)
+        || ![name, city, region].every((value) => typeof value === 'string' && value.length <= 100 && !/[\r\n]/.test(value))) return 'invalid';
+    const id = `vsl:${reference.toUpperCase()}`;
+    const existing = journal.get(id);
+    if (existing) return existing.phone === phone ? 'saved' : 'conflict';
+    journal.save({ id, phone, reference, name: name.trim(), city: city.trim(), region: region.trim(), at: now, vslLead: true });
+    return 'saved';
+}
 
 export function mxDeviceOwner(jid) {
     return /^([0-9]+)(?::[0-9]+)?@s\.whatsapp\.net$/.exec(jid || '')?.[1] || '';
@@ -47,15 +60,15 @@ export function mxInbound(message, phoneForLid = () => '', normalizeContent = (c
     const address = key.remoteJid || '';
     if (!/@(?:s\.whatsapp\.net|lid)$/.test(address)) return null;
     const lid = mxLid(address);
-    const providerPhone = [key.remoteJidAlt, key.senderPn, key.participantPn, key.participant]
+    const providerPhone = [key.remoteJidAlt, key.senderPn, key.participantPn, key.participantAlt, key.participant]
         .find((value) => /^\+?\d+(?::\d+)?(?:@s\.whatsapp\.net)?$/.test(value || ''));
-    const phone = lid ? (providerPhone ? mxPhone(providerPhone) : phoneForLid(lid)) : mxPhone(address);
-    if (!phone) return null;
     const inner = normalizeContent(content) || {};
     const text = inner.conversation ?? inner.extendedTextMessage?.text;
     const media = ['audioMessage', 'imageMessage', 'videoMessage', 'documentMessage', 'stickerMessage'].find((kind) => inner[kind]);
     if (typeof text !== 'string' && !media) return null;
     const body = typeof text === 'string' ? text.slice(0, 8000) : 'Mídia recebida. Abra a conversa no WhatsApp para ver o conteúdo.';
+    const phone = lid ? (providerPhone ? mxPhone(providerPhone) : phoneForLid(lid)) : mxPhone(address);
+    if (!phone) return null;
     return {
         id: `in:${phone}:${key.id}`,
         address, phone, direction: 'in', body,
@@ -91,12 +104,20 @@ export function createMxJournal(path) {
     };
 }
 
-export function createMxInboundCapture(journal, { normalizeContent, now = Date.now, onNewMessage } = {}) {
+export function createMxInboundCapture(journal, { normalizeContent, now = Date.now, onNewMessage, onUnresolvedCheckout } = {}) {
     const phones = new Map();
     const pending = new Map();
     const maxAge = 24 * 60 * 60 * 1000;
     const form = /^Referencia: TKMX-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\s*$/im;
     const lookup = (lid) => phones.get(lid) || '';
+    const checkoutPhone = (body) => {
+        if (!body.startsWith('Hola, quiero conocer la oferta de Turkesterone México.')) return '';
+        const reference = /^Referencia: (TKMX-[0-9a-f-]+)[ \t]*$/im.exec(body)?.[1];
+        if (!reference || !mxCheckoutReference.test(reference)) return '';
+        const lead = journal.get(`vsl:${reference.toUpperCase()}`);
+        if (!lead?.vslLead || now() - lead.at > maxAge) return '';
+        return lead.phone;
+    };
 
     function capture(message, type) {
         const age = now() - Number(message?.messageTimestamp) * 1000;
@@ -106,13 +127,19 @@ export function createMxInboundCapture(journal, { normalizeContent, now = Date.n
             if (type === 'append' && record.phone !== MX_QA && !form.test(record.body)) return 'ignored';
             if (journal.get(record.id)) return 'duplicate';
             const received = journal.save({ ...record, receivedAt: now() });
-            if (type === 'notify') onNewMessage?.(received);
+            if (type === 'notify' || (age >= -5000 && age <= 10000 && form.test(record.body))) onNewMessage?.(received);
             return record.phone === MX_QA ? 'qa' : 'stored';
         }
         const lid = mxLid(message?.key?.remoteJid);
         if (!lid || lookup(lid) || message.key.fromMe || !message.key.id || !message.message) return 'filtered';
         if (pending.size >= 200) pending.delete(pending.keys().next().value);
         pending.set(`${lid}:${message.key.id}`, { lid, message, type, expires: now() + 15 * 60_000 });
+        if (onUnresolvedCheckout) {
+            const content = (normalizeContent || ((value) => value))(message.message) || {};
+            const text = content.conversation ?? content.extendedTextMessage?.text;
+            const hint = typeof text === 'string' ? checkoutPhone(text) : '';
+            if (hint) onUnresolvedCheckout(hint, lid);
+        }
         return 'awaitingPhone';
     }
 
@@ -151,8 +178,12 @@ export function listMxChats(journal) {
     const records = journal.all();
     const chats = new Map([[MX_QA, { phone: MX_QA, name: 'Teste autorizado · 8637', inboundAt: 0, replyAt: 0, unreadCount: 0, qa: true }]]);
     for (const record of records) {
-        if (!record.direction && !record.manualEntry) continue;
+        if (!record.direction && !record.manualEntry && !record.vslLead) continue;
         const chat = chats.get(record.phone) || { phone: record.phone, name: '', inboundAt: 0, replyAt: 0, unreadCount: 0 };
+        if (record.vslLead && record.at >= (chat.vslAt || 0)) {
+            chat.vslAt = record.at;
+            if (!chat.inboundAt && record.name) chat.name = record.name;
+        }
         if (record.manualEntry) {
             chat.manualEntry = true;
             chat.createdAt = record.at;
@@ -180,7 +211,7 @@ export function listMxChats(journal) {
     }
     return [...chats.values()].sort((a, b) => Number(Boolean(b.qa)) - Number(Boolean(a.qa))
         || Number(b.unreadCount > 0) - Number(a.unreadCount > 0)
-        || Math.max(b.inboundAt, b.replyAt, b.createdAt || 0) - Math.max(a.inboundAt, a.replyAt, a.createdAt || 0));
+        || Math.max(b.inboundAt, b.replyAt, b.createdAt || 0, b.vslAt || 0) - Math.max(a.inboundAt, a.replyAt, a.createdAt || 0, a.vslAt || 0));
 }
 
 export function markMxChatRead(journal, phone, messageId) {

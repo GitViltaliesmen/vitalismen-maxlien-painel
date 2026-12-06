@@ -260,6 +260,7 @@ function renderChats() {
         title.textContent = name;
         const label = document.createElement('small');
         const detail = chat.qa && !chat.inboundAt ? ' · Aguardando primeiro teste'
+            : chat.vslAt && !chat.inboundAt ? ' · VSL, aguardando WhatsApp'
             : chat.manualEntry && !chat.inboundAt ? ' · Cadastro manual' : '';
         label.textContent = `+${chat.phone}${detail}`;
         summary.append(title, label);
@@ -292,8 +293,10 @@ function showProfile(result, phone) {
     el('dropi-panel').hidden = !customer.hasRecord;
     el('profile-empty').hidden = customer.hasRecord;
     el('chat-controls').hidden = !customer.hasRecord;
-    el('profile-origin').hidden = !customer.reference && !customer.manualEntry;
-    el('profile-origin').textContent = customer.reference ? `Origen registrado · ${customer.reference}` : 'Cadastro manual';
+    const source = customer.reference || customer.sourceReference;
+    el('profile-origin').hidden = !source && !customer.manualEntry;
+    const origin = customer.awaitingWhatsApp ? 'VSL, aguardando WhatsApp' : customer.reference ? 'Origem registrada' : 'Referência do cadastro';
+    el('profile-origin').textContent = source ? `${origin} · ${source}` : 'Cadastro manual';
     el('automation').hidden = phone !== qaPhone || !customer.hasInbound;
     el('automation').textContent = customer.automation === 'auto' ? 'Assumir atendimento' : 'Liberar auto QA';
     const canOpen = phone === qaPhone ? Boolean(customer.reference) : customer.hasInbound || customer.manualEntry;
@@ -301,7 +304,7 @@ function showProfile(result, phone) {
     el('opening-empty').hidden = canOpen;
     el('opening-empty').textContent = 'Aguardando uma conversa elegível.';
     el('send-opening').textContent = phone === qaPhone ? 'Simulação 8637' : 'Enviar abertura completa';
-    el('reply').hidden = !customer.hasRecord;
+    el('reply').hidden = !customer.hasRecord || (customer.awaitingWhatsApp && !customer.manualEntry);
     updateComposer();
     clearPostalResults();
     postalApplied.clear();
