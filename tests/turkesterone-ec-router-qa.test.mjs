@@ -46,6 +46,8 @@ test('roteador preserva os dados da Turkesterona após limpar a memória inicial
     };
     const inbound = [];
     const dispatched = [];
+    let linkedContext;
+    let permittedRecipient = chatId;
 
     t.mock.method(ContactState, 'findOne', () => query(state));
     t.mock.method(ContactState, 'find', () => query([state]));
@@ -69,14 +71,14 @@ test('roteador preserva os dados da Turkesterona após limpar a memória inicial
         namedExports: { handleVitPowerBurstInboundV228: async () => ({ handled: false }) }
     });
     t.mock.module('../src/services/ecBotCoreRuntimeIntegrationV78Service.js', {
-        namedExports: { currentEcBotCoreRuntimeContextV78: () => null }
+        namedExports: { currentEcBotCoreRuntimeContextV78: () => linkedContext }
     });
     t.mock.module('../src/services/gira21x/cohort.mjs', { namedExports: { routeGiraInbound: async () => null } });
     t.mock.module('../src/services/adminPanelStatusService.js', {
         namedExports: { syncContactDraftToOnlineAdminPanel: () => ({ ok: true }) }
     });
     t.mock.module('../src/services/canaryIsolationV75Service.js', {
-        namedExports: { evaluateCanaryV75Recipient: (recipient) => ({ allowed: recipient === chatId }) }
+        namedExports: { evaluateCanaryV75Recipient: (recipient) => ({ allowed: recipient === permittedRecipient }) }
     });
     t.mock.module('../src/services/agents/vitPowerAgent.js', {
         namedExports: {
@@ -90,7 +92,7 @@ test('roteador preserva os dados da Turkesterona após limpar a memória inicial
     t.mock.module('../src/services/metaAttributionBridgeService.js', {
         namedExports: {
             async claimMetaAttributionForInboundWhatsapp({ phone: sender, message }) {
-                assert.equal(sender, phone);
+                if (sender !== phone) return { ok: false, reason: 'no_exact_visit' };
                 assert.equal(message, body);
                 return {
                     ok: true,
@@ -125,6 +127,35 @@ test('roteador preserva os dados da Turkesterona após limpar a memória inicial
     assert.equal(state.metadata.vslVisitorId, reference);
     const draft = dispatched[0].draft;
     assert.deepEqual([draft?.name, draft?.city, draft?.province], [name, city, province]);
+
+    await t.test('formulário ao vivo sem pré-cadastro reconhece o produto sem inventar atribuição', async () => {
+        const sessionId = '5531971862958';
+        const ecPhone = '593999999999';
+        permittedRecipient = `${ecPhone}@s.whatsapp.net`;
+        Object.assign(state, {
+            _id: 'ec-simulado',
+            phoneDigits: ecPhone,
+            chatId: '120001@lid',
+            human: { mode: 'auto' },
+            metadata: {},
+            firstInboundText: '',
+            conversationBucket: { value: 'review', source: 'product_router', reasons: ['unknown_product_requires_review'] },
+            tags: ['PRODUCT_REVIEW_REQUIRED']
+        });
+        t.mock.method(ContactState, 'findById', () => query(state));
+        process.env.WHATSAPP_INBOUND_TEST_ONLY_RECIPIENTS = '';
+        process.env.EC_WHATSAPP_TRANSPORT = 'baileys_text';
+        linkedContext = { baileysInbound: { verified: true, sessionId, messageId: 'ec-form', senderPhoneDigits: ecPhone } };
+        await routeIncomingMessage({ from: state.chatId, senderPn: permittedRecipient, id: 'ec-form', body,
+            sessionId, provider: 'baileys' });
+        assert.equal(dispatched.length, 2);
+        assert.equal(dispatched[1].payload.agent, 'turkesterone_ec');
+        assert.equal(dispatched[1].payload.agentDecisionReason, 'verified_turkesterone_whatsapp_form');
+        assert.equal(state.metadata.vslVisitId, undefined);
+        assert.equal(state.metadata.metaAttributionBridge, undefined);
+        assert.equal(state.conversationBucket.value, 'attendance');
+        assert.equal(state.tags.includes('PRODUCT_REVIEW_REQUIRED'), false);
+    });
 });
 
 test('saudação de QA só libera a mensagem da entrada pelo dispositivo verificado', async (t) => {

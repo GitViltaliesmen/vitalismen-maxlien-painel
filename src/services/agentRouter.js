@@ -9,13 +9,13 @@ import Order from '../models/Order.js';
 import { vitPowerAgent } from './agents/vitPowerAgent.js';
 import { looksLikeOrderDataMessage } from './initialFunnelTriggers.js';
 import { syncContactDraftToOnlineAdminPanel } from './adminPanelStatusService.js';
-import { currentProductRouteForState } from './vslProductAssignmentService.js';
+import { applyCurrentProductToState, currentProductRouteForState } from './vslProductAssignmentService.js';
 import { evaluateCanaryV75Recipient } from './canaryIsolationV75Service.js';
 import { claimMetaAttributionForInboundWhatsapp } from './metaAttributionBridgeService.js';
 import { mergeClaimedVslPreleadIntoContactState } from './vslPreleadPanelService.js';
 import { ecBaileysTextMode } from '../whatsapp/ecTransportMode.js';
 import { linkedDeviceAutoReplyAllowed } from './linkedDeviceCanaryPolicy.js';
-import { isTurkesteroneEcuadorRequestV276, turkesteroneLeadFieldsV276, turkesteroneVisitReference } from './turkesteroneEcuadorContractV276.js';
+import { TURKESTERONE_EC_KEY_V276, isTurkesteroneEcuadorRequestV276, turkesteroneLeadFieldsV276, turkesteroneVisitReference, verifiedTurkesteroneEntryReference } from './turkesteroneEcuadorContractV276.js';
 
 const VIT_POWER_PRODUCT_KEY = 'vit_power_ec';
 const NITRIX_PRODUCT_KEY = 'nitrix_ec';
@@ -780,6 +780,19 @@ const updateTagsAndMetadata = ({ state, productKey, countryCode, body, reason, s
         removeTag(state, 'TEX_ULTRA_EC');
         removeTag(state, 'NITRIX_EC');
         ensureTag(state, 'VIT_POWER_EC');
+    } else if (countryCode === 'EC' && productKey === TURKESTERONE_EC_KEY_V276) {
+        removeTag(state, 'PRODUCT_REVIEW_REQUIRED');
+        ensureTag(state, 'TURKESTERONE_EC');
+        if (state.conversationBucket?.source === 'product_router'
+            && state.conversationBucket?.reasons?.includes('unknown_product_requires_review')) {
+            state.conversationBucket = {
+                value: 'attendance',
+                source: 'product_router',
+                confidence: 'high',
+                reasons: ['verified_turkesterone_product'],
+                classifiedAt: new Date()
+            };
+        }
     } else if (countryCode === 'EC') {
         ensureTag(state, 'PRODUCT_REVIEW_REQUIRED');
         state.conversationBucket = {
@@ -1126,7 +1139,14 @@ export const routeIncomingMessage = async (payload) => {
         console.log(`[ROUTER] contexto de pedido ativo/fechado aplicado antes do bot | chat=${chatId} | order=${latestOrder?.orderId || ''} | status=${latestOrder?.status || ''}`);
     }
 
-    const decision = chooseProductRoute({
+    const linkedInbound = currentEcBotCoreRuntimeContextV78()?.baileysInbound;
+    const verifiedTurkesteroneEntry = linkedInbound?.verified === true
+        && linkedInbound.sessionId === sessionId && linkedInbound.messageId === messageId
+        && linkedInbound.senderPhoneDigits === senderPhoneDigits && verifiedTurkesteroneEntryReference({
+        text: body, country: countryCode, provider: payload.provider, senderPhone: senderPhoneDigits,
+        recovered: payload.recovered
+    });
+    let decision = chooseProductRoute({
         state,
         body,
         countryCode: resolvedCountryCode,
@@ -1134,6 +1154,12 @@ export const routeIncomingMessage = async (payload) => {
         latestOrder,
         recentCommercialPrompt
     });
+    if (verifiedTurkesteroneEntry && !decision.productKey && !postOrderLockApplied
+        && applyCurrentProductToState({
+            state, productKey: TURKESTERONE_EC_KEY_V276, source: 'whatsapp_turkesterone_ec_form'
+        })) {
+        decision = { ...productRouteForState(state), reason: 'verified_turkesterone_whatsapp_form' };
+    }
     updateTagsAndMetadata({
         state,
         productKey: decision.productKey,
@@ -1180,7 +1206,8 @@ export const routeIncomingMessage = async (payload) => {
                 chatId, sessionId, inboundId: messageId, text: body, productKey: decision.productKey });
             if (burst.handled) return;
         }
-        if (!priorityBotTestPhone) {
+        const isTurkesteroneFormReply = verifiedTurkesteroneEntry && decision.productKey === TURKESTERONE_EC_KEY_V276;
+        if (!priorityBotTestPhone && !isTurkesteroneFormReply) {
             await waitForFirstReplyWindow({
                 state,
                 isFirstInbound,
