@@ -105,6 +105,27 @@ Qualquer scheduler que envia ao cliente precisa ter:
 
 ## Modos operacionais oficiais e transporte WhatsApp EC
 
+### Prazo da primeira resposta e cadência da Turkesterone
+
+- Para uma entrada nova, elegível e com WhatsApp conectado, iniciar a tentativa
+  de saudação em até 10 segundos quando a fila estiver livre. Medir a partir da
+  entrada do WhatsApp e registrar separadamente tentativa, aceite e entrega.
+- No México v25, iniciar a saudação sem pausa artificial. Na mesma conversa,
+  manter o intervalo de 15 segundos entre saudação, prova social, foto do
+  frasco e preços. Alternar os destinatários com mensagens pendentes, com um
+  envio de cada vez e pelo menos 2 segundos entre inícios de envio. Uma nova
+  mensagem do cliente cancela as etapas pendentes da abertura. Preservar os
+  bloqueios persistidos de duplicidade e de resultado incerto.
+- Antes de publicar alterações nessa cadência, simular entrada única, duas
+  conversas, dez conversas simultâneas e interrupção pelo cliente. Conferir a
+  conexão do serviço após a publicação. Só registrar entrega de produção com
+  recibo para o ID do envio e o mesmo destinatário.
+- No Equador, auditar separadamente quem chegou pelo WhatsApp e quem teve a
+  visita correlacionada. Preservar a atribuição Meta mesmo quando faltar
+  correspondência. A revisão candidata para reconhecer o formulário oficial
+  exige entrada ao vivo pelo dispositivo verificado e referência TKEC válida.
+  Publicar essa revisão somente pelo processo de sucessor selado do Equador.
+
 O contrato versionado de `scripts/senior-guard.mjs` e a fonte de verdade para a combinacao de flags. Existem somente dois estados validos; combinacoes parciais sao proibidas.
 
 No modo observacao/nao operacional, identificado pela ausencia de `VIT_POWER_OPERATIONAL_AUTOMATION_APPROVED=true`, as flags de funil, resposta automatica, roteamento inbound, scheduler e automacoes pos-venda protegidas pelo guard permanecem desligadas. Nesse modo, `WHATSAPP_FUNNEL_ENABLED=false` e uma trava anti-legado.

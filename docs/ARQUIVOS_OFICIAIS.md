@@ -1638,3 +1638,40 @@ nenhuma alteração realizada no VPS.
 - O teste manual `MX-ENTREGA-V24-01` foi enviado uma única vez ao QA autorizado final 8637 às 23:09:11 de São Paulo. O painel autenticado exibiu **Entregue** e o recibo foi persistido para o ID do envio. Os quatro envios comerciais antigos aparecem com entrega não confirmada. Uma entrada comercial nova já havia vinculado o formulário e a mensagem recebida em aproximadamente dois segundos. As quatro etapas da abertura dessa entrada foram aceitas no transporte anterior à v24 e não têm recibo de entrega.
 - A revisão Equador `c0bc50d4176d35ec7ba454c157a769d7c80ea142`, baseada no release ativo `a857f8b2`, passou em 15 testes de recibos, cache e deduplicação também no Linux, em ambiente sem rede. O helper oficial baixou e conferiu o commit e a árvore, mas recusou a identidade da candidata porque a autorizada no verificador genérico é `fe32da042617335d11b9fcde2e5dc0d4519c9915`. A candidata incompleta foi retirada pelo próprio helper. A publicação do Equador fica pendente da qualificação e autorização da revisão exata pelo processo selado. O serviço ativo segue acessível com uma sessão vinculada.
 - Referências técnicas: [aviso de sincronização do WhatsApp](https://faq.whatsapp.com/3398056720476987/) e [FAQ de retentativa do Baileys](https://github.com/WhiskeySockets/docs/blob/main/faq.mdx). Aplicar o procedimento permanente em `AGENTS.md` para diferenciar aceitação, falha, entrega e leitura e evitar reenvio comercial diante de resultado incerto.
+
+### Cadência WhatsApp e auditoria de entradas Turkesterone — 2026-12-05
+
+- México v25 ativo em `/opt/vitalismen-mx-inbox/v25-turns/` com
+  `zzzzzzz-turns-v25.conf`. Depois da publicação, o PID 2008049 executava do
+  diretório v25 e o diário do systemd registrava `MX connection connected`.
+  Backup em `/var/backups/vitalismen-mx-turns.JAaaI70L/`. Para voltar à v24,
+  arquivar o drop-in v25, recarregar o systemd e reiniciar somente o serviço
+  México. Preservar o vínculo e o jornal compartilhado.
+- Passaram os 39 testes do México e a jornada Chromium usando o HTML e o
+  JavaScript públicos. O envio externo foi simulado nessa jornada. A simulação
+  de dez conversas registrou os inícios em 0, 2, 4, 6, 8, 10, 12, 14, 16 e
+  18 segundos. A mesma conversa conserva as quatro etapas com 15 segundos
+  entre tentativas. Na leitura após a publicação ainda não havia nova
+  abertura comercial v25 para medir com recibo real.
+- Em 24 horas do jornal México havia uma conversa comercial com formulário
+  TKMX e recibo de uma resposta subsequente no mesmo contato. A abertura
+  anterior iniciou em aproximadamente 1,7 segundo. O contato recuperado
+  final 0825 continua no painel. A contagem cobre os registros disponíveis
+  no servidor e não prova cobertura de conversas ausentes do jornal.
+- Equador final 0808 recebeu o formulário às 23:33 de São Paulo. A
+  correlação do formulário retornou `no_unique_exact_visit` com zero
+  candidatos. O roteador enviou o contato para Revisar e não abriu o
+  atendimento automático. Uma tentativa manual falhou e o registro posterior
+  contém três respostas manuais lidas e uma entregue. A consulta das últimas
+  24 horas encontrou dois contatos com o texto do formulário e marca de
+  revisão. Ambos tinham recibo de uma saída posterior. Não houve disparo de
+  recuperação.
+- A candidata EC usa o formulário do WhatsApp verificado para escolher
+  Turkesterone quando a ficha carece de produto e o pedido ativo não impõe
+  outra rota. A correlação canônica com Meta continua exigindo o pré-cadastro.
+  Foram aprovados 18 testes focados no Linux sem rede, o guard de produto e
+  seis testes de checkout. O PM2 ainda executava o release ativo `a857f8b2`.
+  O helper verificou o commit `8460fc76` e a árvore candidata, recusou a
+  identidade no preload fixado em `fe32da0` e removeu o estágio incompleto.
+  A validação da candidata cobre a rota automática e precisa de promoção
+  com autoridade selada para esse commit e prova de produção.
