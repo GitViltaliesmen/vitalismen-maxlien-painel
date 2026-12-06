@@ -43,6 +43,12 @@ export const turkesteroneLeadFieldsV276 = (text = '') => {
     };
 };
 
+export const verifiedTurkesteroneEntryReference = ({ text, country, provider, senderPhone, recovered } = {}) => {
+    if (country !== 'EC' || provider !== 'baileys' || !/^593\d{9}$/.test(senderPhone) || recovered) return '';
+    if (!/^Hola, quiero conocer la oferta de Turkesterone Ecuador\.[ \t]*\r?\n/i.test(String(text || '').trim())) return '';
+    return turkesteroneVisitReference(turkesteroneLeadFieldsV276(text).reference);
+};
+
 export const buildTurkesteroneGreeting = (name = '') => {
     const firstName = String(name || '').trim().split(/\s+/, 1)[0];
     const safeName = /^[\p{L}\p{M}][\p{L}\p{M}'’-]{1,39}$/u.test(firstName) ? firstName : '';
