@@ -282,6 +282,17 @@ atualmente servidos, preservar uma copia da origem e do vhost, e executar
 `node --test tests/panel-chat-attention.test.mjs` com o HTML candidato. Conferir
 o HTTPS publico apos a troca e manter o backup registrado no inventario.
 
+### Atendimento sem fila Revisar — 2026-12-06
+
+Toda conversa comercial válida que chegou ao WhatsApp oficial do Equador
+aparece em **Tudo**, inclusive com nome, endereço ou produto em branco.
+Classificações antigas `review` aparecem em **Atendimento**. Remover a fila,
+as opções de revisão de conversa e os rótulos técnicos de revisão da lista.
+A falta de informação cabe na ficha. Uma conversa comercial sem resposta
+continua disponível para atendimento mesmo depois de lida. Aplicar os testes
+de inclusão com dados incompletos, leitura, ordenação e isolamento de grupos,
+broadcasts e LID sem telefone válido antes de publicar mudanças nesta regra.
+
 ## Funil Vit Power congelado
 
 O funil inicial Vit Power do Equador esta congelado como processo oficial em `docs/FUNIL_ATENDIMENTO_FECHAMENTO.md`.

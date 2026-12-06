@@ -7831,7 +7831,6 @@
                         <button data-operational-bucket="attendance" type="button">ATENDIMENTO <span id="bucketAttendanceCount" class="bucket-count">0</span></button>
                         <button id="bucketEngagementBtn" data-operational-bucket="engagement" type="button">AQUECIMENTO <span id="bucketEngagementCount" class="bucket-count">0</span><span id="bucketEngagementUnreadCount" class="bucket-unread-count" aria-label="Conversas não lidas no aquecimento">0</span></button>
                         <button data-operational-bucket="orders" type="button">PEDIDOS <span id="bucketOrdersCount" class="bucket-count">0</span></button>
-                        <button data-operational-bucket="review" type="button">REVISAR <span id="bucketReviewCount" class="bucket-count">0</span></button>
                     </div>
                     <div class="tabs secondary-chat-filters" aria-label="Outros filtros e ações">
                         <button id="newContactsFilterBtn" data-chat-filter="new" type="button" aria-pressed="false" title="Conversas que ainda precisam de resposta, mesmo depois da leitura">Novos <span id="chatNewTabCount" class="tab-unread-count">0</span></button>
@@ -7876,7 +7875,6 @@
                             <option value="attendance">Atendimento</option>
                             <option value="engagement">Aquecimento</option>
                             <option value="orders">Pedidos</option>
-                            <option value="review">Revisar</option>
                         </select>
                         <button id="manualPendingToggleBtn" type="button" aria-pressed="false" disabled>Marcar pendente</button>
                         <select id="chatActionSelect" class="action-select" disabled>
@@ -7892,7 +7890,6 @@
                             <option value="enviado_dropi">Enviado Dropi</option>
                             <option value="guia_enviada">Guia enviada</option>
                             <option value="resolvido">Resolvido</option>
-                            <option value="revisar">Revisar</option>
                         </select>
                         <button id="commandStatusBtn" class="command-status-button panel-pulse-bot" type="button" disabled>BOT ONLINE</button>
                         <button id="claimBtn" class="primary" type="button" disabled>Assumir</button>
@@ -8005,7 +8002,7 @@
                         <summary>
                             <span>Funil rapido</span>
                             <strong id="salesQuickFunnelTitle">Selecione um cliente Tex Ultra EC</strong>
-                            <em>revisar</em>
+                            <em>Sem produto</em>
                         </summary>
                         <div class="sales-quick-funnel-menu" aria-label="Atalhos manuais do Tex Ultra Ecuador" tabindex="0" title="Role horizontalmente para ver todos os atalhos">
                             <figure class="sales-quick-funnel-product">
@@ -8382,7 +8379,7 @@
                         <div class="customer-form-title">Detalhes do pedido</div>
                         <label>Produto desta negociacao
                             <select id="customerProductInput">
-                                <option value="">Não definido / revisar</option>
+                                <option value="">Produto não definido</option>
                                 <option value="tex_ultra_ec">Tex Ultra Ecuador</option>
                                 <option value="nitrix_ec">Nitrix Oxide Ecuador</option>
                                 <option value="vit_power_ec">Vit Power Ecuador</option>
@@ -8894,14 +8891,6 @@
                             <span>Marca o atendimento como resolvido no histórico interno.</span>
                         </div>
                         <button type="button" data-command-code="#RESOLVIDO">Usar</button>
-                    </div>
-                    <div class="command-code-item">
-                        <div class="command-code-command">#REVISAR</div>
-                        <div class="command-code-text">
-                            <strong>Revisar</strong>
-                            <span>Marca o cliente para revisão posterior da equipe.</span>
-                        </div>
-                        <button type="button" data-command-code="#REVISAR">Usar</button>
                     </div>
                 </div>
                 <div class="meta">Todos estes códigos são internos do painel. Eles registram ação, pausam/liberam bot ou catalogam aquecimento sem enviar o texto ao cliente.</div>
@@ -9448,9 +9437,9 @@
                     : isTexUltra ? 'Tex Ultra' : isNitrix ? 'Nitrix'
                     : productKey.includes('vit_power') ? 'Vit Power' : '';
                 return {
-                    badge: name ? `VSL · ${name}` : 'VSL · revisar',
+                    badge: name ? `VSL · ${name}` : 'VSL',
                     className: 'vsl',
-                    title: name ? `Entrada registrada pela VSL ${name} EC` : 'Oferta de origem a revisar'
+                    title: name ? `Entrada registrada pela VSL ${name} EC` : 'Entrada registrada pela VSL'
                 };
             }
             const entry = chatEntryInfo(chat);
@@ -11753,7 +11742,7 @@
             tex_ultra_ec: 'Tex Ultra EC',
             turkesterone_ec: 'Turkesterone EC',
             fallback: 'Geral'
-        }[agent] || 'Não definido / revisar');
+        }[agent] || 'Produto não definido');
 
         const EC_PRODUCT_CATALOG = {
             nitrix_ec: {
@@ -11787,7 +11776,7 @@
         };
         const productInfoForKey = (key = '') => EC_PRODUCT_CATALOG[normalizeCustomerProductKey(key)] || {
             key: '',
-            name: 'Não definido / revisar',
+            name: 'Produto não definido',
             media: ''
         };
         const productKeyFromChat = (chat = state.selectedChat || {}) => normalizeCustomerProductKey(
@@ -12121,13 +12110,13 @@
 
         const chatConversationBucket = (chat = {}) => {
             const resolved = window.VitalismenEngagementPanelV42?.resolveConversationBucket?.(chat);
-            if (resolved) return resolved;
-            const stored = String(chat.conversationBucket?.value || '').trim().toLowerCase();
-            if (['attendance', 'engagement', 'orders', 'review'].includes(stored)) return stored;
+            const stored = resolved || String(chat.conversationBucket?.value || '').trim().toLowerCase();
+            if (stored === 'review') return 'attendance';
+            if (['attendance', 'engagement', 'orders'].includes(stored)) return stored;
             const orderStatus = String(chat.orderStatus || chat.customerDraft?.status || '').trim().toLowerCase();
             if (chat.orderId && !['delivered', 'cancelled', 'returned', 'entregue', 'entregado', 'cancelado', 'devolvido', 'devuelto'].includes(orderStatus)) return 'orders';
             const tags = chatTags(chat).map((tag) => String(tag || '').toLowerCase());
-            if (tags.includes('warmup:risk') || tags.includes('conversation:review')) return 'review';
+            if (tags.includes('warmup:risk') || tags.includes('conversation:review')) return 'attendance';
             if (tags.includes('warmup:allowed') || tags.includes('conversation:engagement')) return 'engagement';
             if (tags.includes('conversation:orders')) return 'orders';
             return 'attendance';
@@ -12149,7 +12138,7 @@
             && chatConversationBucket(chat) !== 'engagement' && chatInboxUnreadCount(chat) > 0;
 
         const renderConversationBucketCounts = (chats = []) => {
-            const counts = { attendance: 0, engagement: 0, orders: 0, review: 0 };
+            const counts = { attendance: 0, engagement: 0, orders: 0 };
             (chats || []).forEach((chat) => {
                 const bucket = chatConversationBucket(chat);
                 if (Object.prototype.hasOwnProperty.call(counts, bucket)) counts[bucket] += 1;
@@ -12157,7 +12146,6 @@
             if (el('bucketAttendanceCount')) el('bucketAttendanceCount').textContent = String(counts.attendance);
             if (el('bucketEngagementCount')) el('bucketEngagementCount').textContent = String(counts.engagement);
             if (el('bucketOrdersCount')) el('bucketOrdersCount').textContent = String(counts.orders);
-            if (el('bucketReviewCount')) el('bucketReviewCount').textContent = String(counts.review);
             const unreadCounts = window.VitalismenEngagementPriorityV43?.bucketUnreadCounts?.(
                 chats,
                 chatConversationBucket
@@ -12349,7 +12337,9 @@
             const fallback = visibleShipmentNoticeLabel(chat);
             return fallback ? [fallback] : [];
         };
-        const hasVisibleLabels = (chat) => chatTags(chat).length > 0 || visibleShipmentNoticeLabels(chat).length > 0;
+        const retiredChatReviewTags = new Set(['product_review_required', 'conversation:review', 'manual:revisar']);
+        const visibleChatTags = (chat) => chatTags(chat).filter((tag) => !retiredChatReviewTags.has(String(tag).trim().toLowerCase()));
+        const hasVisibleLabels = (chat) => visibleChatTags(chat).length > 0 || visibleShipmentNoticeLabels(chat).length > 0;
         const tagLabel = (tag = '') => {
             const value = String(tag || '');
             const labels = {
@@ -12369,7 +12359,6 @@
                 'manual:enviado_dropi': 'Enviado Dropi',
                 'manual:guia_enviada': 'Guia enviada',
                 'manual:resolvido': 'Resolvido',
-                'manual:revisar': 'Revisar',
                 'manual:aquecimento_liberado': 'AQUECE',
                 'manual:aquecimento_vip': 'AQUECE VIP',
                 'manual:aquecimento_removido': 'NAO AQUECE',
@@ -12384,7 +12373,7 @@
             return labels[value] || value.replace(/^manual:/, '').replace(/^auto:/, '').replace(/_/g, ' ');
         };
         const renderChatLabels = (chat) => {
-            const orderedTags = chatTags(chat).sort((a, b) => {
+            const orderedTags = visibleChatTags(chat).sort((a, b) => {
                 const aWarmup = String(a || '').startsWith('warmup:') || String(a || '').includes('aquecimento');
                 const bWarmup = String(b || '').startsWith('warmup:') || String(b || '').includes('aquecimento');
                 return Number(bWarmup) - Number(aWarmup);
@@ -12575,8 +12564,7 @@
                 const bucketInfo = {
                     attendance: { label: 'ATENDIMENTO', className: 'orange' },
                     engagement: { label: 'AQUECIMENTO', className: 'green' },
-                    orders: { label: 'PEDIDOS', className: 'orange' },
-                    review: { label: 'REVISAR', className: 'red' }
+                    orders: { label: 'PEDIDOS', className: 'orange' }
                 }[bucket] || { label: 'ATENDIMENTO', className: 'orange' };
                 const title = chatDisplayName(chat);
                 const inboxAt = chatInboxActivityAt(chat);
@@ -15664,8 +15652,7 @@
             const selectedBucketLabel = {
                 attendance: 'ATENDIMENTO',
                 engagement: 'AQUECIMENTO',
-                orders: 'PEDIDOS',
-                review: 'REVISAR'
+                orders: 'PEDIDOS'
             }[selectedBucket] || 'ATENDIMENTO';
             el('activeName').textContent = displayName;
             const identityContext = chat.identityDiffers && chat.contactName && chat.officialOrderName
@@ -19637,7 +19624,7 @@
         }
 
         async function moveSelectedConversationBucket(bucket) {
-            if (!state.selectedChat || !bucket) return;
+            if (!state.selectedChat || !['attendance', 'engagement', 'orders'].includes(bucket)) return;
             const chat = state.selectedChat;
             const previousBucket = chatConversationBucket(chat);
             try {
@@ -19658,7 +19645,7 @@
                 state.chatSignature = '';
                 renderChats();
                 renderSelectedDetails();
-                showToast(`Conversa movida para ${{ attendance: 'ATENDIMENTO', engagement: 'AQUECIMENTO', orders: 'PEDIDOS', review: 'REVISAR' }[bucket] || bucket}`);
+                showToast(`Conversa movida para ${{ attendance: 'ATENDIMENTO', engagement: 'AQUECIMENTO', orders: 'PEDIDOS' }[bucket]}`);
                 loadChats().catch(() => null);
             } catch (error) {
                 el('conversationBucketSelect').value = previousBucket;

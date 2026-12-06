@@ -1675,3 +1675,22 @@ nenhuma alteração realizada no VPS.
   identidade no preload fixado em `fe32da0` e removeu o estágio incompleto.
   A validação da candidata cobre a rota automática e precisa de promoção
   com autoridade selada para esse commit e prova de produção.
+
+### Painel EC sem fila Revisar para conversas — 2026-12-06
+
+- `public/qr.html` apresenta a classificação histórica `review` em
+  **Atendimento**. O contato continua em **Tudo**, mesmo sem nome, produto
+  ou endereço. O painel removeu o filtro e as ações visíveis de revisão de
+  conversa e esconde as etiquetas técnicas correspondentes. Os códigos e
+  classificações persistidos continuam disponíveis para compatibilidade.
+- Origem oficial `/var/www/vitalismen-panel-ec-inbox-v1/qr.html`. O HTML foi
+  atualizado sobre os bytes da revisão pública, que também contém controles
+  de QA. SHA-256 público e de origem
+  `d5499581eff1db86d8e4a1c20bc4a3c08ca8f8ee174cb693ae1598f8c5c10f51`.
+  Backup de HTML e vhost em `/var/backups/vitalismen-ec-panel-atendimento.hP0ZIRDG/`.
+  Para rollback, repor atomicamente `qr.html.before` no mesmo destino.
+- `tests/panel-chat-attention.test.mjs` passou com os bytes obtidos por HTTPS
+  e respostas de API simuladas. O teste cobre a conversa sem nome e produto,
+  a remoção das etiquetas, a leitura e a ordem das entradas comerciais.
+  `nginx -t` passou. O health confirmou uma sessão WhatsApp conectada e o
+  PM2 continuou no release `a857f8b2`.

@@ -20,7 +20,10 @@ test('A caixa EC ordena entradas e registra leitura sem confundir com atendiment
             lastMessage: { timestamp: outbound || inbound, isFromMe: Boolean(outbound), body: privateMessage }
         };
     };
-    const review = conversation('001', 'review', now - 40);
+    const review = {
+        ...conversation('001', 'review', now - 40),
+        name: '', productKey: '', tags: ['PRODUCT_REVIEW_REQUIRED', 'conversation:review', 'manual:revisar']
+    };
     const order = conversation('002', 'orders', now - 70);
     order.unreadCount = 2;
     const replied = {
@@ -92,7 +95,10 @@ test('A caixa EC ordena entradas e registra leitura sem confundir com atendiment
         assert.deepEqual(await listed(), [review.id, order.id, replied.id, returned.id]);
         assert.equal(await row(replied).locator('.chat-title .truncate').textContent(), replied.phone);
         assert.equal(await row(replied).locator('.source-badge').textContent(), 'VSL · Turkesterona');
+        assert.equal(await row(review).locator('.chat-title .truncate').textContent(), review.phone);
         assert.equal(await row(review).locator('.chat-phone-attention').textContent(), 'Sem resposta');
+        assert.equal(await row(review).locator('.chat-labels').count(), 0);
+        assert.equal(await page.locator('[data-operational-bucket="review"], #conversationBucketSelect option[value="review"], #chatActionSelect option[value="revisar"], [data-command-code="#REVISAR"]').count(), 0);
         assert.equal(await page.locator('#chatNewTabCount').textContent(), '2');
         assert.equal(await row(returned).locator('.chat-phone-attention').count(), 0);
         assert.equal(await page.locator('#chatPendingTabCount').textContent(), '0');
@@ -124,10 +130,12 @@ test('A caixa EC ordena entradas e registra leitura sem confundir com atendiment
         assert.deepEqual(await listed(), [order.id, review.id, replied.id, returned.id]);
 
         await groupFilters.click();
-        await page.locator('[data-operational-bucket="review"]').click();
+        await page.locator('[data-operational-bucket="attendance"]').click();
         assert.deepEqual(await listed(), [review.id, replied.id]);
         assert.equal(await primary('all').getAttribute('aria-pressed'), 'false');
-        assert.match(await groupFilters.textContent(), /REVISAR/);
+        assert.match(await groupFilters.textContent(), /ATENDIMENTO/);
+        assert.equal(await page.locator('#conversationBucketSelect').inputValue(), 'attendance');
+        assert.match(await page.locator('#activeMeta').textContent(), /fila ATENDIMENTO/);
         await primary('all').click();
         assert.deepEqual(await listed(), [order.id, review.id, replied.id, returned.id]);
 
