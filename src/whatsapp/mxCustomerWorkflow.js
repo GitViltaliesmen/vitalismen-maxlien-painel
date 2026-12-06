@@ -25,7 +25,7 @@ export function buildMxWelcome(name = '', at = Date.now()) {
     const hour = Number(mexicoHour.formatToParts(at).find(({ type }) => type === 'hour').value);
     const salute = hour < 12 ? 'Buenos días' : hour < 19 ? 'Buenas tardes' : 'Buenas noches';
     const hello = /^[\p{L}\p{M}][\p{L}\p{M}'’-]{0,39}$/u.test(first || '') ? `${salute}, ${first}.` : `${salute}.`;
-    return `${hello} Soy Ana Lopes, del equipo de la Dra. María Fernandes. Estoy aquí para responder tus dudas y ayudarte a elegir la opción que más te convenga. Cuenta conmigo.`;
+    return `${hello} ¿Cómo estás? Soy Ana Lopes, del equipo de la Dra. María Fernandes. Estoy aquí para responder tus dudas y ayudarte a elegir la opción que más te convenga. Cuenta conmigo.`;
 }
 
 export function buildMxOffer() {

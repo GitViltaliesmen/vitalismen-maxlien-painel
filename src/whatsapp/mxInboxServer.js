@@ -14,6 +14,7 @@ import { createMxDropiBrowser } from './mxDropiBrowser.js';
 import { confirmMxMetaSale, createMxMetaSender, recordMxMetaCheckout } from './mxMetaConversions.js';
 import { linkedDirectAddress, loadLinkedRetryMessage, pruneLinkedRetryMessages, saveLinkedRetryMessage } from './linkedRetryMessageStore.js';
 import { persistMxDeliveryReceipt } from './mxDeliveryReceipts.js';
+import { createMxSendQueue } from './mxSendQueue.js';
 
 const dataDir = process.env.MX_INBOX_STATE_DIR;
 if (!dataDir) throw new Error('MX_INBOX_STATE_DIR ausente');
@@ -78,6 +79,7 @@ const welcomeReady = [...MX_PROOF_KEYS, 'bottle'].every((key) => media.some((ass
 const available = (client) => Boolean(client && client === socket && connection === 'connected');
 const lastInbound = (phone) => journal.all().findLast((item) => item.phone === phone && item.direction === 'in');
 const openingRuns = new Map();
+const enqueueSend = createMxSendQueue();
 const checkoutLookups = new Set();
 
 function resolveCheckoutIdentity(phone, lid) {
@@ -126,6 +128,9 @@ async function sendRecorded(client, address, phone, id, step) {
     return journal.get(id) || pending;
 }
 
+const sendInTurn = (client, address, phone, id, step, signal) => enqueueSend(phone,
+    () => sendRecorded(client, address, phone, id, step), () => available(client) && !signal?.aborted);
+
 function startOpening(record, automatic, qaSimulation = false) {
     const { phone } = record;
     if (qaSimulation && phone !== MX_QA) return false;
@@ -136,7 +141,7 @@ function startOpening(record, automatic, qaSimulation = false) {
     const run = { controller, client, triggerId: record.id, openingId, startedAt: Date.now() };
     const inputs = { journal, record, media, signal: controller.signal, qaSimulation,
         canSend: () => available(client) && welcomeReady,
-        send: (id, step) => sendRecorded(client, record.address, phone, id, step) };
+        send: (id, step) => sendInTurn(client, record.address, phone, id, step, controller.signal) };
     const authorized = () => phone === MX_QA ? qaSimulation || mxCustomerProfile(journal, phone).automation === 'auto'
         : autoCheckout && !journal.get(`profile:${phone}`)?.manualEntry;
     if (automatic && !authorized()) return false;
@@ -156,7 +161,7 @@ function onMxMessage(record) {
             const reply = run.manualBatch ? '' : mxOpeningReply(record.body);
             if (reply && available(run.client)) {
                 const id = `welcome:${phone}:answer:${run.triggerId}`;
-                void sendRecorded(run.client, record.address, phone, id, { text: reply })
+                void sendInTurn(run.client, record.address, phone, id, { text: reply })
                     .catch(() => console.error('MX: falha ao registrar resposta à interrupção'));
             }
         }
@@ -587,7 +592,7 @@ app.post('/api/mx-inbox/chats/:phone/funnel-batch', async (req, res) => {
     journal.save(batch);
     openingRuns.set(phone, run);
     void runMxFunnelSelection({ journal, batch, ...selection, signal: controller.signal, canSend: () => available(client),
-        send: (outId, step) => sendRecorded(client, address, phone, outId, step) })
+        send: (outId, step) => sendInTurn(client, address, phone, outId, step, controller.signal) })
         .catch(() => console.error('MX: falha no bloco manual'))
         .finally(() => { if (openingRuns.get(phone) === run) openingRuns.delete(phone); });
     res.status(202).json({ accepted: 0, total: batch.total, state: 'running' });
@@ -621,7 +626,10 @@ app.post('/api/mx-inbox/chats/:phone', async (req, res) => {
     }
     if (!available(client)) return res.status(503).json({ error: 'Conecte o WhatsApp mexicano.' });
     openingRuns.get(phone)?.controller.abort();
-    const outcome = await sendRecorded(client, address, phone, id, attachment || { text: body });
+    const outcome = await sendInTurn(client, address, phone, id, attachment || { text: body });
+    if (outcome.status === 'stopped') {
+        return res.status(503).json({ error: 'O WhatsApp México desconectou antes do envio. A mensagem ficou no campo de resposta.' });
+    }
     res.status(outcome.status === 'accepted' ? 200 : 202).json(outcome);
 });
 
