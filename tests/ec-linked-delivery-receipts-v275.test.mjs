@@ -37,6 +37,16 @@ test('recibos sem prova, inbound e grupos não alteram mensagens', async () => {
     assert.equal((await applyLinkedDeliveryReceipt({ key: outbound, update: { status: 1 } }, model)).applied, false);
 });
 
+test('falha explícita não apaga recibo de entrega e aceite posterior não esconde a falha', async () => {
+    const writes = [];
+    const model = { async updateMany(filter, update) { writes.push({ filter, update }); return { modifiedCount: 1 }; } };
+    await applyLinkedDeliveryReceipt({ key: outbound, update: { status: 0 } }, model);
+    await applyLinkedDeliveryReceipt({ key: outbound, update: { status: 2 } }, model);
+    assert.equal(writes[0].update.$set.deliveryStatus, 'failed');
+    assert.equal(writes[0].filter.$or[1].ack.$lt, 2);
+    assert.deepEqual(writes[1].filter.providerStatus, { $ne: 'send_failed' });
+});
+
 test('painel não confunde aceite com entrega e sinaliza erro ambíguo', () => {
     const sandbox = {};
     vm.runInNewContext(fs.readFileSync('public/panel-intelligence/delivery-status-v115.js', 'utf8'), sandbox);
@@ -58,13 +68,16 @@ test('produção só aceita o transporte do dispositivo vinculado', () => {
 test('repetição criptográfica recupera o conteúdo original pelo mesmo ID após nova leitura do armazenamento', async () => {
     const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'ec-linked-retry-'));
     try {
-        const response = { key: { id: 'wa-unique-id', fromMe: true }, message: { conversation: 'Teste local, sem envio' } };
+        const response = { key: { id: 'wa-unique-id', fromMe: true, remoteJid: '12345000000@s.whatsapp.net' },
+            message: { conversation: 'Teste local, sem envio' } };
         assert.equal(await saveLinkedRetryMessage(dir, response), true);
-        const restored = await loadLinkedRetryMessage(dir, { id: response.key.id });
+        const restored = await loadLinkedRetryMessage(dir, { ...response.key, remoteJid: '12345000000:2@s.whatsapp.net' });
         assert.equal(restored?.conversation, response.message.conversation);
-        assert.equal(await loadLinkedRetryMessage(dir, { id: 'outro-id' }), undefined);
+        assert.equal(await loadLinkedRetryMessage(dir, { ...response.key, id: 'outro-id' }), undefined);
+        assert.equal(await loadLinkedRetryMessage(dir, { ...response.key, fromMe: false }), undefined);
+        assert.equal(await loadLinkedRetryMessage(dir, { ...response.key, remoteJid: '12345000001@s.whatsapp.net' }), undefined);
         await pruneLinkedRetryMessages(dir);
-        assert.equal((await loadLinkedRetryMessage(dir, { id: response.key.id }))?.conversation, response.message.conversation);
+        assert.equal((await loadLinkedRetryMessage(dir, response.key))?.conversation, response.message.conversation);
     } finally {
         await fs.promises.rm(dir, { recursive: true, force: true });
     }

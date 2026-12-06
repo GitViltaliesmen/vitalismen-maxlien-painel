@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { chromium } from 'playwright';
 
-test('exibe as quatro provas já aceitas no histórico mexicano', async () => {
+test('exibe as provas aceitas e atualiza a entrega individual com o recibo mexicano', async () => {
     const browser = await chromium.launch();
     try {
         const page = await browser.newPage();
@@ -46,6 +46,11 @@ test('exibe as quatro provas já aceitas no histórico mexicano', async () => {
         });
         assert.deepEqual(fetched.sort(), [...privateProofFiles].sort());
         assert.equal(await page.getByAltText('Testemunho 5').count(), 0);
+        assert.equal(await page.getByText(/entrega não confirmada/).count(), 4);
+        messages[0].deliveryState = 'delivered';
+        await page.getByRole('button', { name: 'Atualizar' }).click();
+        await page.getByText(/ · Entregue$/).waitFor();
+        assert.equal(await page.getByText(/entrega não confirmada/).count(), 3);
     } finally {
         await browser.close();
     }

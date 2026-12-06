@@ -12,6 +12,8 @@ import { approveMxDropiOrder, listMxDropiOrders, mxDropiOrderMatchesProfile, pre
 import { mxDropiApprovedBrowserFallback, sendMxDropiOrder } from './mxDropiDispatch.js';
 import { createMxDropiBrowser } from './mxDropiBrowser.js';
 import { confirmMxMetaSale, createMxMetaSender, recordMxMetaCheckout } from './mxMetaConversions.js';
+import { linkedDirectAddress, loadLinkedRetryMessage, pruneLinkedRetryMessages, saveLinkedRetryMessage } from './linkedRetryMessageStore.js';
+import { persistMxDeliveryReceipt } from './mxDeliveryReceipts.js';
 
 const dataDir = process.env.MX_INBOX_STATE_DIR;
 if (!dataDir) throw new Error('MX_INBOX_STATE_DIR ausente');
@@ -93,7 +95,11 @@ function resolveCheckoutIdentity(phone, lid) {
 
 async function lookupManualAddress(client, phone) {
     const peers = await client.onWhatsApp(phone, `521${phone.slice(2)}`);
-    return peers?.find(({ exists, jid }) => exists && mxDeviceOwner(jid) && mxPhone(jid) === phone)?.jid;
+    const peer = peers?.find(({ exists, jid }) => exists && mxDeviceOwner(jid) && mxPhone(jid) === phone);
+    if (!peer) return '';
+    const lid = /^\d+$/.test(peer.lid || '') ? `${peer.lid}@lid` : peer.lid;
+    const address = linkedDirectAddress(lid);
+    return address.endsWith('@lid') ? address : peer.jid;
 }
 
 function profileResponse(phone) {
@@ -104,15 +110,20 @@ function profileResponse(phone) {
 async function sendRecorded(client, address, phone, id, step) {
     const existing = journal.get(id);
     if (existing) return existing;
-    const pending = journal.save({ id, phone, body: step.text, ...(step.file ? { media: step.file } : {}),
+    const providerId = randomUUID().replaceAll('-', '').toUpperCase();
+    const pending = journal.save({ id, phone, address, providerId, body: step.text, ...(step.file ? { media: step.file } : {}),
         direction: 'out', at: Date.now(), status: 'unknown' });
     try {
-        const sent = await client.sendMessage(address, step.payload || { text: step.text }, { messageId: randomUUID().replaceAll('-', '').toUpperCase() });
-        if (sent?.key?.id) return journal.save({ ...pending, status: 'accepted', acceptedAt: Date.now(), providerId: sent.key.id });
+        const sent = await client.sendMessage(address, step.payload || { text: step.text }, { messageId: providerId });
+        if (sent?.key?.id === providerId) {
+            await saveLinkedRetryMessage(authDir, sent).catch(() => console.error('MX: não foi possível guardar o conteúdo do envio'));
+            const current = journal.get(id);
+            return journal.save({ ...current, status: 'accepted', acceptedAt: Date.now() });
+        }
     } catch {
         // Preserve the uncertain attempt because the provider may have accepted it.
     }
-    return pending;
+    return journal.get(id) || pending;
 }
 
 function startOpening(record, automatic, qaSimulation = false) {
@@ -122,7 +133,7 @@ function startOpening(record, automatic, qaSimulation = false) {
     if (openingRuns.has(phone) || journal.get(openingId) || (!qaSimulation && journal.get(`welcome:${phone}:welcome`))) return false;
     const client = socket;
     const controller = new AbortController();
-    const run = { controller, client, triggerId: record.id, openingId };
+    const run = { controller, client, triggerId: record.id, openingId, startedAt: Date.now() };
     const inputs = { journal, record, media, signal: controller.signal, qaSimulation,
         canSend: () => available(client) && welcomeReady,
         send: (id, step) => sendRecorded(client, record.address, phone, id, step) };
@@ -171,10 +182,12 @@ async function connect() {
     let client;
     try {
         await savedCredentials.catch(() => {});
+        await pruneLinkedRetryMessages(authDir).catch(() => console.info('MX: cache de transporte não pôde ser limpo'));
         const webVersion = await fetchLatestWaWebVersion({ timeout: 5000 });
         const { version } = webVersion.isLatest ? webVersion : await fetchLatestBaileysVersion({ timeout: 5000 });
         client = makeWASocket({
             version, auth: auth.state, printQRInTerminal: false, syncFullHistory: false,
+            getMessage: (key) => loadLinkedRetryMessage(authDir, key).catch(() => undefined),
             logger: pino({ level: 'silent' }), browser: Browsers.ubuntu('Chrome')
         });
     } catch {
@@ -182,6 +195,16 @@ async function connect() {
         return;
     }
     socket = client;
+    const receiveReceipts = (entries) => {
+        if (!available(client)) return;
+        for (const entry of entries || []) {
+            const record = persistMxDeliveryReceipt(journal, entry);
+            const run = record && openingRuns.get(record.phone);
+            if (run && record.deliveryState === 'failed' && record.at >= run.startedAt) run.controller.abort();
+        }
+    };
+    client.ev.on('messages.update', receiveReceipts);
+    client.ev.on('message-receipt.update', receiveReceipts);
     const sessionAuth = auth;
     client.ev.on('creds.update', () => {
         if (socket !== client) return;
@@ -560,7 +583,7 @@ app.post('/api/mx-inbox/chats/:phone/funnel-batch', async (req, res) => {
     if (openingRuns.has(phone)) return res.status(409).json({ error: 'Já há uma sequência em andamento nesta conversa.' });
     const controller = new AbortController();
     const batch = { id, phone, state: 'running', accepted: 0, total: selection.steps.length, manualBatch: true, at: Date.now() };
-    const run = { controller, client, triggerId: latest?.id, openingId: id, manualBatch: true };
+    const run = { controller, client, triggerId: latest?.id, openingId: id, manualBatch: true, startedAt: batch.at };
     journal.save(batch);
     openingRuns.set(phone, run);
     void runMxFunnelSelection({ journal, batch, ...selection, signal: controller.signal, canSend: () => available(client),

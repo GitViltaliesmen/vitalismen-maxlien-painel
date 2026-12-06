@@ -144,7 +144,7 @@ function renderPrivateProof(message) {
 function renderMessages(messages, phone) {
     if (selected !== phone) return;
     selectedMessages = messages;
-    const signature = JSON.stringify(messages.map(({ id, status }) => [id, status]));
+    const signature = JSON.stringify(messages.map(({ id, status, deliveryState }) => [id, status, deliveryState]));
     if (lastSelected === phone && signature === lastMessageSignature) return;
     const target = el('conversation');
     const scrollToEnd = lastSelected !== phone || target.scrollHeight - target.scrollTop - target.clientHeight < 48;
@@ -166,7 +166,8 @@ function renderMessages(messages, phone) {
         }
         const timestamp = document.createElement('small');
         const date = new Date(message.at).toLocaleString('pt-BR');
-        const status = message.status === 'accepted' ? ' · Aceita pelo dispositivo' : message.status === 'unknown' ? ' · Resultado não confirmado. Confira no WhatsApp.' : '';
+        const delivery = mxDeliveryLabel(message);
+        const status = delivery ? ` · ${delivery}` : '';
         const simulation = message.id.includes(':qa-cadence-v10:') ? ' · Simulação QA' : '';
         timestamp.textContent = `${date}${status}${simulation}`;
         bubble.append(timestamp);
@@ -180,6 +181,15 @@ function renderMessages(messages, phone) {
         target.append(empty);
     }
     if (scrollToEnd) target.scrollTop = target.scrollHeight;
+}
+
+function mxDeliveryLabel(message) {
+    const described = { server: 'Aceita pelo WhatsApp · aguarda entrega', delivered: 'Entregue',
+        read: 'Lida', failed: 'Falhou no WhatsApp' }[message.deliveryState];
+    if (described) return described;
+    if (message.status === 'accepted') return 'Aceita pelo dispositivo · entrega não confirmada';
+    if (message.status === 'unknown') return 'Resultado não confirmado. Confira no WhatsApp.';
+    return '';
 }
 
 function setProfileOpen(open) {
@@ -626,7 +636,7 @@ el('reply').addEventListener('submit', async (event) => {
         const content = attachment ? { mediaKey: attachment.key } : { text: el('text').value };
         const result = await request(`/chats/${phone}`, { ...content, requestId: crypto.randomUUID() });
         if (selected === phone) {
-            el('feedback').textContent = result.status === 'accepted' ? 'Resposta aceita pelo dispositivo.' : 'Resultado incerto. Verifique no WhatsApp antes de tentar novamente.';
+            el('feedback').textContent = mxDeliveryLabel(result);
             if (attachment) setAttachment();
             else el('text').value = '';
         }
