@@ -1,10 +1,14 @@
 import mongoose from 'mongoose';
 import Order from '../models/Order.js';
 import Ledger from '../models/MetaPurchaseDeliveryV254.js';
+import VslVisit from '../models/VslVisit.js';
 import { integrationPolicyV254, withIntegrationScopeV254 } from './orderIntegrationScopeV254Service.js';
 import { deliverPurchaseV254, purchaseLedgerIdV254, purchaseAttributionV254, preparePurchaseIntentV254, acceptedPurchaseReceiptV254 } from './metaPurchaseDeliveryV254Service.js';
+import { isTurkesteroneMetaOrder, turkesteroneMetaPurchaseConfiguration, turkesteronePurchaseVisitReference, verifiedTurkesteronePurchaseOrigin } from './turkesteroneMetaPurchaseService.js';
+import { getEcuadorOffer } from './ecuadorProductService.js';
 let busy = false;
 export const effectivePurchaseDestinationV254 = (order, resolver) => {
+    if (isTurkesteroneMetaOrder(order)) return resolver(order);
     if (order.tracking?.measurementVersion === 243 && order.tracking?.attributionSource === 'tex_verified_first_touch_v243') return { pixelId: '1100892582698669', route: 'plusmen_tex_v243_private_relay' };
     if (order.tracking?.measurementVersion === 213 && order.tracking?.attributionSource === 'verified_zapi_reference_v213') return { pixelId: '28298613626504767', route: 'vitpower_site_v237' };
     return resolver(order);
@@ -44,7 +48,17 @@ export async function purchaseTickV254() {
     try {
         // Catch prospective confirmations performed through an older writer during a controlled restart.
         const cutoff=new Date(integrationPolicyV254().activatedAt());
-        const missing=await Order.findOne({country:'EC',integration:null,status:{$in:['confirmed','processing','shipped','delivered']},confirmedAt:{$gte:cutoff},currency:'USD',total:{$gt:0},'tracking.productKey':{$in:['tex_ultra_ec','vit_power_ec','nitrix_ec']},'package.quantity':{$in:[1,2,3,6]},'customer.phone':/^\+?5939\d{8}$/,'purchaseDeliveryV254.requestedAt':null}).sort({confirmedAt:1}).lean();
+        const pendingProducts = [{ 'tracking.productKey': { $in: ['tex_ultra_ec','vit_power_ec','nitrix_ec'] } }];
+        const turkesterone = turkesteroneMetaPurchaseConfiguration();
+        if (turkesterone.enabled) pendingProducts.push({
+            'tracking.productKey': 'turkesterone_ec',
+            confirmedAt: { $gte: new Date(turkesterone.activeAt) },
+            $or: [1, 2, 3, 6].map(quantity => ({
+                'package.quantity': quantity,
+                total: getEcuadorOffer({ productKey: 'turkesterone_ec', priceCatalog: 'promotional', quantity }).total
+            }))
+        });
+        const missing=await Order.findOne({country:'EC',integration:null,status:{$in:['confirmed','processing','shipped','delivered']},confirmedAt:{$gte:cutoff},currency:'USD',total:{$gt:0},$or:pendingProducts,'package.quantity':{$in:[1,2,3,6]},'customer.phone':/^\+?5939\d{8}$/,'purchaseDeliveryV254.requestedAt':null}).sort({confirmedAt:1}).lean();
         if(missing&&preparePurchaseIntentV254(missing,{transition:true,fromPersistedConfirmation:true}))await withIntegrationScopeV254({kind:'purchase',orderId:missing.orderId,orderObjectId:String(missing._id),ledgerId:purchaseLedgerIdV254(missing.orderId)},()=>Order.updateOne({_id:missing._id,'purchaseDeliveryV254.requestedAt':null},{$set:{purchaseDeliveryV254:missing.purchaseDeliveryV254}}));
         const stale = await Ledger.findOne({ state: 'sending', leaseUntil: { $lte: new Date() } }).lean();
         if (stale) {
@@ -78,9 +92,20 @@ export async function decoratePurchaseOrdersV254(orders) {
     if(!integrationPolicyV254()||!orders.length)return orders;
     const ids=orders.filter(x=>x.country==='EC'&&!x.integration).map(x=>x.orderId);
     const rows=await Ledger.find({country:'EC',orderId:{$in:ids}}).select('-payload').lean(),byId=new Map(rows.map(x=>[x.orderId,x]));
+    const references = [...new Set(orders.map(turkesteronePurchaseVisitReference).filter(Boolean))];
+    const visits = references.length ? await VslVisit.find({ country: 'EC', productKey: 'turkesterone_ec', visitorId: { $in: references } })
+        .select('country productKey visitorId visitorKey customerPhone lastClickAt attributionClaimedAt attributionClaimSource attributionClaimPhoneHash attributionClaimMessageHash attributionClaimInboundAt tracking.utm_source tracking.fbclid tracking.fbc')
+        .lean() : [];
+    const visitByReference = new Map();
+    for (const visit of visits) {
+        visitByReference.set(visit.visitorId, visitByReference.has(visit.visitorId) ? null : visit);
+    }
     for(const order of orders){if(order.country!=='EC'||order.integration)continue;const row=byId.get(order.orderId);
+        const attribution = row?.attribution || purchaseAttributionV254(order);
+        const origin = attribution.status === 'verified' ? null
+            : verifiedTurkesteronePurchaseOrigin(order, visitByReference.get(turkesteronePurchaseVisitReference(order)));
         order.purchaseDeliveryV254={...(order.purchaseDeliveryV254||{}),state:row?.state||order.purchaseDeliveryV254?.state||(acceptedPurchaseReceiptV254(order)?'accepted':'not_registered'),
-            attempts:row?.attempts||0,lastError:row?.lastError||order.purchaseDeliveryV254?.lastError||'',nextAttemptAt:row?.nextAttemptAt||null,attribution:row?.attribution||purchaseAttributionV254(order)};
+            attempts:row?.attempts||0,lastError:row?.lastError||order.purchaseDeliveryV254?.lastError||'',nextAttemptAt:row?.nextAttemptAt||null,attribution:{...attribution,...origin}};
         if(row?.state==='accepted'&&Number(row.response?.events_received)>0)order.tracking={...(order.tracking||{}),metaPurchaseEventId:row.eventId,metaPurchaseDatasetId:row.datasetId,metaPurchaseSentAt:row.acceptedAt,metaPurchaseResponse:row.response};
     }return orders;
 }

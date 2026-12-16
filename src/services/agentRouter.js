@@ -15,6 +15,7 @@ import { claimMetaAttributionForInboundWhatsapp } from './metaAttributionBridgeS
 import { mergeClaimedVslPreleadIntoContactState } from './vslPreleadPanelService.js';
 import { ecBaileysTextMode } from '../whatsapp/ecTransportMode.js';
 import { linkedDeviceAutoReplyAllowed } from './linkedDeviceCanaryPolicy.js';
+import { isTurkesteroneEcuadorRequestV276, turkesteroneLeadFieldsV276, turkesteroneVisitReference } from './turkesteroneEcuadorContractV276.js';
 
 const VIT_POWER_PRODUCT_KEY = 'vit_power_ec';
 const NITRIX_PRODUCT_KEY = 'nitrix_ec';
@@ -903,9 +904,14 @@ export const routeIncomingMessage = async (payload) => {
             countryCode
         });
     }
+    let turkesteroneQaPreleadAfterReset = null;
+    const turkesteroneReference = isTurkesteroneEcuadorRequestV276(body)
+        ? turkesteroneVisitReference(turkesteroneLeadFieldsV276(body).reference)
+        : '';
+    const newTurkesteroneVisit = turkesteroneReference && turkesteroneReference !== state.metadata?.vslVisitorId;
     if (
         (countryCode === OFFICIAL_COUNTRY || priorityBotTestPhone)
-        && !state.metadata?.vslVisitId
+        && (!state.metadata?.vslVisitId || newTurkesteroneVisit)
         && body.trim()
     ) {
         const preleadClaim = await claimMetaAttributionForInboundWhatsapp({
@@ -920,7 +926,15 @@ export const routeIncomingMessage = async (payload) => {
             error: error.message || String(error)
         }));
         if (preleadClaim.ok && preleadClaim.claimed) {
-            mergeClaimedVslPreleadIntoContactState({ state, claim: preleadClaim });
+            if (
+                priorityBotTestPhone
+                && !state.metadata?.fullFunnelTestEnabled
+                && preleadClaim.confidence === 'turkesterone_reference_exact_message'
+            ) {
+                turkesteroneQaPreleadAfterReset = preleadClaim;
+            } else {
+                mergeClaimedVslPreleadIntoContactState({ state, claim: preleadClaim });
+            }
         } else if (preleadClaim.reason === 'ambiguous_exact_visit') {
             console.warn(`[ROUTER] prelead VSL ambiguo; correlacao bloqueada | chat=${chatId}`);
         }
@@ -1010,6 +1024,9 @@ export const routeIncomingMessage = async (payload) => {
     if (priorityBotTestPhone) {
         if (!state.metadata?.fullFunnelTestEnabled) {
             resetPriorityBotTestConversationMemory(state);
+            if (turkesteroneQaPreleadAfterReset) {
+                mergeClaimedVslPreleadIntoContactState({ state, claim: turkesteroneQaPreleadAfterReset });
+            }
         }
         state.countryCode = OFFICIAL_COUNTRY;
         state.human = {

@@ -10,6 +10,7 @@ import { recordZapiOutboundMirror } from '../services/zapiOutboundMirrorService.
 import { operatorNoAutoResendForTarget } from '../services/operatorNoAutoResendService.js';
 import { assertTransportPersistenceAllowed } from '../services/strictReadOnlyObservationService.js';
 import { ecMediaAllowedForTransport } from './ecTransportMode.js';
+import { turkesteroneInitialMediaAllowed } from '../services/turkesteroneInitialMediaPolicy.js';
 import { recordEcMediaHandoff } from './ecMediaHandoff.js';
 import {
     classifyPostSaleProviderFailureV116,
@@ -17,7 +18,9 @@ import {
 } from '../services/postSaleTransactionalSafetyV116Service.js';
 
 export const sendImage = async (jid, imagePath, caption = '', options = {}) => {
-    if (!ecMediaAllowedForTransport(process.env, options)) {
+    const mediaRequest = { options, jid, kind: 'image', filePath: imagePath };
+    const turkesteroneMedia = turkesteroneInitialMediaAllowed(mediaRequest) ? mediaRequest : null;
+    if (!turkesteroneMedia && !ecMediaAllowedForTransport(process.env, options)) {
         await recordEcMediaHandoff({ jid, recipientDigits: options.recipientDigits, kind: 'imagem' });
         return false;
     }
@@ -31,7 +34,7 @@ export const sendImage = async (jid, imagePath, caption = '', options = {}) => {
     const sessionId = route.sessionId;
     const ownDigits = getOwnPhoneDigits(sessionId);
     const sendMode = options.sendMode || '';
-    const guard = canSendOutbound({ jid, text: caption, sessionId, ownDigits, kind: 'image', recipientDigits: options.recipientDigits || '', manualPanelMediaAuthorized: options.manualPanelMediaAuthorized === true });
+    const guard = canSendOutbound({ jid, text: caption, sessionId, ownDigits, kind: 'image', recipientDigits: options.recipientDigits || '', manualPanelMediaAuthorized: options.manualPanelMediaAuthorized === true, turkesteroneMedia });
     if (!guard.allowed) {
         console.log(`[LOG_SEND_BLOCKED] imagem bloqueada -> ${jid} | reason=${guard.reason}`);
         return false;
@@ -98,7 +101,8 @@ export const sendImage = async (jid, imagePath, caption = '', options = {}) => {
         }
     }
 
-    const maxAttempts = postSaleTransactionalOutbound(options) || options.manualPanelMediaAuthorized === true ? 1 : 2;
+    const singleAttempt = Boolean(turkesteroneMedia) || options.manualPanelMediaAuthorized === true;
+    const maxAttempts = postSaleTransactionalOutbound(options) || singleAttempt ? 1 : 2;
     for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
         const sock = getSock(sessionId);
         const sId = getSocketId(sessionId);
@@ -116,7 +120,7 @@ export const sendImage = async (jid, imagePath, caption = '', options = {}) => {
             }, { sendMode });
             console.log(`[LOG_SEND_USING_SOCKET] [socketId=${sId}] 🖼️ Imagem disparada -> ${jid} | pacing=${pacing.waitedMs}ms/${pacing.presence} | after=${afterSendMs}ms | tentativa=${attempt} | session=${sessionId || 'auto'}`);
             const providerMessageId = result?.key?.id || result?.message?.key?.id || '';
-            if (!result || options.manualPanelMediaAuthorized === true && !providerMessageId) return options.returnDetails === true
+            if (!result || singleAttempt && !providerMessageId) return options.returnDetails === true
                 ? { ok: false, provider: 'baileys', providerAttempted: true, ambiguous: true, providerStatus: 'ambiguous', error: 'send_image_unconfirmed' }
                 : false;
             recordOutboundSend({ sessionId, jid });
@@ -134,9 +138,9 @@ export const sendImage = async (jid, imagePath, caption = '', options = {}) => {
                         ok: false,
                         provider: 'baileys',
                         providerAttempted: true,
-                        ambiguous: options.manualPanelMediaAuthorized === true || disposition?.ambiguous === true,
+                        ambiguous: singleAttempt || disposition?.ambiguous === true,
                         terminalState: disposition?.terminalState || '',
-                        providerStatus: options.manualPanelMediaAuthorized === true ? 'ambiguous' : disposition?.providerStatus || 'failed',
+                        providerStatus: singleAttempt ? 'ambiguous' : disposition?.providerStatus || 'failed',
                         error: error.message || 'send_image_failed'
                     };
                 }
