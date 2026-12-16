@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { proto } from '@whiskeysockets/baileys';
+import { loadWhatsAppProvider } from './linkedBaileysProvider.js';
 
 const MAX_BYTES = 1024 * 1024;
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
@@ -17,6 +17,7 @@ const fileName = (key) => {
 export const saveLinkedRetryMessage = async (authDir, response) => {
     const name = fileName(response?.key);
     if (!name || !response?.message) return false;
+    const { proto } = await loadWhatsAppProvider();
     const payload = Buffer.from(proto.Message.encode(response.message).finish());
     if (!payload.length || payload.length > MAX_BYTES) return false;
     const dir = path.join(authDir, folder);
@@ -41,6 +42,7 @@ export const loadLinkedRetryMessage = async (authDir, key) => {
     try {
         const stat = await fs.stat(file);
         if (!stat.isFile() || stat.size < 1 || stat.size > MAX_BYTES || Date.now() - stat.mtimeMs > MAX_AGE_MS) return undefined;
+        const { proto } = await loadWhatsAppProvider();
         return proto.Message.decode(await fs.readFile(file));
     } catch (error) {
         if (error.code === 'ENOENT') return undefined;

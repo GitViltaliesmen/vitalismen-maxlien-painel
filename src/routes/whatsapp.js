@@ -7142,7 +7142,8 @@ router.post('/send', authMiddleware, async (req, res) => {
             outboundContext: sendMode === 'manual_panel' ? 'manual_panel_text' : '',
             returnDetails: true
         });
-        const sent = typeof sendResult === 'object' ? sendResult.ok !== false : Boolean(sendResult);
+        const sent = typeof sendResult === 'object' ? sendResult?.ok === true : Boolean(sendResult);
+        const reconcileRequired = !sent && sendMode === 'manual_panel' && sendResult?.ambiguous === true;
         if (sent) {
             const state = await findOrCreateContactState(phone);
             applyManualSendHold(state, { phone, user: req.user });
@@ -7175,8 +7176,8 @@ router.post('/send', authMiddleware, async (req, res) => {
                     ? (zapiOperationalPanelPhone() || effectiveSessionId)
                     : effectiveSessionId,
                 quotedMessage,
-                deliveryStatus: 'request_failed',
-                sendError: sendResult?.error || 'WhatsApp nao confirmou o envio. Verifique a conexao do celular.',
+                deliveryStatus: reconcileRequired ? 'unconfirmed' : 'request_failed',
+                sendError: sendResult?.error || 'O WhatsApp não confirmou o envio.',
                 provider: sendResult?.provider || '',
                 providerMessageId: sendResult?.providerMessageId || '',
                 providerZaapId: sendResult?.providerZaapId || '',
@@ -7192,7 +7193,9 @@ router.post('/send', authMiddleware, async (req, res) => {
             providerMessageId: sendResult?.providerMessageId || '',
             providerZaapId: sendResult?.providerZaapId || '',
             messageRecordId: storedMessageRecordId,
-            deliveryStatus: sent && sendResult?.provider === 'zapi' ? 'provider_accepted' : sent ? 'sent' : 'request_failed'
+            reconcileRequired,
+            deliveryStatus: sent && sendResult?.provider === 'zapi' ? 'provider_accepted'
+                : sent ? 'sent' : reconcileRequired ? 'unconfirmed' : 'request_failed'
         });
     } catch (error) {
         console.error('Send message error:', error);

@@ -2,7 +2,7 @@
 import path from 'path';
 import crypto from 'crypto';
 import { enqueueMessage } from './queue.js';
-import { downloadMediaMessage } from '@whiskeysockets/baileys';
+import { linkedInboundPhone, loadWhatsAppProvider, processLinkedNotifyMessages } from './linkedBaileysProvider.js';
 import { routeIncomingMessage } from '../services/agentRouter.js';
 import { runVerifiedBaileysInboundV265 } from '../services/ecBotCoreRuntimeIntegrationV78Service.js';
 import { getOwnPhoneDigits } from './connection.js';
@@ -165,6 +165,7 @@ const mediaExtensionFromMime = (mime = '', fallback = 'bin') => {
 
 const saveInboundMediaFile = async ({ msg, message = {}, mediaType = '', sock, existingBuffer = null }) => {
     const payload = getInboundMediaPayload(message);
+    const { downloadMediaMessage } = await loadWhatsAppProvider();
     const buffer = existingBuffer || await downloadMediaMessage(
         msg,
         'buffer',
@@ -222,17 +223,19 @@ const recordInboundMediaMessage = async ({ remoteJid, senderPn = '', messageId =
 };
 
 export const setupDispatcher = (sock, currentSocketId = 'N/A', sessionId = 'default') => {
-    sock.ev.on('messages.upsert', async (payload) => {
-        const { messages, type } = payload;
-        const msg = messages[0];
+    const processMessage = async (msg, type) => {
         if (debugUpsert && msg) {
             console.log(`[DISPATCHER_DEBUG] upsert type=${type} fromMe=${Boolean(msg.key?.fromMe)} remote=${msg.key?.remoteJid || ''} senderPn=${msg.key?.senderPn || ''} id=${msg.key?.id || ''} keys=${Object.keys(msg.message || {}).join(',')} | session=${sessionId}`);
         }
-        if (!msg || !msg.message || msg.key.fromMe) return;
+        if (!msg?.message || !msg.key?.remoteJid || msg.key.fromMe) return;
         if (!['notify', 'append'].includes(String(type || ''))) return;
         if (ecBaileysTextMode() && type !== 'notify') return;
         const remoteJid = msg.key.remoteJid;
-        const senderPn = msg.key?.senderPn || msg.key?.participant || null;
+        const linked = ecBaileysTextMode();
+        const lidMapping = sock.signalRepository?.lidMapping;
+        const senderPn = linked
+            ? await linkedInboundPhone(msg.key, lidMapping?.getPNForLID?.bind(lidMapping))
+            : msg.key?.senderPn || msg.key?.participant || null;
         const canaryDecision = evaluateCanaryV75Recipient(senderPn || remoteJid, {
             surface: 'baileys_dispatcher_inbound'
         });
@@ -240,7 +243,7 @@ export const setupDispatcher = (sock, currentSocketId = 'N/A', sessionId = 'defa
             console.log(`[DISPATCHER] inbound bloqueado pela microlayer V75 | reason=${canaryDecision.reason} | session=${sessionId}`);
             return;
         }
-        const knownEcPhone = await knownEcuadorPhoneForLid(remoteJid);
+        const knownEcPhone = senderPn && linked ? '' : await knownEcuadorPhoneForLid(remoteJid);
         const operationalPanelPhone = isOperationalPanelPhone(remoteJid, senderPn);
         if (ecOnlyInboundEnabled() && !operationalPanelPhone && !isAllowedEcuadorCustomerJid(remoteJid, senderPn) && !knownEcPhone) {
             console.log(`[DISPATCHER] inbound bloqueado fora do EC -> ${remoteJid} | senderPn=${senderPn || 'sem_senderPn'} | session=${sessionId}`);
@@ -269,6 +272,7 @@ export const setupDispatcher = (sock, currentSocketId = 'N/A', sessionId = 'defa
                 const audioMessage = getInboundAudioMessage(message);
                 if (!effectiveText && audioMessage) {
                     try {
+                        const { downloadMediaMessage } = await loadWhatsAppProvider();
                         downloadedMediaBuffer = await downloadMediaMessage(
                             msg,
                             'buffer',
@@ -392,10 +396,16 @@ export const setupDispatcher = (sock, currentSocketId = 'N/A', sessionId = 'defa
             try {
                 return await runVerifiedBaileysInboundV265({ socket: sock, sessionId,
                     messageId: msg.key.id, ownerPhoneDigits: ownDigits,
-                    senderPhoneDigits: digitsOnly(senderPn) || knownEcPhone || remoteDigits }, processInbound);
+                    senderPhoneDigits: digitsOnly(senderPn) || knownEcPhone }, processInbound);
             } catch (error) {
                 console.error('[DISPATCHER] inbound do dispositivo bloqueado:', error.message);
             }
         });
+    };
+    sock.ev.on('messages.upsert', async ({ messages = [], type }) => {
+        if (!ecBaileysTextMode()) return processMessage(messages[0], type);
+        if (type !== 'notify') return;
+        await processLinkedNotifyMessages(messages, (message) => processMessage(message, type),
+            (error) => console.error('[DISPATCHER] falha na entrada WhatsApp:', error.message));
     });
 };
