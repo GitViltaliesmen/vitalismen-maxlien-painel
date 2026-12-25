@@ -4,6 +4,7 @@ import { handleVitPowerBurstInboundV228 } from './vitPowerBurstRuntimeV228Servic
 import { currentEcBotCoreRuntimeContextV78 } from './ecBotCoreRuntimeIntegrationV78Service.js';
 import {routeGiraInbound} from './gira21x/cohort.mjs';
 import {turkesteroneHybridHandoff} from './gira21x/turkesterone-ec-inbound.mjs';
+import {sendTurkesteroneHybridGreeting} from './gira21x/turkesterone-ec-opening.mjs';
 import {turkesteroneHybridEntryReference} from '../../public/turkesterona-ec/hybrid-entry.mjs';
 import ContactState from '../models/ContactState.js';
 import Message from '../models/Message.js';
@@ -1033,9 +1034,23 @@ export const routeIncomingMessage = async (payload) => {
         }
         if (handoff.testOnly) state.metadata.testOnly = true;
         state.markModified?.('metadata');
-        state.human = { ...state.human, mode: 'manual' };
         await state.save();
-        return { handled: true, reason: 'turkesterone_hybrid_attendance' };
+        if (handoff.status !== 'ready_for_attendance') {
+            return { handled: true, reason: 'turkesterone_hybrid_origin_unconfirmed' };
+        }
+        const greeting = await sendTurkesteroneHybridGreeting({
+            state, handoff, chatId, phone: senderPhoneDigits, sessionId, messageId
+        }).catch(() => 'needs_review');
+        state.human = { ...state.human, mode: 'manual' };
+        await ContactState.updateOne({ _id: state._id, 'metadata.turkesteroneHybridLead.messageId': messageId }, {
+            $set: { 'human.mode': 'manual' }
+        });
+        return { handled: true, reason: 'turkesterone_hybrid_attendance', greeting };
+    }
+    const hybridStatus = state.metadata.turkesteroneHybridLead?.status;
+    if (hybridStatus === 'origin_unconfirmed' || (hybridStatus === 'ready_for_attendance' && state.human?.mode === 'manual')) {
+        await state.save();
+        return { handled: true, reason: 'turkesterone_hybrid_manual_follow_up' };
     }
 
     // Verification only: no commercial reply, order, human release or QA reset.

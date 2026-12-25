@@ -57,9 +57,19 @@ const vitPowerBurstV228Schema = new mongoose.Schema({
     history: [{ ids: [String], sentAt: Date, providerMessageId: String, _id: false }]
 }, { _id: false });
 
+const turkesteroneHybridGreetingSchema = new mongoose.Schema({
+    attemptedAt: Date,
+    acceptedAt: Date,
+    messageId: String,
+    reference: String,
+    providerMessageId: String,
+    status: { type: String, enum: ['reserved', 'history_match', 'accepted', 'unconfirmed'] }
+}, { _id: false });
+
 const contactStateSchema = new mongoose.Schema({
     vitPowerB01: { type: vitPowerB01Schema, default: undefined },
     vitPowerBurstV228: { type: vitPowerBurstV228Schema, default: undefined },
+    turkesteroneHybridGreeting: { type: turkesteroneHybridGreetingSchema, default: undefined },
     chatId: {
         type: String,
         required: true,
