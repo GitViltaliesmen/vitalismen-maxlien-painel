@@ -148,6 +148,7 @@ import {
     listPendingVslPreleadPanelChats,
     projectVslPreleadPanelChat
 } from '../services/vslPreleadPanelService.js';
+import { turkesteroneEcHybridPanelOffer } from '../services/gira21x/turkesterone-ec-catalog.mjs';
 
 const router = express.Router();
 const debugRoutesEnabled = String(process.env.ENABLE_WHATSAPP_DEBUG_ROUTES || '') === '1';
@@ -4964,6 +4965,7 @@ router.get('/chats', async (req, res) => {
                     vslProductKey: contactState?.metadata?.vslProductKey || null,
                     vslProductName: contactState?.metadata?.vslProductName || null,
                     vslPath: contactState?.metadata?.vslPath || null,
+                    turkesteroneHybridLead: turkesteroneEcHybridPanelOffer(contactState?.metadata?.turkesteroneHybridLead),
                     identityConflict: contactState?.metadata?.identityConflict || null,
                     customerDraft: {
                         ...panelDraft,
@@ -5256,6 +5258,7 @@ router.get('/chats', async (req, res) => {
                 vslProductKey: contactState?.metadata?.vslProductKey || null,
                 vslProductName: contactState?.metadata?.vslProductName || null,
                 vslPath: contactState?.metadata?.vslPath || null,
+                turkesteroneHybridLead: turkesteroneEcHybridPanelOffer(contactState?.metadata?.turkesteroneHybridLead),
                 identityConflict: contactState?.metadata?.identityConflict || null,
                 customerDraft: {
                     ...panelDraft,

@@ -3,6 +3,8 @@ import { handleTexLinkConfirmationV242 } from './texUltraLinkedRuntimeV242Servic
 import { handleVitPowerBurstInboundV228 } from './vitPowerBurstRuntimeV228Service.js';
 import { currentEcBotCoreRuntimeContextV78 } from './ecBotCoreRuntimeIntegrationV78Service.js';
 import {routeGiraInbound} from './gira21x/cohort.mjs';
+import {turkesteroneHybridHandoff} from './gira21x/turkesterone-ec-inbound.mjs';
+import {turkesteroneHybridEntryReference} from '../../public/turkesterona-ec/hybrid-entry.mjs';
 import ContactState from '../models/ContactState.js';
 import Message from '../models/Message.js';
 import Order from '../models/Order.js';
@@ -905,6 +907,8 @@ export const routeIncomingMessage = async (payload) => {
         });
     }
     let turkesteroneQaPreleadAfterReset = null;
+    let inboundPreleadClaim;
+    const hybridReference = turkesteroneHybridEntryReference(body);
     const turkesteroneReference = isTurkesteroneEcuadorRequestV276(body)
         ? turkesteroneVisitReference(turkesteroneLeadFieldsV276(body).reference)
         : '';
@@ -925,7 +929,8 @@ export const routeIncomingMessage = async (payload) => {
             reason: 'canonical_prelead_claim_error',
             error: error.message || String(error)
         }));
-        if (preleadClaim.ok && preleadClaim.claimed) {
+        inboundPreleadClaim = preleadClaim;
+        if (preleadClaim.ok && preleadClaim.claimed && !hybridReference) {
             if (
                 priorityBotTestPhone
                 && !state.metadata?.fullFunnelTestEnabled
@@ -1010,6 +1015,27 @@ export const routeIncomingMessage = async (payload) => {
         await state.save();
         console.log(`[ROUTER] inbound operacional salvo sem automacao | chat=${chatId} | senderPn=${senderPn || 'sem_senderPn'} | session=${sessionId || 'sem_session'}`);
         return;
+    }
+
+    if (hybridReference) {
+        const handoff = turkesteroneHybridHandoff({
+            text: body, country: countryCode, provider: payload.provider, phone: senderPhoneDigits,
+            messageId, sessionId, received: currentEcBotCoreRuntimeContextV78()?.baileysInbound,
+            recovered: payload.recovered === true, claim: inboundPreleadClaim
+        });
+        if (!handoff) {
+            await state.save();
+            return { handled: true, skipped: true, reason: 'hybrid_inbound_not_verified' };
+        }
+        const existing = state.metadata.turkesteroneHybridLead;
+        if (existing?.reference !== handoff.reference || existing.status !== 'ready_for_attendance') {
+            state.metadata.turkesteroneHybridLead = handoff;
+        }
+        if (handoff.testOnly) state.metadata.testOnly = true;
+        state.markModified?.('metadata');
+        state.human = { ...state.human, mode: 'manual' };
+        await state.save();
+        return { handled: true, reason: 'turkesterone_hybrid_attendance' };
     }
 
     // Verification only: no commercial reply, order, human release or QA reset.
