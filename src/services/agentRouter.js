@@ -3,6 +3,9 @@ import { handleTexLinkConfirmationV242 } from './texUltraLinkedRuntimeV242Servic
 import { handleVitPowerBurstInboundV228 } from './vitPowerBurstRuntimeV228Service.js';
 import { currentEcBotCoreRuntimeContextV78 } from './ecBotCoreRuntimeIntegrationV78Service.js';
 import {routeGiraInbound} from './gira21x/cohort.mjs';
+import {turkesteroneHybridHandoff} from './gira21x/turkesterone-ec-inbound.mjs';
+import {sendTurkesteroneHybridGreeting} from './gira21x/turkesterone-ec-opening.mjs';
+import {turkesteroneHybridEntryReference} from '../../public/turkesterona-ec/hybrid-entry.mjs';
 import ContactState from '../models/ContactState.js';
 import Message from '../models/Message.js';
 import Order from '../models/Order.js';
@@ -15,6 +18,7 @@ import { claimMetaAttributionForInboundWhatsapp } from './metaAttributionBridgeS
 import { mergeClaimedVslPreleadIntoContactState } from './vslPreleadPanelService.js';
 import { ecBaileysTextMode } from '../whatsapp/ecTransportMode.js';
 import { linkedDeviceAutoReplyAllowed } from './linkedDeviceCanaryPolicy.js';
+import { isTurkesteroneEcuadorRequestV276, turkesteroneLeadFieldsV276, turkesteroneVisitReference } from './turkesteroneEcuadorContractV276.js';
 
 const VIT_POWER_PRODUCT_KEY = 'vit_power_ec';
 const NITRIX_PRODUCT_KEY = 'nitrix_ec';
@@ -903,9 +907,16 @@ export const routeIncomingMessage = async (payload) => {
             countryCode
         });
     }
+    let turkesteroneQaPreleadAfterReset = null;
+    let inboundPreleadClaim;
+    const hybridReference = turkesteroneHybridEntryReference(body);
+    const turkesteroneReference = isTurkesteroneEcuadorRequestV276(body)
+        ? turkesteroneVisitReference(turkesteroneLeadFieldsV276(body).reference)
+        : '';
+    const newTurkesteroneVisit = turkesteroneReference && turkesteroneReference !== state.metadata?.vslVisitorId;
     if (
         (countryCode === OFFICIAL_COUNTRY || priorityBotTestPhone)
-        && !state.metadata?.vslVisitId
+        && (!state.metadata?.vslVisitId || newTurkesteroneVisit)
         && body.trim()
     ) {
         const preleadClaim = await claimMetaAttributionForInboundWhatsapp({
@@ -919,8 +930,17 @@ export const routeIncomingMessage = async (payload) => {
             reason: 'canonical_prelead_claim_error',
             error: error.message || String(error)
         }));
-        if (preleadClaim.ok && preleadClaim.claimed) {
-            mergeClaimedVslPreleadIntoContactState({ state, claim: preleadClaim });
+        inboundPreleadClaim = preleadClaim;
+        if (preleadClaim.ok && preleadClaim.claimed && !hybridReference) {
+            if (
+                priorityBotTestPhone
+                && !state.metadata?.fullFunnelTestEnabled
+                && preleadClaim.confidence === 'turkesterone_reference_exact_message'
+            ) {
+                turkesteroneQaPreleadAfterReset = preleadClaim;
+            } else {
+                mergeClaimedVslPreleadIntoContactState({ state, claim: preleadClaim });
+            }
         } else if (preleadClaim.reason === 'ambiguous_exact_visit') {
             console.warn(`[ROUTER] prelead VSL ambiguo; correlacao bloqueada | chat=${chatId}`);
         }
@@ -998,6 +1018,41 @@ export const routeIncomingMessage = async (payload) => {
         return;
     }
 
+    if (hybridReference) {
+        const handoff = turkesteroneHybridHandoff({
+            text: body, country: countryCode, provider: payload.provider, phone: senderPhoneDigits,
+            messageId, sessionId, received: currentEcBotCoreRuntimeContextV78()?.baileysInbound,
+            recovered: payload.recovered === true, claim: inboundPreleadClaim
+        });
+        if (!handoff) {
+            await state.save();
+            return { handled: true, skipped: true, reason: 'hybrid_inbound_not_verified' };
+        }
+        const existing = state.metadata.turkesteroneHybridLead;
+        if (existing?.reference !== handoff.reference || existing.status !== 'ready_for_attendance') {
+            state.metadata.turkesteroneHybridLead = handoff;
+        }
+        if (handoff.testOnly) state.metadata.testOnly = true;
+        state.markModified?.('metadata');
+        await state.save();
+        if (handoff.status !== 'ready_for_attendance') {
+            return { handled: true, reason: 'turkesterone_hybrid_origin_unconfirmed' };
+        }
+        const greeting = await sendTurkesteroneHybridGreeting({
+            state, handoff, chatId, phone: senderPhoneDigits, sessionId, messageId
+        }).catch(() => 'needs_review');
+        state.human = { ...state.human, mode: 'manual' };
+        await ContactState.updateOne({ _id: state._id, 'metadata.turkesteroneHybridLead.messageId': messageId }, {
+            $set: { 'human.mode': 'manual' }
+        });
+        return { handled: true, reason: 'turkesterone_hybrid_attendance', greeting };
+    }
+    const hybridStatus = state.metadata.turkesteroneHybridLead?.status;
+    if (hybridStatus === 'origin_unconfirmed' || (hybridStatus === 'ready_for_attendance' && state.human?.mode === 'manual')) {
+        await state.save();
+        return { handled: true, reason: 'turkesterone_hybrid_manual_follow_up' };
+    }
+
     // Verification only: no commercial reply, order, human release or QA reset.
     if (/^Hola, quiero el tratamiento Tex Ultra\.\r?\nConfirmar chat:/.test(body)) await state.save();
     const texLinkV242 = await handleTexLinkConfirmationV242({ state, inboundText: body, sourceMessageId: messageId, sessionId, recovered: payload.recovered === true });
@@ -1010,6 +1065,9 @@ export const routeIncomingMessage = async (payload) => {
     if (priorityBotTestPhone) {
         if (!state.metadata?.fullFunnelTestEnabled) {
             resetPriorityBotTestConversationMemory(state);
+            if (turkesteroneQaPreleadAfterReset) {
+                mergeClaimedVslPreleadIntoContactState({ state, claim: turkesteroneQaPreleadAfterReset });
+            }
         }
         state.countryCode = OFFICIAL_COUNTRY;
         state.human = {
