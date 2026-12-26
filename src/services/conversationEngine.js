@@ -5,6 +5,7 @@ import { principalSdrQaRuntimeReadyV212 } from './principalSdrQaIngressV212Servi
 import { createPrincipalSdrRuntime } from './principalSdrFreeflowRuntimeService.js';
 import OutboundDedupe from '../models/OutboundDedupe.js';
 import { getEcuadorOffer, ECUADOR_PRODUCTS } from './ecuadorProductService.js';
+import { isTurkesteroneContactV276, isTurkesteroneEcuadorRequestV276 } from './turkesteroneEcuadorContractV276.js';
 import { resolveCustomerDataDraft } from './customerDataResolutionService.js';
 import { resolveEcQaTestContextV78 } from './ecQaTestResetV78Service.js';
 import fs from 'fs';
@@ -56,6 +57,7 @@ const digitsOnly = (value) => String(value || '').replace(/\D/g, '');
 const NITRIX_AGENT_KEY = 'nitrix_ec';
 const VIT_POWER_AGENT_KEY = 'vit_power_ec';
 const TEX_ULTRA_AGENT_KEY = 'tex_ultra_ec';
+const TURKESTERONE_AGENT_KEY = 'turkesterone_ec';
 const NITRIX_PRODUCT_NAME = 'Nitrix Oxide Ecuador';
 const TEX_ULTRA_PRODUCT_NAME = 'Tex Ultra Ecuador';
 const NITRIX_BOTTLE_MEDIA = '/media/sales/ec/nitrix_bottle.png';
@@ -122,8 +124,11 @@ const resolveAgentProfileForMessage = ({ text = '', contactState = {}, requested
     // Product provenance is persistent. A word typed in a message must not
     // switch an established Nitrix client into the Vit Power funnel.
     if (contactCameFromTexUltra(contactState)) return AGENT_PROFILES[TEX_ULTRA_AGENT_KEY] || requestedProfile;
+    if (isTurkesteroneContactV276(contactState) || isTurkesteroneEcuadorRequestV276(text)) {
+        return AGENT_PROFILES[TURKESTERONE_AGENT_KEY] || requestedProfile;
+    }
     if (contactCameFromNitrix(contactState)) return AGENT_PROFILES[NITRIX_AGENT_KEY] || requestedProfile;
-    if ([NITRIX_AGENT_KEY, VIT_POWER_AGENT_KEY, TEX_ULTRA_AGENT_KEY].includes(requestedProfile?.key)) return requestedProfile;
+    if ([NITRIX_AGENT_KEY, VIT_POWER_AGENT_KEY, TEX_ULTRA_AGENT_KEY, TURKESTERONE_AGENT_KEY].includes(requestedProfile?.key)) return requestedProfile;
     if (explicitlyMentionsVitPower(text)) return AGENT_PROFILES[VIT_POWER_AGENT_KEY] || requestedProfile;
     return requestedProfile || null;
 };
@@ -8193,6 +8198,34 @@ export const handleAgentConversation = async (msg, agentProfile = null) => {
                 agentProfile
             });
             console.log(`[TEX-ULTRA-GUARD] Funis Nitrix/Vit Power bloqueados; contato em atendimento manual -> ${chatId}`);
+            return;
+        }
+        if (agentProfile?.key === TURKESTERONE_AGENT_KEY) {
+            const now = new Date();
+            await ContactState.updateOne({ _id: msg.contactStateId }, {
+                $set: {
+                    'human.mode': 'manual',
+                    'human.assignedName': 'Atendimento Turkesterone EC',
+                    'human.lastManualAt': now,
+                    'human.lastManualBy': 'turkesterone_manual_only',
+                    'human.note': 'Atendimento manual Turkesterone Ecuador; Dropi ainda sem SKU/URL confirmado.',
+                    'metadata.productKey': TURKESTERONE_AGENT_KEY,
+                    'metadata.productName': 'Turkesterone Ecuador',
+                    'metadata.productMedia': '/media/sales/ec/turkesterone.png',
+                    'metadata.customerDraft.productKey': TURKESTERONE_AGENT_KEY,
+                    'metadata.customerDraft.productName': 'Turkesterone Ecuador',
+                    'metadata.customerDraft.productMedia': '/media/sales/ec/turkesterone.png',
+                    'metadata.customerDraft.source': 'vsl_ec_turkesterone',
+                    'metadata.customerDraft.priceCatalog': 'promotional',
+                    'metadata.customerDraft.message': String(text || '').slice(0, 700),
+                    'metadata.customerDraft.updatedAt': now.toISOString(),
+                    [`metadata.perAgentMemory.${TURKESTERONE_AGENT_KEY}.humanHandoffAt`]: now,
+                    [`metadata.perAgentMemory.${TURKESTERONE_AGENT_KEY}.humanHandoffReason`]: 'turkesterone_manual_only',
+                    [`metadata.perAgentMemory.${TURKESTERONE_AGENT_KEY}.lastFunnelStage`]: 'turkesterone_manual_handoff'
+                },
+                $addToSet: { tags: { $each: ['TURKESTERONE_EC', 'AGUARDANDO_ATENDIMENTO', 'DROPI_PRODUCT_UNCONFIGURED'] } }
+            }).catch((error) => console.warn(`[TURKESTERONE] handoff não persistido: ${error.message}`));
+            console.log(`[TURKESTERONE-GUARD] Atendimento manual; sem uso de funil/mídia alheia -> ${chatId}`);
             return;
         }
 

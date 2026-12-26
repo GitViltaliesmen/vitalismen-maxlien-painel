@@ -1,7 +1,7 @@
 import { installVitPowerContactHooksV237 } from '../services/vitPowerMeasurementV213Application.js';
 import mongoose from 'mongoose';
 
-const EC_PRODUCT_KEYS = ['vit_power_ec', 'nitrix_ec', 'tex_ultra_ec'];
+const EC_PRODUCT_KEYS = ['vit_power_ec', 'nitrix_ec', 'tex_ultra_ec', 'turkesterone_ec'];
 
 const customerDataResolutionSchema = new mongoose.Schema({
     version: { type: Number, default: 28 },
@@ -57,9 +57,28 @@ const vitPowerBurstV228Schema = new mongoose.Schema({
     history: [{ ids: [String], sentAt: Date, providerMessageId: String, _id: false }]
 }, { _id: false });
 
+const turkesteroneHybridGreetingSchema = new mongoose.Schema({
+    attemptedAt: Date,
+    acceptedAt: Date,
+    messageId: String,
+    reference: String,
+    providerMessageId: String,
+    status: { type: String, enum: ['reserved', 'history_match', 'accepted', 'unconfirmed', 'interrupted'] },
+    completedAt: Date,
+    steps: {
+        type: Map,
+        of: new mongoose.Schema({
+            attemptedAt: Date, acceptedAt: Date, providerMessageId: String,
+            status: { type: String, enum: ['reserved', 'accepted', 'unconfirmed'] }
+        }, { _id: false }),
+        default: undefined
+    }
+}, { _id: false });
+
 const contactStateSchema = new mongoose.Schema({
     vitPowerB01: { type: vitPowerB01Schema, default: undefined },
     vitPowerBurstV228: { type: vitPowerBurstV228Schema, default: undefined },
+    turkesteroneHybridGreeting: { type: turkesteroneHybridGreetingSchema, default: undefined },
     chatId: {
         type: String,
         required: true,
