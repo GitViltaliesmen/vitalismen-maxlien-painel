@@ -15,7 +15,7 @@ export async function sendTurkesteroneHybridGreeting({ state, handoff, chatId, p
         || !eligibleTurkesteroneMediaInbound({ phone, sessionId, messageId })) return 'not_eligible';
     if (!handoff.testOnly && (operatorNoAutoResendState(state) || state.human?.mode === 'manual')) return 'operator_hold';
 
-    const text = buildTurkesteroneGreeting();
+    const text = buildTurkesteroneGreeting().replace('Dra. María Fernandes', 'Dra. Valéria Zambrano');
     const filter = {
         _id: state._id,
         'metadata.turkesteroneHybridLead.status': 'ready_for_attendance',

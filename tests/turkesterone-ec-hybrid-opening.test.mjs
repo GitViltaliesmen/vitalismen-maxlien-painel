@@ -75,7 +75,8 @@ test('a saudação aprovada só sai uma vez após a consulta verificada do híbr
     assert.deepEqual(concurrent.sort(), ['accepted', 'already_reserved']);
     assert.equal(sends.length, 1);
     assert.equal(sends[0][0], input.chatId);
-    assert.equal(sends[0][1], buildTurkesteroneGreeting());
+    assert.equal(sends[0][1], 'Hola. Te saluda Ana López, del equipo de la Dra. Valéria Zambrano. Estoy aquí para ayudarte.');
+    assert.match(buildTurkesteroneGreeting(), /Dra\. María Fernandes/);
     assert.equal(sends[0][3].turkesteroneQaInboundMessageId, messageId);
     assert.ok(changes.some(change => change.update.$set['turkesteroneHybridGreeting.providerMessageId'] === 'QA-GREETING'));
     assert.equal(changes.some(change => change.update.$set['turkesteroneHybridGreeting.status'] === 'delivered'), false);
