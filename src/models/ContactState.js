@@ -63,7 +63,16 @@ const turkesteroneHybridGreetingSchema = new mongoose.Schema({
     messageId: String,
     reference: String,
     providerMessageId: String,
-    status: { type: String, enum: ['reserved', 'history_match', 'accepted', 'unconfirmed'] }
+    status: { type: String, enum: ['reserved', 'history_match', 'accepted', 'unconfirmed', 'interrupted'] },
+    completedAt: Date,
+    steps: {
+        type: Map,
+        of: new mongoose.Schema({
+            attemptedAt: Date, acceptedAt: Date, providerMessageId: String,
+            status: { type: String, enum: ['reserved', 'accepted', 'unconfirmed'] }
+        }, { _id: false }),
+        default: undefined
+    }
 }, { _id: false });
 
 const contactStateSchema = new mongoose.Schema({

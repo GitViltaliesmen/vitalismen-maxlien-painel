@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { ecRuntimeContextStore } from './postSaleLinkedV270Context.js';
+import { TURKESTERONE_HYBRID_MEDIA } from './gira21x/turkesterone-ec-opening-assets.mjs';
 
 export const TURKESTERONE_MEDIA_STEPS = Object.freeze([
     Object.freeze({
@@ -18,7 +19,9 @@ export const TURKESTERONE_MEDIA_STEPS = Object.freeze([
     })
 ]);
 
-export const turkesteroneMediaAssetPath = (step) => path.resolve('public', step.file);
+export const turkesteroneMediaAssetPath = (step) => step.file.startsWith('/opt/')
+    ? step.file
+    : path.resolve('public', step.file);
 
 export const turkesteroneMediaAssetMatches = (step) => {
     try {
@@ -45,7 +48,8 @@ export const turkesteroneInitialMediaAllowed = ({
 } = {}) => {
     const authorization = context?.turkesteroneMediaStep;
     if (!authorization || options.sendMode !== 'turkesterone_initial_media' || options.country !== 'EC') return false;
-    const step = TURKESTERONE_MEDIA_STEPS.find(({ key }) => key === authorization.key);
+    const steps = authorization.offer === 'gira21x_hybrid_ec' ? TURKESTERONE_HYBRID_MEDIA : TURKESTERONE_MEDIA_STEPS;
+    const step = steps.find(({ key }) => key === authorization.key);
     return Boolean(step && step.kind === kind
         && jid === `${authorization.phone}@s.whatsapp.net`
         && options.recipientDigits === authorization.phone

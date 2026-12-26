@@ -7,17 +7,28 @@ import { ecRuntimeContextStore } from '../src/services/postSaleLinkedV270Context
 import { eligibleTurkesteroneMediaInbound as verifyInbound } from '../src/services/turkesteroneInitialMediaPolicy.js';
 import { buildTurkesteroneHybridEntry, TURKESTERONE_HYBRID_PATH } from '../public/turkesterona-ec/hybrid-entry.mjs';
 import { turkesteroneHybridHandoff } from '../src/services/gira21x/turkesterone-ec-inbound.mjs';
+import { TURKESTERONE_HYBRID_KIT_MESSAGE, TURKESTERONE_HYBRID_MEDIA } from '../src/services/gira21x/turkesterone-ec-opening-assets.mjs';
 
-test('a saudação aprovada só sai uma vez após a consulta verificada do híbrido', async t => {
+test('o bloco aprovado só sai uma vez após a consulta verificada do híbrido', async t => {
+    let assetsIntact = true;
     t.mock.module('../src/services/turkesteroneInitialMediaPolicy.js', { namedExports: {
-        eligibleTurkesteroneMediaInbound: args => verifyInbound({ ...args, authorized: true })
+        eligibleTurkesteroneMediaInbound: args => verifyInbound({ ...args, authorized: true }),
+        turkesteroneMediaAssetMatches: () => assetsIntact,
+        turkesteroneMediaAssetPath: step => step.file
     } });
     const sends = [];
     let receipt = { ok: true, provider: 'baileys', providerMessageId: 'QA-GREETING' };
     t.mock.module('../src/whatsapp/sendText.js', { namedExports: { async sendText(...args) {
-        sends.push(args);
+        sends.push({ kind: 'text', args });
         return receipt;
     } } });
+    let mediaFailure = false;
+    for (const [kind, name] of [['audio', 'sendAudio'], ['image', 'sendImage']]) {
+        t.mock.module(`../src/whatsapp/${name}.js`, { namedExports: { [name]: async (...args) => {
+            sends.push({ kind, args, mediaStep: ecRuntimeContextStore.getStore()?.turkesteroneMediaStep });
+            return mediaFailure ? null : { ok: true, provider: 'baileys', providerMessageId: `QA-${sends.length}` };
+        } } });
+    }
     const previousSettings = { transport: process.env.EC_WHATSAPP_TRANSPORT, autoReply: process.env.WHATSAPP_AUTO_REPLY_ENABLED };
     process.env.EC_WHATSAPP_TRANSPORT = 'baileys_text';
     process.env.WHATSAPP_AUTO_REPLY_ENABLED = 'true';
@@ -29,12 +40,14 @@ test('a saudação aprovada só sai uma vez após a consulta verificada do híbr
     });
     const changes = [];
     const reservations = new Set();
+    let interruptedStep = '';
     t.mock.method(ContactState, 'updateOne', async (filter, update) => {
         changes.push({ filter, update });
         if (filter['turkesteroneHybridGreeting.attemptedAt']) {
             if (reservations.has(filter._id)) return { modifiedCount: 0 };
             reservations.add(filter._id);
         }
+        if (interruptedStep && filter[`turkesteroneHybridGreeting.steps.${interruptedStep}.attemptedAt`]) return { modifiedCount: 0 };
         return { modifiedCount: 1 };
     });
     let history;
@@ -59,7 +72,8 @@ test('a saudação aprovada só sai uma vez após a consulta verificada do híbr
     const handoff = turkesteroneHybridHandoff({ ...inbound, claim });
     assert.equal(handoff.status, 'ready_for_attendance');
     assert.equal(handoff.reference, reference);
-    const input = { state: { _id: 'qa-contact' }, handoff, phone, chatId: `${phone}@s.whatsapp.net`, sessionId, messageId };
+    const lastInboundAt = new Date();
+    const input = { state: { _id: 'qa-contact', lastInboundAt }, handoff, phone, chatId: `${phone}@s.whatsapp.net`, sessionId, messageId };
     const receive = (options, proof = context) => ecRuntimeContextStore.run(proof, () => sendTurkesteroneHybridGreeting(options));
 
     assert.equal(await sendTurkesteroneHybridGreeting(input), 'not_eligible');
@@ -67,27 +81,53 @@ test('a saudação aprovada só sai uma vez após a consulta verificada do híbr
     assert.equal(await receive({ ...input, phone: '5515999999999' }), 'not_eligible');
     const customerPhone = '593991234567';
     const customerInput = { ...input, phone: customerPhone, handoff: { ...handoff, testOnly: false },
-        state: { _id: 'customer-manual', human: { mode: 'manual' } } };
+        state: { _id: 'customer-manual', lastInboundAt, human: { mode: 'manual' } } };
     const customerProof = { ...context, baileysInbound: { ...context.baileysInbound, senderPhoneDigits: customerPhone } };
     assert.equal(await receive(customerInput, customerProof), 'operator_hold');
+    assetsIntact = false;
+    assert.equal(await receive(input), 'asset_mismatch');
+    assetsIntact = true;
     assert.equal(sends.length, 0);
     const concurrent = await Promise.all([receive(input), receive(input)]);
     assert.deepEqual(concurrent.sort(), ['accepted', 'already_reserved']);
-    assert.equal(sends.length, 1);
-    assert.equal(sends[0][0], input.chatId);
-    assert.equal(sends[0][1], 'Hola. Te saluda Ana López, del equipo de la Dra. Valéria Zambrano. Estoy aquí para ayudarte.');
+    assert.deepEqual(sends.map(({ kind }) => kind), ['text', 'audio', 'image', 'text', 'audio']);
+    assert.ok(sends.every(({ args }) => args[0] === input.chatId));
+    assert.equal(sends[0].args[1], 'Hola. Te saluda Ana López, del equipo de la Dra. Valéria Zambrano. Estoy aquí para ayudarte.');
+    assert.equal(sends[3].args[1], TURKESTERONE_HYBRID_KIT_MESSAGE);
+    assert.doesNotMatch(sends[3].args[1], /2 frascos/);
+    const mediaSends = sends.filter(({ mediaStep }) => mediaStep);
+    assert.deepEqual(mediaSends.map(({ args }) => args[1]), TURKESTERONE_HYBRID_MEDIA.map(({ file }) => file));
+    assert.ok(mediaSends.filter(({ kind }) => kind === 'audio').every(({ args }) => args[2] === true));
     assert.match(buildTurkesteroneGreeting(), /Dra\. María Fernandes/);
-    assert.equal(sends[0][3].turkesteroneQaInboundMessageId, messageId);
+    assert.equal(sends[0].args[3].turkesteroneQaInboundMessageId, messageId);
     assert.ok(changes.some(change => change.update.$set['turkesteroneHybridGreeting.providerMessageId'] === 'QA-GREETING'));
+    assert.ok(changes.some(change => change.update.$set['turkesteroneHybridGreeting.steps.delivery.providerMessageId'] === 'QA-5'));
+    assert.ok(changes.filter(change => change.filter['turkesteroneHybridGreeting.steps.intro.attemptedAt'])
+        .every(change => change.filter.lastInboundAt === lastInboundAt));
     assert.equal(changes.some(change => change.update.$set['turkesteroneHybridGreeting.status'] === 'delivered'), false);
 
     receipt = { ok: false, ambiguous: true, provider: 'baileys', providerMessageId: 'QA-UNCERTAIN' };
-    const uncertain = { ...input, state: { _id: 'qa-other' } };
+    const uncertain = { ...input, state: { _id: 'qa-other', lastInboundAt } };
     assert.equal(await receive(uncertain), 'unconfirmed');
     assert.equal(await receive(uncertain), 'already_reserved');
-    assert.equal(sends.length, 2);
+    assert.equal(sends.length, 6);
     assert.ok(changes.some(change => change.update.$set['turkesteroneHybridGreeting.providerMessageId'] === 'QA-UNCERTAIN'));
+
+    receipt = { ok: true, provider: 'baileys', providerMessageId: 'QA-GREETING' };
+    mediaFailure = true;
+    const partial = { ...input, state: { _id: 'qa-partial', lastInboundAt } };
+    assert.equal(await receive(partial), 'unconfirmed');
+    assert.equal(await receive(partial), 'already_reserved');
+    assert.deepEqual(sends.slice(6).map(({ kind }) => kind), ['text', 'audio']);
+
+    mediaFailure = false;
+    interruptedStep = 'intro';
+    const interrupted = { ...input, state: { _id: 'qa-interrupted', lastInboundAt } };
+    assert.equal(await receive(interrupted), 'interrupted');
+    assert.equal(await receive(interrupted), 'already_reserved');
+    assert.equal(sends.length, 9);
+
     history = { _id: 'historical-id' };
-    assert.equal(await receive({ ...input, state: { _id: 'qa-history' } }), 'history_match');
-    assert.equal(sends.length, 2);
+    assert.equal(await receive({ ...input, state: { _id: 'qa-history', lastInboundAt } }), 'history_match');
+    assert.equal(sends.length, 9);
 });
