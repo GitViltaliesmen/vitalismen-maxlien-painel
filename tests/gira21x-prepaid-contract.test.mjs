@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {PREPAID_CONTRACT,validatePrepaidClaim,prepaidIntegrationFields,prepaidDropiProjection,
  prepaidPickupText,prepaidRuntimeApproved,dropiCollectionMode,dropiWireFinancials} from '../src/services/gira21x/prepaid-contract.mjs';
+import {TURKESTERONE_EC_HYBRID_SKU,turkesteroneEcStripePrice} from '../src/services/gira21x/turkesterone-ec-catalog.mjs';
 const now=Date.parse('2026-11-12T20:00:00Z'),options={approved:true,now};
 const hash=value=>createHash('sha256').update(value).digest('hex');
 const offers={OFFER_INICIO_X1_HYB:[1,4999],OFFER_EVOLUCION_X2_HYB:[2,7999],OFFER_DOMINIO_X3_HYB:[3,10999],OFFER_COMPLETO_X6_HYB:[6,18999]};
@@ -40,6 +41,29 @@ test('current V207 context and environment flags do not authorize the new contra
  assert.equal(prepaidRuntimeApproved(),false);
  assert.throws(()=>validatePrepaidClaim(payload()),/SUCCESSOR_REQUIRED/);
  assert.throws(()=>prepaidDropiProjection(order()),/SUCCESSOR_REQUIRED/);
+});
+
+test('Turkesterone híbrido no cartão aplica o desconto aprovado e transmite cobrança zero',()=>{
+ const approvedPrices=[4499,7199,9899,17099];
+ for(const [index,offerId] of Object.keys(offers).entries()){
+  const fullPrice=payload(offerId,TURKESTERONE_EC_HYBRID_SKU);
+  assert.throws(()=>validatePrepaidClaim(fullPrice,options),/CONTRACT_INVALID/);
+  const discounted=structuredClone(fullPrice);
+  discounted.amountMinor=discounted.payment.amountMinor=approvedPrices[index];
+  const catalog=turkesteroneEcStripePrice(offerId,TURKESTERONE_EC_HYBRID_SKU);
+  assert.throws(()=>validatePrepaidClaim(discounted,options),/CONTRACT_INVALID/);
+  discounted.payment.stripePriceId=catalog.priceId;
+  discounted.payment.stripeProductId=catalog.productId;
+  const stored=order(discounted),proof=prepaidDropiProjection(stored,options);
+  const dropi={paymentMode:proof.paymentMode,giraPrepaidProof:proof,price:stored.total,quantity:discounted.quantity};
+  assert.deepEqual(dropiWireFinancials(dropi,{totalOrder:stored.total},options),{total_order:0,rate_type:'SIN RECAUDO'});
+  assert.equal(proof.amountMinor,approvedPrices[index]);
+  assert.throws(()=>validatePrepaidClaim(discounted),/SUCCESSOR_REQUIRED/);
+  assert.throws(()=>validatePrepaidClaim({...discounted,payment:{...discounted.payment,stripeProductId:'prod_OTHER'}},options),/CONTRACT_INVALID/);
+  assert.throws(()=>validatePrepaidClaim({...discounted,payment:{...discounted.payment,stripePriceId:'price_OTHER'}},options),/CONTRACT_INVALID/);
+  assert.throws(()=>validatePrepaidClaim({...discounted,payment:{...discounted.payment,status:'UNPAID'}},options),/CONTRACT_INVALID/);
+  assert.throws(()=>prepaidDropiProjection({...stored,integration:{...stored.integration,currentPaymentStatus:'REFUNDED'}},options),/PAYMENT_HELD/);
+ }
 });
 
 test('foreign, unpaid, test-mode and mismatched receipts are rejected',()=>{

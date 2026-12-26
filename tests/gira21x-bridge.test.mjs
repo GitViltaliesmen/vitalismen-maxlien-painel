@@ -6,6 +6,8 @@ import {validateClaim,giraOrderDocument,officialShipmentEvidence,isGiraOrder} fr
 import {runGiraCycle} from '../src/services/gira21x/cycle.mjs';
 import {createGiraNotifier} from '../src/services/gira21x/notice.mjs';
 import {bridgeHash,verifyVitalismenRequest} from '../src/services/gira21x/protocol.mjs';
+import {giraDropiOffer} from '../src/services/gira21x/dropi-offer.mjs';
+import {TURKESTERONE_EC_HYBRID_SKU} from '../src/services/gira21x/turkesterone-ec-catalog.mjs';
 const now=()=>Date.parse('2026-11-09T15:00:00Z'),secret='synthetic-secret-not-a-production-key-12345',keyId='synthetic-v1';
 const payload=()=>({schemaVersion:1,sourceSystem:'GIRA21X',country:'EC',gira21xOrderId:'g21cod_order_'+'a'.repeat(28),offerId:'OFFER_INICIO_X1_HYB',offerVersion:1,program:'Inicio 21X',sku:'SKU_VIT_POWERS',component:'Vit Power',quantity:1,amountMinor:3999,currency:'USD',paymentMode:'CON_RECAUDO',customer:{name:'Cliente Sintético',phone:'+593999999999'},destination:{cantonName:'Guayaquil',provinceName:'Guayas'},delivery:{mode:'home',address:'Calle sintética 123',reference:'Parque sintético'},whatsappConsent:true,parentOrderId:null});
 const claim=()=>{const order=payload();return {order,payloadHash:bridgeHash(JSON.stringify(order)),leaseToken:'synthetic-lease'};};
@@ -17,6 +19,25 @@ function memory(){const events=new Map(),notices=new Map(),drafts=new Map(),orde
  async activeOrders(){return [];},async markPolled(){},async observeReceipt(){},async findOrder(id){return orders.get(id);},
  async notice(id){return notices.get(id);},async reserveNotice(id,row){const won=!notices.has(id);if(won)notices.set(id,{...row,state:'INTENDED'});return {won,row:notices.get(id)};},async finishNotice(id,result){notices.get(id).result=result;}};}
 test('claim preserves GIRA snapshot and never native tariff or funnel',()=>{const item=claim(),o=validateClaim(item),doc=giraOrderDocument(o,item.payloadHash);assert.equal(doc.total,39.99);assert.equal(doc.package.quantity,1);assert.equal(doc.integration.purchaseOwner,'GIRA21X');assert.equal(doc.integration.dispatch,'MANUAL_ONLY');assert.equal(isGiraOrder(doc),true);assert.equal(doc.tracking.funnel,undefined);assert.equal(doc.customer.email,undefined);assert.equal(doc.integration.program,o.program);});
+test('Turkesterone híbrido contraentrega associa o SKU, o valor aprovado e a entrega ao mesmo pedido',()=>{
+ const rows=[['OFFER_INICIO_X1_HYB',1,4999],['OFFER_EVOLUCION_X2_HYB',2,7999],['OFFER_DOMINIO_X3_HYB',3,10999],['OFFER_COMPLETO_X6_HYB',6,18999]];
+ const carrier={ok:true,carrier:'servientrega',requestedGuide:'GUIDE-123',observedGuide:'GUIDE-123',source:'carrier_tracking',providerStatus:'ENTREGADO'};
+ for(const [offerId,quantity,amountMinor] of rows){
+  const item=claim();
+  Object.assign(item.order,{offerId,quantity,amountMinor,sku:TURKESTERONE_EC_HYBRID_SKU,component:'Turkesterone'});
+  item.payloadHash=bridgeHash(JSON.stringify(item.order));
+  const order={...giraOrderDocument(validateClaim(item),item.payloadHash),trackingNumber:'GUIDE-123',dropiOrderId:'123'};
+  assert.equal(giraDropiOffer(order).productKey,'turkesterone_ec');
+  assert.equal(giraDropiOffer(order).amountMinor,amountMinor);
+  const dropi={source:'dropi_orders_api',dropiOrderId:'123',trackingNumber:'GUIDE-123',paymentMode:'CON_RECAUDO',amountMinor,currency:'USD',internalOrderId:order.orderId,productKey:'turkesterone_ec',quantity};
+  assert.equal(officialShipmentEvidence({order,carrier,dropi}).status,'DELIVERED');
+  assert.throws(()=>officialShipmentEvidence({order,carrier,dropi:{...dropi,productKey:'vit_power_ec'}}),/BINDING_REVIEW/);
+  item.order.amountMinor-=100;
+  item.payloadHash=bridgeHash(JSON.stringify(item.order));
+  assert.throws(()=>validateClaim(item),/CLAIM_INVALID/);
+  assert.throws(()=>giraDropiOffer({...order,total:item.order.amountMinor/100,integration:{...order.integration,amountMinor:item.order.amountMinor}}));
+ }
+});
 test('tampered, foreign, wrong quantity or unsupported component claim rejected',()=>{for(const change of [o=>o.sourceSystem='OTHER',o=>o.quantity=6,o=>o.sku='OTHER',o=>o.amountMinor=-1]){const item=claim();change(item.order);item.payloadHash=bridgeHash(JSON.stringify(item.order));assert.throws(()=>validateClaim(item));}const item=claim();item.order.amountMinor++;assert.throws(()=>validateClaim(item));});
 test('official evidence requires exact independent guide, COD amount, identity and currency',()=>{const item=claim(),order={...giraOrderDocument(item.order,item.payloadHash),trackingNumber:'GUIDE-123',dropiOrderId:'123'};
  const carrier={ok:true,carrier:'servientrega',requestedGuide:'GUIDE-123',observedGuide:'GUIDE-123',source:'carrier_tracking',providerStatus:'ENTREGADO'},dropi={source:'dropi_orders_api',dropiOrderId:'123',trackingNumber:'GUIDE-123',paymentMode:'CON_RECAUDO',amountMinor:3999,currency:'USD',internalOrderId:order.orderId,productKey:'vit_power_ec',quantity:1};
