@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion } from '@whiskeysockets/baileys';
+import { linkedSocketDestination, loadWhatsAppProvider } from './linkedBaileysProvider.js';
 import pino from 'pino';
 import { Boom } from '@hapi/boom';
 import QRCode from 'qrcode';
@@ -226,8 +226,10 @@ export const startWhatsApp = async (sessionId = DEFAULT_SESSION_ID) => {
         const authDir = ensureAuthDir(session.sessionId);
         await pruneLinkedRetryMessages(authDir).catch((error) =>
             console.warn(`[WHATSAPP-RETRY] limpeza do cache falhou | session=${session.sessionId}: ${error.message}`));
+        const { makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, fetchLatestWaWebVersion } = await loadWhatsAppProvider();
         const { state, saveCreds } = await useMultiFileAuthState(authDir);
-        const { version, isLatest } = await fetchLatestBaileysVersion();
+        const webVersion = await fetchLatestWaWebVersion({ timeout: 5000 });
+        const { version, isLatest } = webVersion.isLatest ? webVersion : await fetchLatestBaileysVersion({ timeout: 5000 });
 
         console.log(`[BAILEYS-CORE] 🔌 Instantiating v${version.join('.')} (Latest: ${isLatest}) | session=${session.sessionId}`);
 
@@ -248,13 +250,18 @@ export const startWhatsApp = async (sessionId = DEFAULT_SESSION_ID) => {
             auth: state,
             printQRInTerminal: false,
             logger: pino({ level: 'error' }),
-            getMessage: (key) => loadLinkedRetryMessage(authDir, key),
+            getMessage: (key) => loadLinkedRetryMessage(authDir, key).catch(() => undefined),
             browser: ['Enterprise Funnel Bot', `Session ${session.sessionId}`, '1.0.0']
         });
 
         const originalSendMessage = session.sock.sendMessage.bind(session.sock);
-        session.sock.sendMessage = async (...args) => {
-            const response = await originalSendMessage(...args);
+        session.sock.sendMessage = async (jid, content, options) => {
+            const destination = ecBaileysTextMode() ? linkedSocketDestination(jid) : jid;
+            const quote = options?.quoted;
+            const sendOptions = quote?.key?.remoteJid === jid && destination !== jid
+                ? { ...options, quoted: { ...quote, key: { ...quote.key, remoteJid: destination } } }
+                : options;
+            const response = await originalSendMessage(destination, content, sendOptions);
             if (response?.key?.fromMe && response?.key?.id && response?.message) {
                 await saveLinkedRetryMessage(authDir, response).catch((error) =>
                     console.error(`[WHATSAPP-RETRY] armazenamento falhou | session=${session.sessionId}: ${error.message}`));

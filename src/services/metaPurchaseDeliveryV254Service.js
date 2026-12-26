@@ -1,16 +1,18 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { integrationPolicyV254, withIntegrationScopeV254 } from './orderIntegrationScopeV254Service.js';
+import { isTurkesteroneMetaOrder, TURKESTERONE_META_DATASET_ID, turkesteroneMetaPurchaseEligible } from './turkesteroneMetaPurchaseService.js';
 export const purchaseLedgerIdV254 = orderId => 'mp254:' + createHash('sha256').update('EC|Purchase|' + orderId).digest('hex');
 const validStatuses = new Set(['confirmed','processing','shipped','delivered']);
 export const purchaseProblemsV254 = order => [
     order.country !== 'EC' && 'country', !/^5939\d{8}$/.test(String(order.customer?.phone || '').replace(/\D/g,'')) && 'phone',
     !order.orderId && 'order_id', !validStatuses.has(order.status) && 'not_confirmed',
-    !['tex_ultra_ec','vit_power_ec','nitrix_ec'].includes(order.tracking?.productKey) && 'product', ![1,2,3,6].includes(Number(order.package?.quantity)) && 'quantity',
+    !(isTurkesteroneMetaOrder(order) ? turkesteroneMetaPurchaseEligible(order) : ['tex_ultra_ec','vit_power_ec','nitrix_ec'].includes(order.tracking?.productKey)) && 'product', ![1,2,3,6].includes(Number(order.package?.quantity)) && 'quantity',
     !(Number(order.total) > 0) && 'value', order.currency !== 'USD' && 'currency',
     (!order.confirmedAt || !Number.isFinite(+new Date(order.confirmedAt))) && 'confirmation_time'
 ].filter(Boolean);
 export const acceptedPurchaseReceiptV254 = (order,destination=null) => {
     const t=order.tracking||{},scoped=(t.measurementVersion===243&&t.attributionSource==='tex_verified_first_touch_v243'||t.measurementVersion===213&&t.attributionSource==='verified_zapi_reference_v213')&&+new Date(t.metaPurchaseSentAt)>=+new Date(order.confirmedAt);
+    if (isTurkesteroneMetaOrder(order) && t.metaPurchaseDatasetId !== TURKESTERONE_META_DATASET_ID) return false;
     const expected=destination?.eventId||(scoped?t.metaPurchaseEventId:order.orderId);
     return Boolean(t.metaPurchaseSentAt&&t.metaPurchaseEventId&&t.metaPurchaseEventId===expected&&Number(t.metaPurchaseResponse?.events_received)>0);
 };

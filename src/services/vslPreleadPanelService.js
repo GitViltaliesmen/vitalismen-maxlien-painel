@@ -96,7 +96,7 @@ export const listPendingVslPreleadPanelChats = async ({
         country: 'EC',
         clickCount: { $gt: 0 },
         lastClickAt: { $gte: since },
-        productKey: { $in: ['tex_ultra_ec', 'nitrix_ec', 'vit_power_ec'] },
+        productKey: { $in: ['tex_ultra_ec', 'nitrix_ec', 'vit_power_ec', 'turkesterone_ec'] },
         $or: [
             { customerPhone: '' },
             { customerPhone: { $exists: false } }
