@@ -26,6 +26,7 @@ import { recordZapiOutboundMirror } from '../services/zapiOutboundMirrorService.
 import { operatorNoAutoResendForTarget } from '../services/operatorNoAutoResendService.js';
 import { assertTransportPersistenceAllowed } from '../services/strictReadOnlyObservationService.js';
 import { ecMediaAllowedForTransport } from './ecTransportMode.js';
+import { turkesteroneInitialMediaAllowed } from '../services/turkesteroneInitialMediaPolicy.js';
 import { recordEcMediaHandoff } from './ecMediaHandoff.js';
 
 ffmpeg.setFfmpegPath(ffmpegStatic);
@@ -133,7 +134,9 @@ const failoverWasSent = (result) => (result === true || result?.ok === true);
  * Transmits local Voice Notes (.ogg typically) as native Push-to-Talk (PTT)
  */
 export const sendAudio = async (jid, audioPath, isPtt = true, options = {}) => {
-    if (!ecMediaAllowedForTransport(process.env, options)) {
+    const mediaRequest = { options, jid, kind: 'audio', filePath: audioPath };
+    const turkesteroneMedia = turkesteroneInitialMediaAllowed(mediaRequest) ? mediaRequest : null;
+    if (!turkesteroneMedia && !ecMediaAllowedForTransport(process.env, options)) {
         await recordEcMediaHandoff({ jid, recipientDigits: options.recipientDigits, kind: 'audio' });
         return false;
     }
@@ -149,7 +152,7 @@ export const sendAudio = async (jid, audioPath, isPtt = true, options = {}) => {
     const bypassDedupe = options.bypassDedupe === true || options.force === true;
     const bypassAudioDedupe = options.allowAudioDedupeBypass === true || bypassDedupe;
     const sendMode = options.sendMode || '';
-    const guard = canSendOutbound({ jid, text: audioPath, sessionId, ownDigits, kind: 'audio', recipientDigits: options.recipientDigits || '', bypassDedupe: bypassAudioDedupe, manualPanelMediaAuthorized: options.manualPanelMediaAuthorized === true });
+    const guard = canSendOutbound({ jid, text: audioPath, sessionId, ownDigits, kind: 'audio', recipientDigits: options.recipientDigits || '', bypassDedupe: bypassAudioDedupe, manualPanelMediaAuthorized: options.manualPanelMediaAuthorized === true, turkesteroneMedia });
     if (!guard.allowed) {
         console.log(`[LOG_SEND_BLOCKED] audio bloqueado -> ${jid} | reason=${guard.reason}`);
         if (shouldTryZapiAudioFailover({ jid, options, reason: guard.reason })) {
@@ -206,7 +209,7 @@ export const sendAudio = async (jid, audioPath, isPtt = true, options = {}) => {
         value: options.dedupeValue || sendPath,
         label: path.basename(sendPath),
         bypass: bypassAudioDedupe,
-        allowRetry: !postSaleTransactionalOutbound(options)
+        allowRetry: !turkesteroneMedia && !postSaleTransactionalOutbound(options)
     });
     if (!duplicateGuard.allowed) {
         console.log(`[LOG_SEND_BLOCKED] audio repetido bloqueado rigidamente -> ${jid} | reason=${duplicateGuard.reason} | phone=${duplicateGuard.phoneDigits || ''} | audio=${path.basename(sendPath)}`);
@@ -288,7 +291,8 @@ export const sendAudio = async (jid, audioPath, isPtt = true, options = {}) => {
         }
     }
 
-    const maxAttempts = postSaleTransactionalOutbound(options) || options.manualPanelMediaAuthorized === true ? 1 : 2;
+    const singleAttempt = Boolean(turkesteroneMedia) || options.manualPanelMediaAuthorized === true;
+    const maxAttempts = postSaleTransactionalOutbound(options) || singleAttempt ? 1 : 2;
     for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
         try {
             console.log(`[OUTBOUND-AUDIO] start -> jid=${jid} | session=${sessionId || 'auto'} | attempt=${attempt} | path=${sendPath}`);
@@ -314,7 +318,7 @@ export const sendAudio = async (jid, audioPath, isPtt = true, options = {}) => {
             console.log(`[OUTBOUND] 🔊 Áudio transmitido -> ${jid} | Arquivo: ${sendPath} | origem=${audioPath} | ptt=${isPtt ? 'sim' : 'nao'} | mimetype=${payload.mimetype} | pacing=${pacing.waitedMs}ms/${pacing.presence} | after=${afterSendMs}ms | tentativa=${attempt} | session=${sessionId || 'auto'}`);
             const providerMessageId = result?.key?.id || result?.message?.key?.id || '';
             const confirmed = result !== false && result !== null && result !== undefined
-                && (options.manualPanelMediaAuthorized !== true || Boolean(providerMessageId));
+                && (!singleAttempt || Boolean(providerMessageId));
             if (confirmed) recordOutboundSend({ sessionId, jid });
             if (confirmed) await markOutboundDedupeSent({
                 key: duplicateGuard.key,

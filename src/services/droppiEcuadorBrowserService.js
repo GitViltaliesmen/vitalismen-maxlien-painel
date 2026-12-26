@@ -24,6 +24,7 @@ import {
     findEcuadorOfferByTotal,
     resolveEcuadorProductInfo
 } from './ecuadorProductService.js';
+import { resolveTurkesteroneDropiWarehouses, selectTurkesteroneDropiSupply } from './turkesteroneDropiSupplyService.js';
 import { markOnlineAdminPedidoEnviado, syncOrderToOnlineAdminPanel } from './adminPanelStatusService.js';
 import { getOrderDuplicateGuard } from './orderDuplicateGuardService.js';
 import { reconcileDropiRowToShipment } from './dropiShipmentReconciliationService.js';
@@ -1453,13 +1454,15 @@ export const resolveEcuadorBffWarehouseProfile = (productKey = '', env = process
 
 export const buildEcuadorProductBffQuote = async (page, payload) => {
     const productTarget = dropiProductTargetForPayload(payload);
-    if (!EC_BFF_SUPPORTED_PRODUCT_KEYS.has(productTarget.key)) return null;
+    const isTurkesterone = productTarget.key === ECUADOR_PRODUCTS.turkesterone.key;
+    if (!isTurkesterone && !EC_BFF_SUPPORTED_PRODUCT_KEYS.has(productTarget.key)) return null;
+    const turkesteroneWarehouses = isTurkesterone ? resolveTurkesteroneDropiWarehouses() : null;
     const expectedProductId = productIdFromDropiUrl(productTarget.productUrl);
-    if (!expectedProductId) {
+    if (!isTurkesterone && !expectedProductId) {
         throw buildDropiBffSubmitError({ code: 'PRODUCT_INVALID', statusReason: 'EC_PRODUCT_ID_MISSING' });
     }
-    const warehouseProfile = resolveEcuadorBffWarehouseProfile(productTarget.key);
-    if (!warehouseProfile) {
+    const fixedWarehouse = resolveEcuadorBffWarehouseProfile(productTarget.key);
+    if (isTurkesterone ? !turkesteroneWarehouses : !fixedWarehouse) {
         throw buildDropiBffSubmitError({ code: 'PRODUCT_INVALID', statusReason: 'EC_PRODUCT_WAREHOUSE_PROFILE_MISSING' });
     }
 
@@ -1482,12 +1485,6 @@ export const buildEcuadorProductBffQuote = async (page, payload) => {
     if (!expectedCity) {
         throw buildDropiBffSubmitError({ code: 'LOCATION_INVALID', statusReason: 'AUTHORITATIVE_CITY_NOT_FOUND' });
     }
-    const originCityRaw = sessionCities.find((item) => Number(item?.id) === warehouseProfile.originCityId);
-    const originDepartment = sessionDepartments.find((item) => Number(item?.id) === Number(originCityRaw?.department_id));
-    if (!originCityRaw || !originDepartment) {
-        throw buildDropiBffSubmitError({ code: 'LOCATION_INVALID', statusReason: 'AUTHORITATIVE_ORIGIN_NOT_FOUND' });
-    }
-
     const catalogResult = await requestDropiBff({
         url: DROPI_BFF_CATALOG_ENDPOINT,
         method: 'POST',
@@ -1495,14 +1492,14 @@ export const buildEcuadorProductBffQuote = async (page, payload) => {
         countryCode: auth.countryCode,
         operation: 'catalog',
         payload: {
-            keywords: productTarget.name,
+            keywords: isTurkesterone ? 'Turkesterone' : productTarget.name,
             pageSize: 60,
             startData: 0,
             privated_product: false,
             userVerified: false,
             favorite: false,
             with_collection: true,
-            get_stock: false,
+            get_stock: isTurkesterone,
             no_count: true,
             search_type: 'simple',
             country: 'ECUADOR'
@@ -1518,18 +1515,38 @@ export const buildEcuadorProductBffQuote = async (page, payload) => {
             lifecycle: catalogResult.lifecycle
         });
     }
-    const catalogProduct = dropiBffRows(catalogResult.body)
-        .find((item) => Number(item?.id) === expectedProductId);
-    if (!catalogProduct || !productMatchesTarget(catalogProduct.name, productTarget)) {
-        throw buildDropiBffSubmitError({ code: 'PRODUCT_INVALID', statusReason: 'AUTHORITATIVE_PRODUCT_NOT_FOUND' });
+    if (isTurkesterone && ['is_successful', 'is_succesfull', 'isSuccess']
+        .some((field) => Object.hasOwn(catalogResult.body || {}, field) && catalogResult.body[field] !== true)) {
+        throw buildDropiBffSubmitError({ code: 'PRODUCT_INVALID', statusReason: 'TURKESTERONE_CATALOG_REJECTED' });
     }
-    const warehouseInventory = (Array.isArray(catalogProduct.warehouse_product) ? catalogProduct.warehouse_product : [])
-        .find((item) => Number(item?.warehouse_id) === warehouseProfile.warehouseId);
     const quantity = Math.max(1, Number(payload.quantity || 1) || 1);
-    if (!warehouseInventory || Number(warehouseInventory.stock || 0) < quantity) {
-        throw buildDropiBffSubmitError({ code: 'PRODUCT_INVALID', statusReason: 'AUTHORITATIVE_WAREHOUSE_STOCK_NOT_AVAILABLE' });
+    const products = dropiBffRows(catalogResult.body);
+    let catalogProduct;
+    let warehouseProfile = fixedWarehouse;
+    let warehouseInventory;
+    if (isTurkesterone) {
+        const supply = selectTurkesteroneDropiSupply({
+            products, warehouses: turkesteroneWarehouses, quantity: Number(payload.quantity)
+        });
+        if (supply.reason) throw buildDropiBffSubmitError({ code: 'PRODUCT_INVALID', statusReason: supply.reason });
+        ({ catalogProduct, warehouseProfile, warehouseInventory } = supply);
+    } else {
+        catalogProduct = products.find((item) => Number(item?.id) === expectedProductId);
+        if (!catalogProduct || !productMatchesTarget(catalogProduct.name, productTarget)) {
+            throw buildDropiBffSubmitError({ code: 'PRODUCT_INVALID', statusReason: 'AUTHORITATIVE_PRODUCT_NOT_FOUND' });
+        }
+        warehouseInventory = (Array.isArray(catalogProduct.warehouse_product) ? catalogProduct.warehouse_product : [])
+            .find((item) => Number(item?.warehouse_id) === warehouseProfile.warehouseId);
+        if (!warehouseInventory || Number(warehouseInventory.stock || 0) < quantity) {
+            throw buildDropiBffSubmitError({ code: 'PRODUCT_INVALID', statusReason: 'AUTHORITATIVE_WAREHOUSE_STOCK_NOT_AVAILABLE' });
+        }
     }
 
+    const originCityRaw = sessionCities.find((item) => Number(item?.id) === warehouseProfile.originCityId);
+    const originDepartment = sessionDepartments.find((item) => Number(item?.id) === Number(originCityRaw?.department_id));
+    if (!originCityRaw || !originDepartment) {
+        throw buildDropiBffSubmitError({ code: 'LOCATION_INVALID', statusReason: 'AUTHORITATIVE_ORIGIN_NOT_FOUND' });
+    }
     const originCity = {
         ...originCityRaw,
         key_base_data: originCityRaw.id,
@@ -1629,7 +1646,7 @@ export const buildEcuadorProductBffQuote = async (page, payload) => {
         source: 'dropi_bff_authoritative_contract',
         contractScope: 'ec_multiproduct_manual',
         productKey: productTarget.key,
-        productId: expectedProductId,
+        productId: isTurkesterone ? warehouseProfile.productId : expectedProductId,
         warehouseId: warehouseProfile.warehouseId
     };
 };
@@ -2000,6 +2017,9 @@ export const fillOrderFormInPanel = async ({ page, payload, quoteCollector = nul
     if(dropiCollectionMode(payload)==='SIN_RECAUDO')throw buildNotReadyError('Pedido pre-pago exige envio Sin Recaudo confirmado; formulario de contraentrega bloqueado.');
     const getLatestQuote = quoteCollector || createShippingQuoteCollector(page);
     const productTarget = dropiProductTargetForPayload(payload);
+    if (productTarget.key === ECUADOR_PRODUCTS.turkesterone.key) {
+        throw buildNotReadyError('Turkesterone exige cotacao de estoque na rota autorizada Enviar para Dropi.');
+    }
 
     await page.goto(productTarget.productUrl, { waitUntil: 'domcontentloaded' });
     await page.waitForLoadState('networkidle', { timeout: 30000 }).catch(() => null);
@@ -2291,6 +2311,10 @@ const submitOrderInPanel = async ({ page, payload, onCreateLifecycle = null, bef
     );
     return {
         chosenCarrier: preparedForm.chosenCarrier,
+        ...(preparedForm.productKey === ECUADOR_PRODUCTS.turkesterone.key ? {
+            dropiProductId: preparedForm.productId,
+            dropiWarehouseId: preparedForm.warehouseId
+        } : {}),
         selectedDepartment: preparedForm.selectedDepartment,
         selectedCity: preparedForm.selectedCity,
         quotedDepartment: preparedForm.quotedDepartment,
@@ -3481,6 +3505,15 @@ const checkDropiSubmitSafety = async ({ order, shipment }) => {
         };
     }
     const directProduct = resolveEcuadorProductInfo(order, shipment?.productName, shipment?.notes);
+    if (directProduct.key === ECUADOR_PRODUCTS.turkesterone.key && !resolveTurkesteroneDropiWarehouses()) {
+        return {
+            ok: false,
+            success: false,
+            reason: 'turkesterone_dropi_product_not_ready',
+            error: 'Turkesterone aguarda validacao dos depositos na Dropi Ecuador.',
+            shipment
+        };
+    }
     const phoneTail = String(order?.customer?.phone || shipment?.client?.phone || '').replace(/\D/g, '').slice(-9);
     const recentNitrixMessage = phoneTail
         ? await Message.findOne({

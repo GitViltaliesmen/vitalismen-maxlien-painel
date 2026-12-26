@@ -1,6 +1,7 @@
 // Prepared receiver extension. Not imported by the active runtime or published.
 // The existing authenticated GIRA bridge remains the source of the paid receipt.
 import {createHash} from 'node:crypto';
+import {TURKESTERONE_EC_HYBRID_SKU,turkesteroneEcStripePrice} from './turkesterone-ec-catalog.mjs';
 
 export const PREPAID_CONTRACT='GIRA21X_EC_STRIPE_PREPAID_V1';
 const offers=Object.freeze({OFFER_INICIO_X1_HYB:[1,4999],OFFER_EVOLUCION_X2_HYB:[2,7999],
@@ -62,11 +63,15 @@ export function prepaidRuntimeApproved(){
 export function validatePrepaidClaim(order,{approved=false,now=Date.now()}={}){
  if(approved!==true)throw Error('GIRA_PREPAID_SUCCESSOR_REQUIRED');
  const o=order,p=o?.payment,offer=record(o)&&Object.hasOwn(offers,o.offerId)?offers[o.offerId]:null;
+ const isTurkesterone=o?.sku===TURKESTERONE_EC_HYBRID_SKU;
+ const stripePrice=isTurkesterone?turkesteroneEcStripePrice(o.offerId,o.sku):null;
+ const expectedAmount=isTurkesterone?stripePrice?.amountMinor:offer?.[1];
  if(!record(o)||o.schemaVersion!==2||o.sourceSystem!=='GIRA21X'||o.country!=='EC'
   ||o.paymentContract!==PREPAID_CONTRACT||o.paymentMode!=='PREPAID'||o.amountToCollectMinor!==0
-  ||!/^g21pre_order_[a-f0-9]{28}$/.test(o.gira21xOrderId??'')||!offer||!skus.has(o.sku)
-  ||o.quantity!==offer[0]||o.amountMinor!==offer[1]||o.currency!=='USD'
+  ||!/^g21pre_order_[a-f0-9]{28}$/.test(o.gira21xOrderId??'')||!offer||!isTurkesterone&&!skus.has(o.sku)
+  ||o.quantity!==offer[0]||o.amountMinor!==expectedAmount||o.currency!=='USD'
   ||!Number.isInteger(o.offerVersion)||o.offerVersion<1||!record(p)||p.provider!=='STRIPE'||p.status!=='PAID'
+  ||isTurkesterone&&(!stripePrice||p.stripePriceId!==stripePrice.priceId||p.stripeProductId!==stripePrice.productId)
   ||p.amountMinor!==o.amountMinor||p.currency!=='USD'||!/^cs_live_[A-Za-z0-9]+$/.test(p.checkoutSessionId??'')
   ||typeof p.buyerEmail!=='string'||p.buyerEmail.length>254||!/^\S+@[^\s@]+\.[^\s@]+$/.test(p.buyerEmail)
   ||p.buyerEmail!==p.buyerEmail.trim().toLowerCase()||o.customer?.email!==p.buyerEmail
