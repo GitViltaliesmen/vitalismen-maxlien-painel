@@ -10,11 +10,21 @@ import {
 import { buildTurkesteroneGreeting } from '../turkesteroneEcuadorContractV276.js';
 import { ecRuntimeContextStore } from '../postSaleLinkedV270Context.js';
 import { ecBaileysTextMode } from '../../whatsapp/ecTransportMode.js';
-import { TURKESTERONE_HYBRID_KIT_MESSAGE, TURKESTERONE_HYBRID_MEDIA } from './turkesterone-ec-opening-assets.mjs';
+import {
+    TURKESTERONE_HYBRID_GREETING_DETAILS,
+    TURKESTERONE_HYBRID_KIT_MESSAGE,
+    TURKESTERONE_HYBRID_MEDIA,
+    TURKESTERONE_HYBRID_PREVIOUS_KIT_FILE,
+    TURKESTERONE_HYBRID_PREVIOUS_KIT_MESSAGE
+} from './turkesterone-ec-opening-assets.mjs';
 
 const opening = 'turkesteroneHybridGreeting';
 const [intro, kits, delivery] = TURKESTERONE_HYBRID_MEDIA;
-const greetingText = buildTurkesteroneGreeting().replace('Dra. María Fernandes', 'Dra. Valéria Zambrano');
+const previousGreeting = buildTurkesteroneGreeting().replace('Dra. María Fernandes', 'Dra. Valéria Zambrano');
+const greetingText = previousGreeting + '\n\n' + TURKESTERONE_HYBRID_GREETING_DETAILS;
+const openingTextHistory = [previousGreeting, greetingText, TURKESTERONE_HYBRID_PREVIOUS_KIT_MESSAGE, TURKESTERONE_HYBRID_KIT_MESSAGE];
+const openingMediaHistory = [...TURKESTERONE_HYBRID_MEDIA.map(({ file }) => file), TURKESTERONE_HYBRID_PREVIOUS_KIT_FILE]
+    .flatMap(file => [file, '/media/uploads/' + basename(file)]);
 const steps = [
     { key: 'greeting', kind: 'text', text: greetingText },
     intro,
@@ -55,8 +65,8 @@ export async function sendTurkesteroneHybridGreeting({ state, handoff, chatId, p
     const prior = await Message.findOne({
         sessionId, peerPhone: phone, isFromMe: true, provider: 'baileys',
         $or: [
-            { body: { $in: [greetingText, TURKESTERONE_HYBRID_KIT_MESSAGE] } },
-            { mediaUrl: { $in: TURKESTERONE_HYBRID_MEDIA.flatMap(({ file }) => [file, '/media/uploads/' + basename(file)]) } }
+            { body: { $in: openingTextHistory } },
+            { mediaUrl: { $in: openingMediaHistory } }
         ]
     })
         .select('_id providerMessageId').lean();

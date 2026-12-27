@@ -1,5 +1,5 @@
-import {installSealedPreload} from '/usr/local/lib/vitalismen-deploy/ec-turkesterona-v277-sealed-r14.mjs';
-import {publishMeasurementRuntimeContextV213} from '/usr/local/lib/vitalismen-deploy/ec-turkesterona-v277-profile-r14.mjs';
+import {installSealedPreload} from '/usr/local/lib/vitalismen-deploy/ec-turkesterona-v277-sealed-r15.mjs';
+import {publishMeasurementRuntimeContextV213} from '/usr/local/lib/vitalismen-deploy/ec-turkesterona-v277-profile-r15.mjs';
 import {fileURLToPath} from 'node:url';
 import {register} from 'node:module';
 import path from 'node:path';

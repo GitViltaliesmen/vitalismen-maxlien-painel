@@ -14,8 +14,8 @@ export const TURKESTERONE_HYBRID_MEDIA = Object.freeze([
     Object.freeze({
         key: 'kits',
         kind: 'image',
-        file: sharedUploads + '/gira21x-hibrido-ec-kits-4aab2d27a73b.png',
-        sha256: '4aab2d27a73ba6bba5a6a180547125862a218876093aa0afeffe1d1d33d080ef'
+        file: sharedUploads + '/gira21x-hibrido-ec-kits-f076d46acd9a.png',
+        sha256: 'f076d46acd9abdec27e48e15c46f08b88d5e853b4b6b6c6e6830c6c0c2c7bc0d'
     }),
     Object.freeze({
         key: 'delivery',
@@ -29,7 +29,24 @@ export const TURKESTERONE_HYBRID_MEDIA = Object.freeze([
     })
 ]);
 
-export const TURKESTERONE_HYBRID_KIT_MESSAGE = `*Kits GIRA21X Híbrido · Ecuador*
+export const TURKESTERONE_HYBRID_GREETING_DETAILS =
+    'Tu kit híbrido incluye dos cosas. Los frascos de Turkesterone te llegan por la transportadora y el programa digital GIRAP21X lo abres en tu celular.';
+
+export const TURKESTERONE_HYBRID_KIT_MESSAGE = `🎁 *PROMOCIÓN ESPECIAL GIRA21X*
+
+🔹 1 frasco + programa digital: *US$ 49,99*
+🔹 3 frascos + programa digital: *US$ 109,99*
+🔹 6 frascos + programa digital: *US$ 189,99*
+
+📦 Pague al recibir.
+💳 Con tarjeta, obtenga un *10% de descuento adicional.*
+
+¿Cuántos frascos desea?`;
+
+// Keep the original identities for history checks across releases.
+export const TURKESTERONE_HYBRID_PREVIOUS_KIT_FILE = sharedUploads + '/gira21x-hibrido-ec-kits-4aab2d27a73b.png';
+
+export const TURKESTERONE_HYBRID_PREVIOUS_KIT_MESSAGE = `*Kits GIRA21X Híbrido · Ecuador*
 
 *1 frasco de Turkesterone + programa digital GIRA21X*
 Al recibir, en efectivo: US$ 49,99

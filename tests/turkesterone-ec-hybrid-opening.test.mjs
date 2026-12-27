@@ -71,7 +71,10 @@ test('o bloco aprovado só sai uma vez após a consulta verificada do híbrido',
         return { upsertedCount: 1 };
     });
     let history;
-    t.mock.method(Message, 'findOne', () => ({ select: () => ({ lean: async () => history }) }));
+    t.mock.method(Message, 'findOne', query => ({
+        select: () => ({ lean: async () => history && query.$or.some(condition =>
+            Object.entries(condition).some(([field, filter]) => filter.$in.includes(history[field]))) ? history : null })
+    }));
     const { sendTurkesteroneHybridGreeting } = await import('../src/services/gira21x/turkesterone-ec-opening.mjs');
     const phone = '5515998038637';
     const sessionId = '5531971862958';
@@ -121,9 +124,12 @@ test('o bloco aprovado só sai uma vez após a consulta verificada do híbrido',
         && saved.ack === 1 && saved.deliveryStatus === 'sent' && !saved.deliveredAt && options.upsert));
     assert.ok(outboundRecords.filter(({ saved }) => saved.hasMedia)
         .every(({ saved }) => saved.mediaUrl.startsWith('/media/uploads/')));
-    assert.equal(sends[0].args[1], 'Hola. Te saluda Ana López, del equipo de la Dra. Valéria Zambrano. Estoy aquí para ayudarte.');
+    const originalGreeting = 'Hola. Te saluda Ana López, del equipo de la Dra. Valéria Zambrano. Estoy aquí para ayudarte.';
+    assert.equal(sends[0].args[1], originalGreeting + '\n\n'
+        + 'Tu kit híbrido incluye dos cosas. Los frascos de Turkesterone te llegan por la transportadora y el programa digital GIRAP21X lo abres en tu celular.');
     assert.equal(sends[4].args[1], TURKESTERONE_HYBRID_KIT_MESSAGE);
-    assert.doesNotMatch(sends[4].args[1], /2 frascos/);
+    assert.match(sends[4].args[1], /10% de descuento adicional/);
+    assert.doesNotMatch(sends[4].args[1], /2 frascos|44,99|98,99|170,99/);
     const mediaSends = sends.filter(({ mediaStep }) => mediaStep);
     assert.deepEqual(mediaSends.map(({ mediaStep }) => mediaStep.key), ['intro', 'delivery', 'kits']);
     assert.deepEqual(mediaSends.map(({ args }) => args[1]), ['intro', 'delivery', 'kits']
@@ -166,7 +172,9 @@ test('o bloco aprovado só sai uma vez após a consulta verificada do híbrido',
     assert.equal(sends.length, 10);
     assert.ok(changes.some(change => change.update.$set['turkesteroneHybridGreeting.providerMessageId'] === receipt.providerMessageId));
 
-    history = { _id: 'historical-id' };
-    assert.equal(await receive({ ...input, state: { _id: 'qa-history', lastInboundAt } }), 'history_match');
+    history = { _id: 'historical-greeting', body: originalGreeting };
+    assert.equal(await receive({ ...input, state: { _id: 'qa-history-greeting', lastInboundAt } }), 'history_match');
+    history = { _id: 'historical-image', mediaUrl: '/media/uploads/gira21x-hibrido-ec-kits-4aab2d27a73b.png' };
+    assert.equal(await receive({ ...input, state: { _id: 'qa-history-image', lastInboundAt } }), 'history_match');
     assert.equal(sends.length, 10);
 });
