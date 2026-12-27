@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="es-EC">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b0b0d">
+  <title>Turkesterone Ecuador | Oferta y atención por WhatsApp</title>
+  <meta name="description" content="Conozca la oferta de Turkesterone en Ecuador y consulte disponibilidad por WhatsApp.">
+  <link rel="preconnect" href="https://scripts.converteai.net" crossorigin>
+  <link rel="preconnect" href="https://cdn.converteai.net" crossorigin>
+  <link rel="preload" href="https://scripts.converteai.net/f42d75cd-946f-49c8-b0c8-bc4a98fa88fe/players/6b11b336ddd68e68476bef23/v4/player.js" as="script">
+  <link rel="preload" href="https://scripts.converteai.net/lib/js/smartplayer-wc/v4/smartplayer.js" as="script">
+  <link rel="preload" href="https://cdn.converteai.net/f42d75cd-946f-49c8-b0c8-bc4a98fa88fe/6b11b283ab45799bc395c12b/main.m3u8" as="fetch" crossorigin>
+  <link rel="dns-prefetch" href="https://images.converteai.net">
+  <link rel="dns-prefetch" href="https://license.vturb.com">
+  <style>
+    :root { color-scheme: dark; font-family: Arial, Helvetica, sans-serif; background: #0b0b0d; color: #f6f6f6; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: radial-gradient(ellipse at top, #252018, #0b0b0d 52%); }
+    main { width: min(100%, 520px); margin: 0 auto; padding: 20px 14px 36px; }
+    .player-wrap { width: min(100%, 400px); margin: 0 auto; overflow: hidden; border-radius: 12px; background: #000; }
+    vturb-smartplayer { display: block; width: 100%; max-width: 400px; margin: 0 auto; }
+    .lead-form { margin: 0 auto; padding: 18px; border: 1px solid #574718; border-radius: 14px; background: #141414; }
+    .lead-cta { margin: 16px auto 0; max-width: 400px; }
+    .lead-form h2 { margin: 0 0 6px; font-size: 1.1rem; }
+    .lead-form p { margin: 0 0 14px; color: #d2d2d2; font-size: .91rem; line-height: 1.45; }
+    label { display: block; margin: 11px 0; font-size: .88rem; color: #eee; }
+    input { display: block; width: 100%; min-height: 46px; margin-top: 6px; padding: 11px 12px; border: 1px solid #555; border-radius: 8px; background: #080808; color: #fff; font-size: 1rem; }
+    button { width: 100%; min-height: 50px; margin-top: 10px; border: 0; border-radius: 9px; background: #18a957; color: white; font-size: 1.02rem; font-weight: 700; cursor: pointer; }
+    button:focus-visible, input:focus-visible { outline: 3px solid #ffc62e; outline-offset: 2px; }
+    .privacy { margin-top: 10px !important; font-size: .76rem !important; color: #aaa !important; }
+    #wa-reopen { color: #8ee6b7; }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } }
+  </style>
+</head>
+<body>
+  <main>
+    <section id="vsl" class="player-wrap" aria-label="Presentación de Turkesterone">
+      <vturb-smartplayer id="vid-6b11b336ddd68e68476bef23" style="display:block;margin:0 auto;width:100%;max-width:400px">
+        <div class="vturb-player-placeholder" style="position:relative;width:100%;padding:177.77777777777777% 0 0;z-index:0;background-color:#000"></div>
+      </vturb-smartplayer>
+    </section>
+
+    <div class="lead-cta" id="lead-cta" hidden>
+      <button type="button" id="show-lead-form" aria-controls="lead-form">Consultar la oferta</button>
+    </div>
+    <form id="lead-form" class="lead-form" hidden aria-labelledby="lead-title">
+      <h2 id="lead-title" tabindex="-1">Consulte la oferta por WhatsApp</h2>
+      <p>Puede dejar sus datos para agilizar la atención. Los tres campos son opcionales.</p>
+      <label>Nombre
+        <input name="name" autocomplete="name" maxlength="100">
+      </label>
+      <label>Ciudad
+        <input name="city" autocomplete="address-level2" maxlength="80">
+      </label>
+      <label>Provincia
+        <input name="province" autocomplete="address-level1" maxlength="80">
+      </label>
+      <button type="submit">Continuar por WhatsApp</button>
+      <p class="privacy">Al abrir WhatsApp, toque <strong>Enviar</strong> para que su consulta llegue al equipo.</p>
+      <p id="entry-status" class="privacy" role="status" aria-live="polite"></p>
+      <a id="wa-reopen" target="_blank" rel="noopener noreferrer" hidden>Abrir WhatsApp de nuevo</a>
+    </form>
+  </main>
+  <script type="module">
+    import { buildTurkesteroneEntryMessage, buildTurkesteroneVslEntryPayload, isTurkesteronePreleadRegistered, openTurkesteroneWhatsAppDraft, TURKESTERONE_EC_VSL_ENTRY_API_URL } from './lead-entry.js?v=20261204-form2';
+    (() => {
+      const player = document.querySelector('#vid-6b11b336ddd68e68476bef23');
+      const playerSection = document.querySelector('#vsl');
+      const cta = document.querySelector('#lead-cta');
+      const form = document.querySelector('#lead-form');
+      const status = document.querySelector('#entry-status');
+      const reopen = document.querySelector('#wa-reopen');
+      const showForm = () => {
+        if (!form.hidden) return;
+        playerSection.remove();
+        cta.hidden = true;
+        form.hidden = false;
+        document.querySelector('#lead-title').focus();
+      };
+      document.querySelector('#show-lead-form').addEventListener('click', showForm);
+      player.addEventListener('video:ended', showForm, { once: true });
+      player.addEventListener('ended', showForm, { once: true, capture: true });
+      player.addEventListener('player:ready', () => {
+        player.onTime(2220, () => { if (form.hidden) cta.hidden = false; }, { once: true });
+      }, { once: true });
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        if (!form.reportValidity()) return;
+        const data = new FormData(form);
+        const name = String(data.get('name') || '').trim();
+        const city = String(data.get('city') || '').trim();
+        const province = String(data.get('province') || '').trim();
+        const reference = `TKEC-${crypto.randomUUID()}`;
+        const message = buildTurkesteroneEntryMessage({ name, city, province, reference });
+        const payload = buildTurkesteroneVslEntryPayload({
+          name, city, province, reference, sourceUrl: window.location.href,
+          referrer: document.referrer, search: window.location.search, userAgent: navigator.userAgent
+        });
+        const submitButton = form.querySelector('button[type="submit"]');
+        submitButton.disabled = true;
+        submitButton.textContent = 'Abriendo WhatsApp…';
+        const url = `https://wa.me/553171862958?text=${encodeURIComponent(message)}`;
+        reopen.href = url;
+        reopen.hidden = false;
+        const registration = persistEntry(payload);
+        openTurkesteroneWhatsAppDraft({ url, windowApi: window });
+        status.textContent = 'WhatsApp se abrió con sus datos. Toque Enviar en WhatsApp para enviar la solicitud.';
+        void registration.then((registered) => {
+          status.textContent = registered
+            ? 'Sus datos quedaron registrados. Confirme Enviar en WhatsApp para enviar la solicitud.'
+            : 'WhatsApp permanece listo. Toque Enviar para que el equipo reciba su solicitud.';
+        });
+      });
+
+      async function persistEntry(payload) {
+        try {
+          const response = await fetch(TURKESTERONE_EC_VSL_ENTRY_API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+            keepalive: true
+          });
+          const result = await response.json().catch(() => ({}));
+          return isTurkesteronePreleadRegistered({ httpOk: response.ok, result });
+        } catch {
+          return false;
+        }
+      }
+    })();
+  </script>
+  <script>!function(i,n){i._plt=i._plt||(n&&n.timeOrigin?n.timeOrigin+n.now():Date.now())}(window,performance);</script>
+  <script type="text/javascript">
+    var s=document.createElement('script');
+    s.src='https://scripts.converteai.net/f42d75cd-946f-49c8-b0c8-bc4a98fa88fe/players/6b11b336ddd68e68476bef23/v4/player.js';
+    s.async=true;
+    document.head.appendChild(s);
+  </script>
+</body>
+</html>

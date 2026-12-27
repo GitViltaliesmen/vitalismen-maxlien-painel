@@ -154,7 +154,7 @@ const recordZapiFailover = async ({ targetJid, recipientDigits = '', kind = 'tex
 const failoverWasSent = (result) => (result === true || result?.ok === true);
 const normalizeOutboundJid = async (jid, recipientDigits = '') => {
     const resolvedDigits = await resolveOutboundPhoneDigits({ jid, recipientDigits });
-    if (String(jid || '').endsWith('@lid') && looksLikeRealPhoneDigits(resolvedDigits)) {
+    if (!ecBaileysTextMode() && String(jid || '').endsWith('@lid') && looksLikeRealPhoneDigits(resolvedDigits)) {
         return {
             jid: `${digitsOnly(resolvedDigits)}@s.whatsapp.net`,
             recipientDigits: digitsOnly(resolvedDigits),
@@ -192,7 +192,10 @@ export const sendText = async (jid, text, quotedMsg = null, options = {}) => {
     if (finalText !== humanizedText) {
         console.warn(`[TEXT-GUARD] marcador tecnico removido antes do envio -> ${targetJid}`);
     }
-    if (await operatorNoAutoResendForTarget({ jid: targetJid, recipientDigits, sendMode: options.sendMode || '' })) {
+    if (await operatorNoAutoResendForTarget({
+        jid: targetJid, recipientDigits, sendMode: options.sendMode || '',
+        turkesteroneQaInboundMessageId: options.turkesteroneQaInboundMessageId
+    })) {
         console.log(`[LOG_SEND_BLOCKED] texto bloqueado por protecao manual anti-reenvio -> ${targetJid}`);
         return false;
     }
@@ -348,10 +351,12 @@ export const sendText = async (jid, text, quotedMsg = null, options = {}) => {
         }
     }
 
-    const maxAttempts = postSaleTransactionalOutbound(options) ? 1 : 2;
+    const linked = ecBaileysTextMode();
+    const maxAttempts = linked || postSaleTransactionalOutbound(options) ? 1 : 2;
     for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
         const sock = getSock(sessionId);
         const sId = getSocketId(sessionId);
+        let providerAttempted = false;
 
         try {
             const readySock = sock || await waitForWhatsAppReady(12000, sessionId);
@@ -385,11 +390,17 @@ export const sendText = async (jid, text, quotedMsg = null, options = {}) => {
                     maxMs: pacingMaxMs,
                     sendMode
                 });
+                providerAttempted = true;
                 const providerResponse = await withTimeout(
                     readySock.sendMessage(targetJid, payload, messageOptions),
                     Number.isFinite(SEND_TEXT_TIMEOUT_MS) && SEND_TEXT_TIMEOUT_MS > 0 ? SEND_TEXT_TIMEOUT_MS : 45000,
                     'send_text'
                 );
+                if (linked && options.onProviderAccepted && providerResponse?.key?.fromMe && providerResponse.key.id) {
+                    await options.onProviderAccepted({
+                        sessionId, ownerPhoneDigits: ownDigits, providerMessageId: providerResponse.key.id
+                    });
+                }
                 const afterSendMs = options.skipAfterSendPacing === true
                     ? 0
                     : await applyAfterSendPacing({ kind: 'text', text: finalText, sendMode });
@@ -440,6 +451,17 @@ export const sendText = async (jid, text, quotedMsg = null, options = {}) => {
                 : true;
         } catch (error) {
             console.error(`[OUTBOUND-ERROR] ❌ Falha ao enviar texto para ${targetJid} | tentativa=${attempt}:`, error);
+            if (linked) {
+                const rejection = providerAttempted && [400, 406].includes(Number(error?.data));
+                const ambiguous = providerAttempted && !rejection;
+                const reason = error?.message || 'baileys_send_failed';
+                const update = ambiguous ? markOutboundDedupeAmbiguous : markOutboundDedupeFailed;
+                await update({ key: duplicateGuard.key, semanticKey: duplicateGuard.semanticKey, error: reason });
+                return options.returnDetails === true
+                    ? { ok: false, provider: 'baileys', providerAttempted, ambiguous,
+                        providerStatus: ambiguous ? 'unknown' : 'failed', error: reason }
+                    : false;
+            }
             if (attempt === maxAttempts) {
                 if (postSaleTransactionalOutbound(options)) {
                     const disposition = classifyPostSaleProviderFailureV116(error);
